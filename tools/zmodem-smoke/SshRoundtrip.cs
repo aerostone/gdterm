@@ -35,11 +35,14 @@ internal static class SshRoundtrip
         SshHostKeyGuard.Configure(store, null);
         using (var session = new TerminalSession())
         {
-            var output = new StringBuilder(); var sync = new object(); int prompts = 0; bool cancelNext = false;
+            var output = new StringBuilder(); var sync = new object(); int prompts = 0, blockedInputs = 0; bool cancelNext = false;
             session.OutputReceived += (s, e) => { lock (sync) output.Append(e.Text); };
             session.ZmodemReceiveRequested += (s, e) =>
             {
                 Interlocked.Increment(ref prompts);
+                try { session.SendInput("must-not-reach-remote"); }
+                catch (InvalidOperationException) { Interlocked.Increment(ref blockedInputs); }
+                session.SendBytes(new byte[] { 3 }); // must not cancel sz while choosing a directory
                 // Delayed confirmation models the user choosing a directory; protocol must stay hidden.
                 ThreadPool.QueueUserWorkItem(_ =>
                 {
@@ -77,6 +80,8 @@ internal static class SshRoundtrip
             Wait(() => seen("__TRANSFER_CANCEL__") && !session.IsZmodemReceiving, "cancel directory choice stops real sz and restores shell");
             if (Directory.GetFiles(target, "*.part").Length != 0) throw new Exception("partial files leaked");
             if (prompts != 3) throw new Exception("unexpected prompt count: " + prompts);
+            if (blockedInputs != 3) throw new Exception("ordinary input was not blocked while receiving");
+            Console.WriteLine("PASS ordinary input and terminal byte replies cannot corrupt the transfer");
             lock (sync)
             {
                 if (output.Length > 40000 || output.ToString().Contains("**\x18" + "B"))

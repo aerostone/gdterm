@@ -665,6 +665,7 @@ namespace Gdterm.UI.Controls
                     " backend=" + ((_session as LocalTerminalSession)?.BackendName ?? "non-local")); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
                 return;
             }
+            if (_session.IsZmodemReceiving) return;
             try
             {
                 RecordInputBytes(data);
@@ -1522,7 +1523,7 @@ public async void Connect()
         public bool TrySendInput(string text, bool isCommandLine = false)
         {
             if (_sendingPaste && !_sendingPasteInput) return false;
-            if (string.IsNullOrEmpty(text) || _session == null || !_session.IsConnected)
+            if (string.IsNullOrEmpty(text) || _session == null || !_session.IsConnected || _session.IsZmodemReceiving)
                 return false;
 
             var trimmed = isCommandLine ? text.TrimEnd('\r', '\n') : text;

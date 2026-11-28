@@ -82,3 +82,5 @@ UI 收到发送请求后在 UI 线程弹出本地目录选择，对当前会话�
 - S2 验证含有效/无效 ZRQINIT、每字节分片、连续子包、CRC 损坏与偏移重传、临时文件、取消/超时/断线清理、重复请求去重。窗口内右键入口/本地会话禁用断言已加入 Windows smoke；目录选择原生模态交互未在 Linux 实测，其事件与确认后接收调用链已通过实连测试。
 - `bash tools/csc-check.sh`：389 源文件编译通过，13 工程文件清单一致（既存 5 个 warning）。i18n、编码、危险命令闸门、UI 静态门均通过。
 - 架构按实际拆成 wire protocol / receiver / transfer lifecycle，保持 TerminalSession 会话边界；无新增运行时依赖。S3 等待远端 Windows 与打包 CI 完成。
+
+- 补充接收期输入验证：真实 sz 请求待确认时尝试 SendInput 和 Ctrl+C 原始字节，必须被拦截且文件完整；UI 在录入命令/宏之前也过滤接收期输入，避免记录未发出的字符。
