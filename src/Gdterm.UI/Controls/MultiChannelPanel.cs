@@ -119,7 +119,7 @@ namespace Gdterm.UI.Controls
             _open = Button(L10n.T("打开录制"), "BroadcastOpen", OpenRecording);
             resultActions.Controls.AddRange(new Control[] { _replay, _export, _open });
             _resultPage.Controls.Add(_results); _resultPage.Controls.Add(resultActions);
-            _status = Hint(L10n.T("就绪；回放仅查看录制，不执行命令。"), "BroadcastStatus");
+            _status = Hint(L10n.T("就绪\n回放仅查看录制，不执行命令。"), "BroadcastStatus");
             layout.Controls.Add(_status, 0, 4);
             ShowResultPage(false);
             Controls.Add(layout);
@@ -223,7 +223,7 @@ namespace Gdterm.UI.Controls
             var targets = _manager.GetSelectedTargets();
             var visible = new HashSet<string>(_list.Items.Cast<ListViewItem>().Select(r => (string)r.Tag));
             var hidden = targets.Count(t => !visible.Contains(t.SessionId));
-            var targetText = L10n.Tf("已选 {0} 台（隐藏 {1} 台）。全选/清空仅作用于可见行。", targets.Count, hidden);
+            var targetText = L10n.Tf("已选 {0} 台（隐藏 {1} 台）\n全选/清空仅作用于可见行。", targets.Count, hidden);
             if (_targets.Text != targetText) _targets.Text = targetText;
             _send.Enabled = !_busy && targets.Count > 0;
             _record.Enabled = !_busy && _recorder != null;
