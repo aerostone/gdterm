@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-11-29-ssh-command-download
-status: in-progress
+status: accepted
 mode: standard
 summary: 在最内层 SSH 主机运行 sz，沿当前交互会话接收完整文件到本机
 tags: [ssh, zmodem, transfer]
@@ -68,7 +68,7 @@ UI 收到发送请求后在 UI 线程弹出本地目录选择，对当前会话�
 
 - [x] S1：真实 lrzsz 对端建立失败证据，修复协议与文件生命周期，补分片/损坏/重传/文件安全测试。
 - [x] S2：接入终端字节流、自动提示及取消，验证多次传输和断线恢复。
-- [ ] S3：通过隔离 SSH A→B→C 实传大文件并比较 SHA-256，补用户文档，构建及双 CI 验证、验收。
+- [x] S3：通过隔离 SSH A→B→C 实传大文件并比较 SHA-256，补用户文档，构建及双 CI 验证、验收。
 
 ## 验证计划
 
@@ -81,6 +81,27 @@ UI 收到发送请求后在 UI 线程弹出本地目录选择，对当前会话�
 - S2 原始流回归 RED：初次实连传输后新增缓冲检查失败，SSH.NET 内部仍保留 6,693,120 字节。改为消费 ShellStream 读取队列后，GREEN：相同完整实连测试通过，残留 0 字节；避免整文件隐性堆在内存。
 - S2 验证含有效/无效 ZRQINIT、每字节分片、连续子包、CRC 损坏与偏移重传、临时文件、取消/超时/断线清理、重复请求去重。窗口内右键入口/本地会话禁用断言已加入 Windows smoke；目录选择原生模态交互未在 Linux 实测，其事件与确认后接收调用链已通过实连测试。
 - `bash tools/csc-check.sh`：389 源文件编译通过，13 工程文件清单一致（既存 5 个 warning）。i18n、编码、危险命令闸门、UI 静态门均通过。
-- 架构按实际拆成 wire protocol / receiver / transfer lifecycle，保持 TerminalSession 会话边界；无新增运行时依赖。S3 等待远端 Windows 与打包 CI 完成。
+- 架构按实际拆成 wire protocol / receiver / transfer lifecycle，保持 TerminalSession 会话边界；无新增运行时依赖。S3 远端 Windows 与打包 CI 结果见后续记录。
 
 - 补充接收期输入验证：真实 sz 请求待确认时尝试 SendInput 和 Ctrl+C 原始字节，必须被拦截且文件完整；UI 在录入命令/宏之前也过滤接收期输入，避免记录未发出的字符。
+
+- 最终实现提交 `ce575e5` 的 GitHub Actions [46202876075](https://github.com/aerostone/gdterm/actions/runs/46202876075) 全部 success：Windows Release build，1162 单测/0 失败，10 组 UI smoke/0 失败，DPI×字体×主题矩阵、性能/编码/UI/安全门及所有 SSH 集成通过。新右键接收/取消菜单与本地会话禁用断言均通过；真实 sz 的协议完整性和输入隔离检查在 Ubuntu CI 重现成功。
+
+- AppVeyor [0.1.585](https://ci.appveyor.com/project/aerostone/gdterm/build/0.1.585)，build `55185983`，对应同一实现提交 `ce575e5`，最终 success，便携包构建/上传成功。
+
+## 验收结果
+
+- 场景 1：完整文件、批量、重复下载通过；隔离三 SSH 端点的两次交互跳转、真实 lrzsz、逐文件 SHA-256 为证据。目录确认调用链采用延迟确认模拟用户选择，Windows 原生模态点选的验证边界见下。
+- 场景 2：CRC16/CRC32、逐字节分片、连续子包、CRC 失败不落盘、偏移重传、EOF、同名不覆盖和文件名约束通过。
+- 场景 3：自动检测去重、取消选择后远端退出、部分文件取消/超时/断线清理、原始数据不进终端显示、输入隔离通过；接收/取消菜单的 Windows smoke 断言通过，进度/保存路径由实际传输输出检查。
+- 场景 4：生产 TerminalSession 使用同一个 ShellStream；未增加 C 的凭据和直连/SFTP。现有跳板/SFTP/端口转发/多会话 CI 回归全部通过。
+- 构建：本地源码编译 + 本次实现提交的 Windows Release 构建及 AppVeyor 打包全部通过；GitHub 1162 断言、10 组 UI smoke、6 组合×73 目标=438 矩阵 dump，失败 0。
+- 架构已回写实际协议、接收器、生命周期/字节分流与 UI 边界。需求/roadmap 无需额外修改；未启用交付基线。
+- 命中项：网络协议完整性、文件落盘生命周期、多跳终端交互、流式内存管理。
+- 留痕位置：`.codestable/architecture/ARCHITECTURE.md` 的 SSH 命令文件下载章节；`docs/SSH-FILE-DOWNLOAD.md`。
+- 非纯机械：真实 sz 互操作必须独立于自编码帧测试，ShellStream 事件消费者必须同时消费内部读取队列；已在架构与实连测试固化。
+
+## 遗留事项
+
+- 无阻断缺陷或失败检查。Windows 原生目录选择弹窗未做人工点选验收；目录确认后的完整链路及右键状态已有自动验证，此边界按原验证计划保留，不声称真人验收通过。
+- 使用边界：最内层主机需要 sz/lrzsz；tmux/screen/过滤型堡垒机透传未承诺；单文件最大 4 GiB−1，未完成文件不跨断线续传。均已写入用户指南。
