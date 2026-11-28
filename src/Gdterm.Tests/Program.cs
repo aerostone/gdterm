@@ -123,6 +123,7 @@ namespace Gdterm.Tests
             RunTest("TerminalProfile", TerminalProfileTests.Run);
             RunTest("VtTerminalEngine", VtTerminalEngineTests.Run);
             RunTest("MultiSession", MultiSessionTests.Run);
+            RunTest("TerminalOutputTail", TerminalOutputTailTests.Run);
             RunTest("ReverseVideo", ReverseVideoTests.Run);
             RunTest("TerminalSelection", TerminalSelectionTests.Run);
             RunTest("TerminalSearchEngine", TerminalSearchEngineTests.Run);

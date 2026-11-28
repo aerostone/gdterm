@@ -160,7 +160,6 @@ namespace Gdterm.UI.Controls
         }
         public void SetSessions(Dictionary<string, ITerminalSession> sessions)
         {
-            Console.WriteLine("[batch-trace] SetSessions enter");
             var next = sessions ?? new Dictionary<string, ITerminalSession>();
             bool changed = next.Count != _sessions.Count || next.Any(kv => !_sessions.ContainsKey(kv.Key) || !ReferenceEquals(_sessions[kv.Key], kv.Value));
             _sessions = new Dictionary<string, ITerminalSession>(next);
@@ -176,15 +175,11 @@ namespace Gdterm.UI.Controls
                     item.SubItems.Add(L10n.T("就绪")); _rows[kv.Key] = item;
                 }
             }
-            Console.WriteLine("[batch-trace] rows ready");
             _refreshing = true;
             try { _shell.SetItems(_rows.Values); }
             finally { _refreshing = false; }
-            Console.WriteLine("[batch-trace] shell ready");
             _empty.SetEmpty(next.Count == 0);
-            Console.WriteLine("[batch-trace] empty ready");
             UpdateTargets();
-            Console.WriteLine("[batch-trace] targets ready");
         }
         private void SelectAll(bool selected)
         { if (_busy) return; foreach (ListViewItem item in _list.Items) item.Checked = selected; UpdateTargets(); }

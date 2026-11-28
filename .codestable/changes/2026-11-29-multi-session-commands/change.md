@@ -26,6 +26,7 @@ contract:
   - src/Gdterm.Tests/**
   - tools/multi-session-smoke/**
   - tools/port-forward-smoke/SessionQueryFixture.cs
+  - tools/port-forward-smoke/Program.cs
   - tools/ui-baseline/**
   - tools/ui-matrix-ratchet.txt
   - .github/workflows/ci.yml

@@ -30,7 +30,7 @@ namespace Gdterm.UI.Controls
         private AntdUI.Input _command;
         private AntdUI.Label _status, _targets;
         private RichTextBox _results;
-        private AntdUI.Button _send, _record, _replay, _cancel;
+        private AntdUI.Button _send, _record, _replay, _cancel, _export, _open;
         private CancellationTokenSource _run;
         private bool _busy, _refreshing;
         private AntdUI.Tabs _pages;
@@ -85,7 +85,6 @@ namespace Gdterm.UI.Controls
             _list.DrawSubItem += (sender, e) => e.DrawDefault = true;
             _list.ItemCheck += OnItemCheck;
             _shell = new ListShell(_list, L10n.T("按主机过滤…"));
-            _list.Layout += (s, e) => UpdateActions();
             _pages = new AntdUI.Tabs { Name = "BroadcastPages", Dock = DockStyle.Fill, Font = Font };
             var targetPage = new AntdUI.TabPage { Text = L10n.T("选择目标") };
             var resultPage = new AntdUI.TabPage { Text = L10n.T("执行结果") };
@@ -109,9 +108,9 @@ namespace Gdterm.UI.Controls
                 WordWrap = false, DetectUrls = false, Font = FormFontPolicy.MonoFont(),
                 BackColor = GdtermColorTable.Background, ForeColor = GdtermColorTable.Foreground };
             var resultActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
-            resultActions.Controls.AddRange(new Control[] { _replay,
-                Button(L10n.T("导出录制"), "BroadcastExport", ExportRecording),
-                Button(L10n.T("打开录制"), "BroadcastOpen", OpenRecording) });
+            _export = Button(L10n.T("导出录制"), "BroadcastExport", ExportRecording);
+            _open = Button(L10n.T("打开录制"), "BroadcastOpen", OpenRecording);
+            resultActions.Controls.AddRange(new Control[] { _replay, _export, _open });
             resultPage.Controls.Add(_results); resultPage.Controls.Add(resultActions);
             _status = Hint(L10n.T("就绪；回放仅查看录制，不执行命令。"), "BroadcastStatus");
             layout.Controls.Add(_status, 0, 4);
@@ -157,7 +156,8 @@ namespace Gdterm.UI.Controls
                 if (!result.Success) { e.NewValue = CheckState.Unchecked; _status.Text = result.Message; }
             }
             else _manager.Deselect(id);
-            UpdateActions();
+            if (IsHandleCreated)
+                BeginInvoke((Action)(() => { if (!IsDisposed && !Disposing) UpdateActions(); }));
         }
         public void RefreshList()
         {
@@ -186,14 +186,17 @@ namespace Gdterm.UI.Controls
         }
         private void UpdateActions()
         {
-            if (_targets == null || _list == null || _send == null) return;
+            if (_targets == null || _list == null || _send == null || _export == null) return;
             var targets = _manager.GetSelectedTargets();
             var visible = new HashSet<string>(_list.Items.Cast<ListViewItem>().Select(r => (string)r.Tag));
             var hidden = targets.Count(t => !visible.Contains(t.SessionId));
-            _targets.Text = L10n.Tf("已选 {0} 台（隐藏 {1} 台）。全选/清空仅作用于可见行。", targets.Count, hidden);
+            var targetText = L10n.Tf("已选 {0} 台（隐藏 {1} 台）。全选/清空仅作用于可见行。", targets.Count, hidden);
+            if (_targets.Text != targetText) _targets.Text = targetText;
             _send.Enabled = !_busy && targets.Count > 0;
             _record.Enabled = !_busy && _recorder != null;
             _replay.Enabled = !_busy && _recorder != null && !_recorder.IsRecording && _recorder.EntryCount > 0;
+            _export.Enabled = _replay.Enabled;
+            _open.Enabled = !_busy && _recorder != null && !_recorder.IsRecording;
             _cancel.Enabled = _busy && _run != null && !_run.IsCancellationRequested;
             _record.Text = _recorder?.IsRecording == true ? L10n.T("停止录制") : L10n.T("录制");
         }

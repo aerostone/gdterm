@@ -16,9 +16,7 @@ namespace Gdterm.Tests.Ui
     {
         internal static BatchCommandPanel Batch(UiTempScope scope)
         {
-            Console.WriteLine("[batch-trace] fixture construct");
             var panel = new BatchCommandPanel();
-            Console.WriteLine("[batch-trace] fixture constructed");
             panel.SetSessions(new Dictionary<string, ITerminalSession> {
                 ["server-a"] = new MultiSessionFake { Hostname = "Production / 数据库 A" },
                 ["server-b"] = new MultiSessionFake { Hostname = "Production / 数据库 B" }
@@ -32,6 +30,25 @@ namespace Gdterm.Tests.Ui
             manager.Register("server-b", new MultiSessionFake { Prompt = "Password:" }, "Production / 数据库 B");
             manager.Select("server-a");
             return new MultiChannelPanel(manager, scope.Track(new MultiChannelRecorder()));
+        }
+        internal static BatchCommandPanel BatchResults(UiTempScope scope)
+        {
+            var panel = Batch(scope);
+            typeof(BatchCommandPanel).GetMethod("ShowResult", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(panel, new object[] { new BatchCommandResult {
+                    SessionId = "server-a", HostName = "Production / 数据库 A", Status = BatchCommandStatus.Failed,
+                    Output = new List<string> { "line 1", "line 2 中文" }, StandardError = "Permission denied",
+                    ExitCode = 7, ErrorMessage = "Command exit code: 7", DurationMs = 125
+                } });
+            Find<AntdUI.Tabs>(panel, "BatchPages").SelectedIndex = 1;
+            return panel;
+        }
+        internal static MultiChannelPanel BroadcastResults(UiTempScope scope)
+        {
+            var panel = Broadcast(scope);
+            Find<RichTextBox>(panel, "BroadcastResults").Text = "Production / 数据库 A: 已发送\\nProduction / 数据库 B: Password prompt, skipped";
+            Find<AntdUI.Tabs>(panel, "BroadcastPages").SelectedIndex = 1;
+            return panel;
         }
         internal static void Run(string temp, string output, Action<bool, string> check)
         {
@@ -65,11 +82,15 @@ namespace Gdterm.Tests.Ui
                 shell.FilterText = "b"; Application.DoEvents();
                 Find<AntdUI.Button>(panel, "BroadcastDeselect").PerformClick();
                 check(manager.SelectedCount == 1, "filtered clear preserves hidden selection");
+                UiSmokeRunner.Progress("multi-session:clear-filter");
                 shell.FilterText = ""; panel.RefreshList();
+                UiSmokeRunner.Progress("multi-session:remove-session");
                 manager.Unregister("a"); panel.RefreshList(); Application.DoEvents();
                 check(manager.SelectedCount == 0 && list.Items.Count == 1, "disconnect refresh drops selected target");
+                UiSmokeRunner.Progress("multi-session:capture-broadcast");
                 Capture(host, output, "multi-channel-interaction");
             }
+            UiSmokeRunner.Progress("multi-session:batch-interaction");
             using (var host = new Form { ClientSize = new Size(440, 760) })
             using (var panel = new BatchCommandPanel())
             {

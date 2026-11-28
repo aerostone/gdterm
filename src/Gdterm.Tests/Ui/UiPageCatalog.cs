@@ -129,6 +129,8 @@ namespace Gdterm.Tests.Ui
                 t => new Gdterm.UI.Controls.BatchCommandPanel());
             Add(list, "multi-channel-populated", "广播会话与就绪状态", PanelEmptyExpect.Hidden, MultiSessionUiSmoke.Broadcast);
             Add(list, "batch-command-populated", "批量SSH会话", PanelEmptyExpect.Hidden, MultiSessionUiSmoke.Batch);
+            Add(list, "batch-command-results", "逐主机结果与失败原因", PanelEmptyExpect.Ignore, MultiSessionUiSmoke.BatchResults);
+            Add(list, "multi-channel-results", "逐主机发送结果", PanelEmptyExpect.Ignore, MultiSessionUiSmoke.BroadcastResults);
             Add(list, "health-monitor", "纯展示", PanelEmptyExpect.Ignore,
                 t => new Gdterm.UI.Controls.HealthMonitorPanel());
             Add(list, "snippet-search", "搜索框+结果列表/覆盖式", PanelEmptyExpect.Visible,

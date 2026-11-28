@@ -67,6 +67,9 @@ class Program
             states[tabB] = new Gdterm.UI.Services.TabSessionState { Config = tcB.Config, Control = tcB };
             sessionA.Client = a;
             Check(ReferenceEquals(query.GetPortForwardHost("A").GetUnderlyingClient(), a), "late SSH connection resolves without rebuilding panel");
+            var connectedBefore = query.GetConnectedSessions();
+            var identityA = connectedBefore.Single(kv => ReferenceEquals(kv.Value, sessionA)).Key;
+            Check(query.GetConnectedSessions().ContainsKey(identityA), "connected session identity stable across refresh without config session ID");
             active = tabB;
             Check(ReferenceEquals(query.GetPortForwardHost("A").GetUnderlyingClient(), a), "switching active tab B still resolves rule assigned to A");
             Check(query.GetPortForwardHost("missing") == null, "unknown connection never falls back to active B");
@@ -76,6 +79,11 @@ class Program
                 Check(ReferenceEquals(query.GetPortForwardHost("A").GetUnderlyingClient(), replacement), "replacement SSH client resolves on every start");
                 states[tabA].Control = new System.Collections.Generic.List<Gdterm.UI.Controls.TerminalControl> { tcB, tcA };
                 states[tabA].PrimaryTerminal = tcB;
+                Check(query.GetConnectedSessions().ContainsKey(identityA), "connected session identity stable after splitting");
+                var originalSession = tcA.Session;
+                tcA.Session = new Gdterm.Terminal.QuerySession { Client = replacement };
+                Check(!query.GetConnectedSessions().ContainsKey(identityA), "reconnected object gets a new selection identity");
+                tcA.Session = originalSession;
                 Check(ReferenceEquals(query.GetPortForwardHost("A").GetUnderlyingClient(), replacement), "split pane resolves matching leaf rather than primary terminal");
                 replacement.Disconnect();
                 Check(query.GetPortForwardHost("A") == null, "disconnected A is not replaced by connected B");
