@@ -38,7 +38,8 @@ namespace Gdterm.UI.Controls
         private AntdUI.Button _execute, _cancel;
         private AntdUI.Label _status, _targets;
         private bool _busy, _displayTruncated, _refreshing;
-        private AntdUI.Tabs _pages;
+        private Panel _pages, _targetPage, _resultPage;
+        private AntdUI.Button _showTargets, _showResults;
         public Func<Dictionary<string, ITerminalSession>> SessionProvider { get; set; }
         public IAuditLogger AuditLogger { get; set; }
         // Injectable confirmation only for native interaction fixtures; production always uses the unified prompt.
@@ -110,15 +111,21 @@ namespace Gdterm.UI.Controls
             _list.DrawSubItem += (sender, e) => e.DrawDefault = true;
             _list.ItemChecked += (s, e) => { if (!_refreshing) UpdateTargets(); };
             _shell = new ListShell(_list, showFilter: false);
-            _pages = new AntdUI.Tabs { Name = "BatchPages", Dock = DockStyle.Fill, Font = Font };
-            var targetPage = new AntdUI.TabPage { Text = L10n.T("选择目标") };
-            var resultPage = new AntdUI.TabPage { Text = L10n.T("执行结果") };
-            _pages.Pages.Add(targetPage); _pages.Pages.Add(resultPage);
+            _pages = new Panel { Name = "BatchPages", Dock = DockStyle.Fill };
+            _targetPage = new Panel { Name = "BatchTargetPage", Dock = DockStyle.Fill };
+            _resultPage = new Panel { Name = "BatchResultPage", Dock = DockStyle.Fill };
+            var pageBody = new Panel { Dock = DockStyle.Fill };
+            pageBody.Controls.Add(_targetPage); pageBody.Controls.Add(_resultPage);
+            var pageActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+            _showTargets = Button(L10n.T("选择目标"), "BatchShowTargets", () => ShowResultPage(false));
+            _showResults = Button(L10n.T("执行结果"), "BatchShowResults", () => ShowResultPage(true));
+            pageActions.Controls.AddRange(new Control[] { _showTargets, _showResults });
+            _pages.Controls.Add(pageBody); _pages.Controls.Add(pageActions);
             var selectionActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
             selectionActions.Controls.AddRange(new Control[] {
                 Button(L10n.T("全选"), "BatchSelectAll", () => SelectAll(true)),
                 Button(L10n.T("清空选择"), "BatchDeselect", () => SelectAll(false)) });
-            targetPage.Controls.Add(_shell); targetPage.Controls.Add(selectionActions);
+            _targetPage.Controls.Add(_shell); _targetPage.Controls.Add(selectionActions);
             layout.Controls.Add(_pages, 0, 4);
             _empty = EmptyStateView.Attach(_shell, L10n.T("还没有 SSH 会话"), L10n.T("连接 SSH 后会自动出现在这里。"));
             _empty.SetEmpty(true);
@@ -128,15 +135,10 @@ namespace Gdterm.UI.Controls
             var resultActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
             resultActions.Controls.AddRange(new Control[] {
                 Button(L10n.T("复制结果"), "BatchCopy", CopyResults), Button(L10n.T("导出结果"), "BatchExport", ExportResults) });
-            resultPage.Controls.Add(_results); resultPage.Controls.Add(resultActions);
+            _resultPage.Controls.Add(_results); _resultPage.Controls.Add(resultActions);
             _status = Hint(L10n.T("就绪"), "BatchStatus");
             layout.Controls.Add(_status, 0, 5);
-            Action syncPageVisibility = () => {
-                for (int i = 0; i < _pages.Pages.Count; i++)
-                    _pages.Pages[i].Visible = i == _pages.SelectedIndex;
-            };
-            _pages.SelectedIndexChanged += (sender, ev) => syncPageVisibility();
-            syncPageVisibility();
+            ShowResultPage(false);
             Controls.Add(layout);
             // Reserve usable target/result space after wrapped controls have been measured.
             // Defer sizing until layout settles: ListShell refresh may itself raise Layout.
@@ -158,6 +160,12 @@ namespace Gdterm.UI.Controls
             layout.Layout += (s, e) => fitContent();
             SizeChanged += (s, e) => fitContent();
             HandleCreated += (s, e) => fitContent();
+        }
+        internal void ShowResultPage(bool showResults)
+        {
+            _targetPage.Visible = !showResults; _resultPage.Visible = showResults;
+            _showTargets.Type = showResults ? AntdUI.TTypeMini.Default : AntdUI.TTypeMini.Primary;
+            _showResults.Type = showResults ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default;
         }
         private AntdUI.Label Hint(string text, string name)
         {
@@ -233,7 +241,7 @@ namespace Gdterm.UI.Controls
                 if (!allowed) { _status.Text = L10n.T("已取消危险命令"); return; }
                 _run = new CancellationTokenSource();
                 _execute.Enabled = _command.Enabled = _timeout.Enabled = _list.Enabled = false; _cancel.Enabled = true;
-                _results.Clear(); _displayTruncated = false; _pages.SelectedIndex = 1;
+                _results.Clear(); _displayTruncated = false; ShowResultPage(true);
                 AppendResult(L10n.Tf("目标：{0}\n命令：\n{1}\n\n", names, command));
                 RememberCommand(command);
                 _status.Text = L10n.Tf("正在向 {0} 个会话发送...", selected.Count);

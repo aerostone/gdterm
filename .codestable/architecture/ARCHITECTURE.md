@@ -278,4 +278,5 @@ ConnectionTree 双击
 - MultiChannelManager 管理交互终端与明确勾选，BroadcastCommandAsync 对确认前的对象快照异步发送；结果表示已提交输入，非远端命令成功。
 - BatchCommandExecutor 在已有 SSH client 上创建独立 exec 通道，以退出码/stdout/stderr 判结果；并发8，支持超时/取消，仅释放命令通道，不关闭共享连接。独立shell不继承交互目录/环境。
 - SidePanelFactory 注入会话提供器、统一 CommandGate 与审计，两个面板存活期间刷新列表；关闭取消任务，重复提交受保护。
+- 两个命令面板使用始终可见的“选择目标 / 执行结果”切换按钮，只隐藏非活动内容区；内容高度按字体与换行后的操作区计算，窄栏可滚动，目标/结果区域保留可用高度。列表重建抑制勾选事件；尺寸更新延后到当前布局结束，避免 ListShell 刷新与外层布局重入。
 - MultiChannelRecorder 保存实际目标广播输入与终端输出；回放仅回调时间线，不执行远程输入。面板关闭摘除录制订阅，录制数据由应用单例保留；v1 JSON 经框架序列化往返，读取失败保留旧数据。

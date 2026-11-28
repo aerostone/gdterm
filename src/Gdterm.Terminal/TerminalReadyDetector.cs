@@ -30,9 +30,9 @@ namespace Gdterm.Terminal
             // Fish: user@host ~/dir>
             new Regex(@"\S+@\S+\s+[^>\n]+>\s?$", RegexOptions.Compiled),
             // Windows CMD (via SSH): C:\Users\user>
-            new Regex(@"[A-Z]:\\[^>]+>\s?$", RegexOptions.Compiled),
+            new Regex(@"[A-Z]:\\[^>]*>\s?$", RegexOptions.Compiled),
             // PowerShell (via SSH): PS C:\Users\user>
-            new Regex(@"PS\s+[A-Z]:\\[^>]+>\s?$", RegexOptions.Compiled),
+            new Regex(@"PS\s+[A-Z]:\\[^>]*>\s?$", RegexOptions.Compiled),
             // Cisco/网络设备: hostname> 或 hostname#
             new Regex(@"^[A-Za-z0-9_-]+[>#]\s?$", RegexOptions.Compiled),
             // 纯提示符（保守匹配）

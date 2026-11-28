@@ -40,14 +40,14 @@ namespace Gdterm.Tests.Ui
                     Output = new List<string> { "line 1", "line 2 中文" }, StandardError = "Permission denied",
                     ExitCode = 7, ErrorMessage = "Command exit code: 7", DurationMs = 125
                 } });
-            Find<AntdUI.Tabs>(panel, "BatchPages").SelectedIndex = 1;
+            panel.ShowResultPage(true);
             return panel;
         }
         internal static MultiChannelPanel BroadcastResults(UiTempScope scope)
         {
             var panel = Broadcast(scope);
             Find<RichTextBox>(panel, "BroadcastResults").Text = "Production / 数据库 A: 已发送\nProduction / 数据库 B: Password prompt, skipped";
-            Find<AntdUI.Tabs>(panel, "BroadcastPages").SelectedIndex = 1;
+            panel.ShowResultPage(true);
             return panel;
         }
         internal static void Run(string temp, string output, Action<bool, string> check)
@@ -77,7 +77,12 @@ namespace Gdterm.Tests.Ui
                 check(recorder.EntryCount == 2, "records actual target output and accepted input");
                 Find<AntdUI.Button>(panel, "BroadcastRecord").PerformClick();
                 check(a.OutputHandlers == 0 && !recorder.IsRecording, "stop recording unsubscribes output");
-                Find<AntdUI.Tabs>(panel, "BroadcastPages").SelectedIndex = 0;
+                Find<AntdUI.Button>(panel, "BroadcastShowTargets").PerformClick();
+                Application.DoEvents();
+                check(list.Visible && !Find<RichTextBox>(panel, "BroadcastResults").Visible, "broadcast target view reachable after execution");
+                Find<AntdUI.Button>(panel, "BroadcastShowResults").PerformClick();
+                check(!list.Visible && Find<RichTextBox>(panel, "BroadcastResults").Visible, "broadcast result view reachable by button");
+                Find<AntdUI.Button>(panel, "BroadcastShowTargets").PerformClick();
                 var shell = UiSmokeRunner.AllControls(panel).OfType<ListShell>().Single();
                 shell.FilterText = "b"; Application.DoEvents();
                 Find<AntdUI.Button>(panel, "BroadcastDeselect").PerformClick();
@@ -122,6 +127,10 @@ namespace Gdterm.Tests.Ui
                 Find<AntdUI.Button>(panel, "BatchCancel").PerformClick(); Pump(running);
                 check(Find<AntdUI.Button>(panel, "BatchExecute").Enabled && !Find<AntdUI.Button>(panel, "BatchCancel").Enabled, "cancel restores actions");
                 check(Find<RichTextBox>(panel, "BatchResults").Text.Contains("same"), "per-host result visible");
+                Find<AntdUI.Button>(panel, "BatchShowTargets").PerformClick(); Application.DoEvents();
+                check(list.Visible && !Find<RichTextBox>(panel, "BatchResults").Visible, "batch target view reachable after execution");
+                Find<AntdUI.Button>(panel, "BatchShowResults").PerformClick();
+                check(!list.Visible && Find<RichTextBox>(panel, "BatchResults").Visible, "batch result view reachable by button");
                 panel.SetSessions(new Dictionary<string, ITerminalSession> { ["a"] = new MultiSessionFake() });
                 check(!list.Items[0].Checked, "replacement object cannot inherit check");
                 Capture(host, output, "batch-command-interaction");

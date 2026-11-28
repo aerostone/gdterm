@@ -33,7 +33,8 @@ namespace Gdterm.UI.Controls
         private AntdUI.Button _send, _record, _replay, _cancel, _export, _open;
         private CancellationTokenSource _run;
         private bool _busy, _refreshing;
-        private AntdUI.Tabs _pages;
+        private Panel _pages, _targetPage, _resultPage;
+        private AntdUI.Button _showTargets, _showResults;
         private string _fingerprint;
         private EventHandler<CommandSentEventArgs> _recordInput;
         public Action SyncSessions { get; set; }
@@ -85,15 +86,21 @@ namespace Gdterm.UI.Controls
             _list.DrawSubItem += (sender, e) => e.DrawDefault = true;
             _list.ItemCheck += OnItemCheck;
             _shell = new ListShell(_list, L10n.T("按主机过滤…"));
-            _pages = new AntdUI.Tabs { Name = "BroadcastPages", Dock = DockStyle.Fill, Font = Font };
-            var targetPage = new AntdUI.TabPage { Text = L10n.T("选择目标") };
-            var resultPage = new AntdUI.TabPage { Text = L10n.T("执行结果") };
-            _pages.Pages.Add(targetPage); _pages.Pages.Add(resultPage);
+            _pages = new Panel { Name = "BroadcastPages", Dock = DockStyle.Fill };
+            _targetPage = new Panel { Name = "BroadcastTargetPage", Dock = DockStyle.Fill };
+            _resultPage = new Panel { Name = "BroadcastResultPage", Dock = DockStyle.Fill };
+            var pageBody = new Panel { Dock = DockStyle.Fill };
+            pageBody.Controls.Add(_targetPage); pageBody.Controls.Add(_resultPage);
+            var pageActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
+            _showTargets = Button(L10n.T("选择目标"), "BroadcastShowTargets", () => ShowResultPage(false));
+            _showResults = Button(L10n.T("执行结果"), "BroadcastShowResults", () => ShowResultPage(true));
+            pageActions.Controls.AddRange(new Control[] { _showTargets, _showResults });
+            _pages.Controls.Add(pageBody); _pages.Controls.Add(pageActions);
             var selectionActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, WrapContents = true };
             selectionActions.Controls.AddRange(new Control[] {
                 Button(L10n.T("全选就绪"), "BroadcastSelectAll", () => SelectVisible(true)),
                 Button(L10n.T("清空选择"), "BroadcastDeselect", () => SelectVisible(false)) });
-            targetPage.Controls.Add(_shell); targetPage.Controls.Add(selectionActions);
+            _targetPage.Controls.Add(_shell); _targetPage.Controls.Add(selectionActions);
             layout.Controls.Add(_pages, 0, 3);
             _empty = EmptyStateView.Attach(_shell, L10n.T("还没有可广播的会话"),
                 L10n.T("打开终端连接后自动显示；只向就绪终端发送。"));
@@ -111,15 +118,10 @@ namespace Gdterm.UI.Controls
             _export = Button(L10n.T("导出录制"), "BroadcastExport", ExportRecording);
             _open = Button(L10n.T("打开录制"), "BroadcastOpen", OpenRecording);
             resultActions.Controls.AddRange(new Control[] { _replay, _export, _open });
-            resultPage.Controls.Add(_results); resultPage.Controls.Add(resultActions);
+            _resultPage.Controls.Add(_results); _resultPage.Controls.Add(resultActions);
             _status = Hint(L10n.T("就绪；回放仅查看录制，不执行命令。"), "BroadcastStatus");
             layout.Controls.Add(_status, 0, 4);
-            Action syncPageVisibility = () => {
-                for (int i = 0; i < _pages.Pages.Count; i++)
-                    _pages.Pages[i].Visible = i == _pages.SelectedIndex;
-            };
-            _pages.SelectedIndexChanged += (sender, ev) => syncPageVisibility();
-            syncPageVisibility();
+            ShowResultPage(false);
             Controls.Add(layout);
             // Reserve usable target/result space after wrapped controls have been measured.
             // Defer sizing until layout settles: ListShell refresh may itself raise Layout.
@@ -141,6 +143,12 @@ namespace Gdterm.UI.Controls
             layout.Layout += (s, e) => fitContent();
             SizeChanged += (s, e) => fitContent();
             HandleCreated += (s, e) => fitContent();
+        }
+        internal void ShowResultPage(bool showResults)
+        {
+            _targetPage.Visible = !showResults; _resultPage.Visible = showResults;
+            _showTargets.Type = showResults ? AntdUI.TTypeMini.Default : AntdUI.TTypeMini.Primary;
+            _showResults.Type = showResults ? AntdUI.TTypeMini.Primary : AntdUI.TTypeMini.Default;
         }
         private AntdUI.Label Hint(string text, string name)
         {
@@ -240,7 +248,7 @@ namespace Gdterm.UI.Controls
                     DangerousCommandPrompt.Confirm(FindForm(), CommandGate, command, InputSource.Broadcast, AuditLogger, names);
                 if (!allowed) { _status.Text = L10n.T("已取消危险命令"); return; }
                 _run = new CancellationTokenSource(); _list.Enabled = _command.Enabled = false; UpdateActions();
-                _pages.SelectedIndex = 1; _results.Clear(); _results.AppendText(L10n.Tf("目标：{0}\n", names));
+                ShowResultPage(true); _results.Clear(); _results.AppendText(L10n.Tf("目标：{0}\n", names));
                 var results = await _manager.BroadcastCommandAsync(command, targets, _run.Token);
                 if (IsDisposed || Disposing) return;
                 foreach (var result in results)
@@ -297,7 +305,7 @@ namespace Gdterm.UI.Controls
         private async Task ReplayAsync()
         {
             if (_recorder == null || _busy || _recorder.IsRecording || _recorder.EntryCount == 0) return;
-            _busy = true; _run = new CancellationTokenSource(); UpdateActions(); _pages.SelectedIndex = 1; _results.Clear();
+            _busy = true; _run = new CancellationTokenSource(); UpdateActions(); ShowResultPage(true); _results.Clear();
             try
             {
                 var progress = new Progress<ReplayEvent>(ev => {

@@ -45,7 +45,7 @@ namespace Gdterm.Tests.Terminal
     {
         public static void Run()
         {
-            foreach (var prompt in new[] { "user@server:~$ ", "\x1b[32muser@server:~/dir$ \x1b[0m", "PS C:\\Users\\x>", "C:\\Users\\x>", "[root@host ~]#", "$ " })
+            foreach (var prompt in new[] { "user@server:~$ ", "\x1b[32muser@server:~/dir$ \x1b[0m", "PS C:\\Users\\x>", "C:\\Users\\x>", "PS C:\\>", "C:\\>", "[root@host ~]#", "$ " })
                 Assert.True(TerminalReadyDetector.IsReady(new[] { prompt }), "ready prompt: " + prompt);
             foreach (var prompt in new[] { "Password:", "[sudo] password for user:", ">>> ", "> ", ":", "mysql>", "[Y/n]", "-- INSERT --" })
                 Assert.True(!TerminalReadyDetector.IsReady(new[] { prompt }), "busy prompt: " + prompt);
