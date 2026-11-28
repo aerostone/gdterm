@@ -121,7 +121,26 @@ namespace Gdterm.UI.Controls
             _pages.SelectedIndexChanged += (sender, ev) => syncPageVisibility();
             syncPageVisibility();
             Controls.Add(layout);
-            SizeChanged += (s, e) => layout.Height = Math.Max(ClientSize.Height, DpiScale.V(this, 520));
+            // Reserve usable target/result space after wrapped controls have been measured.
+            // Defer sizing until layout settles: ListShell refresh may itself raise Layout.
+            bool resizePending = false;
+            Action fitContent = () => {
+                if (resizePending || !IsHandleCreated || IsDisposed || Disposing) return;
+                resizePending = true;
+                BeginInvoke((Action)(() => {
+                    resizePending = false;
+                    if (IsDisposed || Disposing) return;
+                    int height = layout.Padding.Vertical + _pages.Margin.Vertical +
+                        Math.Max(DpiScale.V(this, 240), FormFontPolicy.LineBox(Font, this) * 8 + DpiScale.V(this, 64));
+                    foreach (Control control in layout.Controls)
+                        if (control != _pages) height += control.Height + control.Margin.Vertical;
+                    height = Math.Max(ClientSize.Height, Math.Max(DpiScale.V(this, 520), height));
+                    if (layout.Height != height) layout.Height = height;
+                }));
+            };
+            layout.Layout += (s, e) => fitContent();
+            SizeChanged += (s, e) => fitContent();
+            HandleCreated += (s, e) => fitContent();
         }
         private AntdUI.Label Hint(string text, string name)
         {

@@ -71,3 +71,7 @@ port-forward-local
 port-forward-remote
 port-forward-socks
 port-forward-statuses
+batch-command-populated
+batch-command-results
+multi-channel-populated
+multi-channel-results

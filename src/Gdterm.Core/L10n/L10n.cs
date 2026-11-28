@@ -78,7 +78,7 @@ namespace Gdterm.Core
                 ["正在录制选中会话的广播输入与终端输出。"] = "Recording broadcast input and terminal output of selected sessions.",
                 ["已加载录制：{0} 条"] = "Loaded recording: {0} entries",
                 ["加载失败："] = "Load failed: ",
-                ["SSH 独立命令，不继承终端目录/变量。\nEnter 换行；Ctrl+Enter 执行；Alt+↑/↓ 历史。"] = "Independent SSH commands do not inherit terminal directories or variables.\nEnter: new line; Ctrl+Enter: run; Alt+Up/Down: history.",
+                ["SSH 独立命令\n不继承终端目录/变量。\nCtrl+Enter 执行；Enter 换行\nAlt+↑/↓ 历史"] = "Independent SSH commands\nTerminal directory/variables not inherited.\nCtrl+Enter: run; Enter: new line\nAlt+Up/Down: history",
                 ["输入命令或多行脚本…"] = "Enter a command or multiline script…",
                 ["取消执行"] = "Cancel execution",
                 ["超时（秒）"] = "Timeout (s)",

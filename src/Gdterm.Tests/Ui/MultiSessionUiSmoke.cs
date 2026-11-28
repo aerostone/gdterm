@@ -46,7 +46,7 @@ namespace Gdterm.Tests.Ui
         internal static MultiChannelPanel BroadcastResults(UiTempScope scope)
         {
             var panel = Broadcast(scope);
-            Find<RichTextBox>(panel, "BroadcastResults").Text = "Production / 数据库 A: 已发送\\nProduction / 数据库 B: Password prompt, skipped";
+            Find<RichTextBox>(panel, "BroadcastResults").Text = "Production / 数据库 A: 已发送\nProduction / 数据库 B: Password prompt, skipped";
             Find<AntdUI.Tabs>(panel, "BroadcastPages").SelectedIndex = 1;
             return panel;
         }
