@@ -295,6 +295,7 @@ namespace Gdterm.Terminal.Rendering
             if (_disposed) return;
             lock (_lock)
             {
+                _hasSelection = false;
                 ClearOverlaysLocked();
                 _engine.FullReset();
                 ForceFullRepaint();

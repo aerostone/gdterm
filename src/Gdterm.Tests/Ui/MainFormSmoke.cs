@@ -178,6 +178,8 @@ namespace Gdterm.Tests.Ui
                             "terminal-save-selection-available-after-disconnect");
                         menu.Close();
                         activeTerminal.ClearTerminal();
+                        check(string.IsNullOrEmpty(activeTerminal.GetSelection()),
+                            "terminal-save-selection-clear-removes-selection");
                         menu.Show(activeTerminal, 0, 0);
                         check(!saveSelection.Enabled, "terminal-save-selection-disabled-after-clear");
                         menu.Close();

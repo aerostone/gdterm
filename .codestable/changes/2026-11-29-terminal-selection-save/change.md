@@ -13,6 +13,7 @@ contract:
   include:
   - src/Gdterm.UI/Controls/TerminalControl.cs
   - src/Gdterm.Core/L10n/L10n.cs
+  - src/Gdterm.Terminal/Rendering/CellGdiRenderer.cs
   - src/Gdterm.Tests/Terminal/TerminalSelectionTests.cs
   - src/Gdterm.Tests/Ui/MainFormSmoke.cs
   - .codestable/architecture/ARCHITECTURE.md
@@ -74,6 +75,7 @@ flowchart LR
 - ADDED：多跳 SSH 后的选中文字可经右键保存至本机 UTF-8 文件，不附加主机信息、提示符或导出头。
 - ADDED：无选区禁用；已有选区在断线后仍可保存；取消不写入；写入失败可见。
 - UNCHANGED：现有复制、粘贴、整体缓冲导出和远程输入路径保持原语义。
+- MODIFIED：清屏同时清除渲染器选区状态，避免清屏后残留空白选区让保存入口错误启用。
 
 ## 执行计划
 
@@ -94,3 +96,4 @@ flowchart LR
 - 新增生产调用路径回归：TerminalSelectionTests 的 UTF-8 中文、空行、缩进、范围及覆盖写入断言；MainFormSmoke 的无选区/有选区/断线/清屏后菜单状态检查，待 Windows CI 实际执行。
 - 本轮沿用低风险行为回归，不声明严格 TDD；test-impact 扫描未识别现有测试，已按实际引用补查 TerminalSelectionTests 与 MainFormSmoke。
 - 首轮 CI 1130 项单测通过；UI 冒烟的全选前置条件失败：MainFormSmoke 刻意锁定主窗，隐藏终端的绘制快照尚未刷新，不能依赖本地 shell 启动文字。修正测试为向实际 VT 渲染器输入固定中文样本并同步快照后验证菜单；没有更改业务行为或放宽断言。
+- 第二轮 GitHub/AppVeyor 均证实有选区启用、断线后可用通过，清屏后禁用失败（RED）。根因是 CellGdiRenderer.Clear 未重置 _hasSelection，空白多行选区仍返回换行；将该文件纳入最小修复范围，清屏时同步清除选区，并补上 GetSelection 为空的直接断言。
