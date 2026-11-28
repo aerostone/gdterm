@@ -147,6 +147,15 @@ namespace Gdterm.Tests.Ui
                 var activeTerminal = tabs != null ? tabs.GetActiveTerminalControl() : null;
                 if (activeTerminal != null)
                 {
+                    // 主窗刻意保持锁定，隐藏终端的绘制快照可能尚未刷新。
+                    // 使用固定输出并同步快照，状态测试不依赖 shell 启动/绘制计时。
+                    var renderer = typeof(Gdterm.UI.Controls.TerminalControl)
+                        .GetField("_cellRenderer", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                        .GetValue(activeTerminal) as Gdterm.Terminal.Rendering.CellGdiRenderer;
+                    check(renderer != null, "terminal-save-selection-vt-renderer-found");
+                    renderer.Clear();
+                    renderer.Write("selection 中文\r\nsecond line");
+                    renderer.ResizeTerminal(renderer.Columns, renderer.Rows);
                     var menu = activeTerminal.ContextMenuStrip;
                     var saveSelection = menu != null ? menu.Items["_saveSelectionItem"] : null;
                     check(saveSelection != null, "terminal-save-selection-menu-found");
@@ -156,6 +165,8 @@ namespace Gdterm.Tests.Ui
                         check(!saveSelection.Enabled, "terminal-save-selection-disabled-without-selection");
                         menu.Close();
                         check(activeTerminal.SelectAllText(), "terminal-save-selection-can-select-output");
+                        check(activeTerminal.GetSelection().Contains("selection 中文"),
+                            "terminal-save-selection-has-rendered-text");
                         menu.Show(activeTerminal, 0, 0);
                         check(saveSelection.Enabled, "terminal-save-selection-enabled-with-selection");
                         menu.Close();

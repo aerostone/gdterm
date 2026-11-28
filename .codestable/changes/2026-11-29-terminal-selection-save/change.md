@@ -93,3 +93,4 @@ flowchart LR
 - git diff --check：退出 0。
 - 新增生产调用路径回归：TerminalSelectionTests 的 UTF-8 中文、空行、缩进、范围及覆盖写入断言；MainFormSmoke 的无选区/有选区/断线/清屏后菜单状态检查，待 Windows CI 实际执行。
 - 本轮沿用低风险行为回归，不声明严格 TDD；test-impact 扫描未识别现有测试，已按实际引用补查 TerminalSelectionTests 与 MainFormSmoke。
+- 首轮 CI 1130 项单测通过；UI 冒烟的全选前置条件失败：MainFormSmoke 刻意锁定主窗，隐藏终端的绘制快照尚未刷新，不能依赖本地 shell 启动文字。修正测试为向实际 VT 渲染器输入固定中文样本并同步快照后验证菜单；没有更改业务行为或放宽断言。
