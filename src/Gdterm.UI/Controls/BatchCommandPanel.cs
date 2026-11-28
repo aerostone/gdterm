@@ -131,6 +131,12 @@ namespace Gdterm.UI.Controls
             resultPage.Controls.Add(_results); resultPage.Controls.Add(resultActions);
             _status = Hint(L10n.T("就绪"), "BatchStatus");
             layout.Controls.Add(_status, 0, 5);
+            Action syncPageVisibility = () => {
+                for (int i = 0; i < _pages.Pages.Count; i++)
+                    _pages.Pages[i].Visible = i == _pages.SelectedIndex;
+            };
+            _pages.SelectedIndexChanged += (sender, ev) => syncPageVisibility();
+            syncPageVisibility();
             Controls.Add(layout);
             SizeChanged += (s, e) => layout.Height = Math.Max(ClientSize.Height, DpiScale.V(this, 520));
         }
