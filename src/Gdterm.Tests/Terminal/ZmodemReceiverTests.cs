@@ -6,141 +6,193 @@ using Gdterm.Terminal.Transfer;
 
 namespace Gdterm.Tests.Terminal
 {
-    /// <summary>
-    /// Zmodem 接收子集测试——自编码 ZBIN 帧对测（帧格式自洽 + 落盘正确 + 应答常量）。
-    /// 不证明对得上 lrzsz，真机联调仍需 Windows 手验。
-    /// </summary>
     public static class ZmodemReceiverTests
     {
         public static void Run()
         {
-            Crc16KnownVector();
-            HexReplyFormat();
-            FileReceiveRoundtrip();
-            Crc32DowngradeNak();
+            var vector = Encoding.ASCII.GetBytes("123456789");
+            Assert.Equal((ushort)0x31c3, ZmodemReceiver.Crc16(vector, 0, vector.Length), "ZMODEM CRC16 known vector");
+            Assert.Equal(0xcbf43926u, ZmodemProtocol.Crc32(vector, 0, vector.Length), "ZMODEM CRC32 known vector");
+            Roundtrip(false); Roundtrip(true);
+            IntegrityAndCleanup();
+            RoutingAndCancellation();
         }
 
-        private static void Crc16KnownVector()
+        private static byte[] Header(byte type, uint position = 0, bool crc32 = false)
         {
-            // CRC16-XMODEM("123456789") = 0x31C3（标准向量）
-            var data = Encoding.ASCII.GetBytes("123456789");
-            Assert.Equal((ushort)0x31C3, ZmodemReceiver.Crc16(data, 0, data.Length), "crc16-xmodem-vector");
+            var body = new List<byte> { type, (byte)position, (byte)(position >> 8), (byte)(position >> 16), (byte)(position >> 24) };
+            AddCrc(body, crc32);
+            var wire = new List<byte> { 0x2a, 0x18, crc32 ? (byte)0x43 : (byte)0x41 };
+            foreach (byte b in body) Escape(wire, b);
+            return wire.ToArray();
         }
 
-        private static void HexReplyFormat()
+        private static void AddCrc(List<byte> body, bool crc32)
         {
-            var r = ZmodemReceiver.BuildHexReply(9, 0); // ZRPOS(0)
-            string s = Encoding.ASCII.GetString(r);
-            Assert.True(s.StartsWith("**" + ((char)0x18).ToString() + "B"), "hex-reply-head");
-            Assert.Contains(s, "09", "hex-reply-type");
-        }
-
-        private static byte[] EncodeZbin(byte ftype, byte[] p, byte[] payload, byte endCode)
-        {
-            var out_ = new List<byte>();
-            out_.Add(0x2A); out_.Add(0x2A); out_.Add(0x18); out_.Add(0x41); // **ZDLE 'A'
-            var head = new byte[5];
-            head[0] = ftype;
-            Array.Copy(p, 0, head, 1, 4);
-            foreach (var b in head) Escape(out_, b);
-            ushort crc = ZmodemReceiver.Crc16(head, 0, 5);
-            Escape(out_, (byte)(crc & 0xFF));
-            Escape(out_, (byte)((crc >> 8) & 0xFF));
-            if (payload != null)
+            byte[] data = body.ToArray();
+            if (crc32)
             {
-                foreach (var b in payload) Escape(out_, b);
-                out_.Add(0x18); out_.Add((byte)(endCode ^ 0x40));
-                var c2 = new byte[] { endCode };
-                ushort c = ZmodemReceiver.Crc16(c2, 0, 1);
-                Escape(out_, (byte)(c & 0xFF));
-                Escape(out_, (byte)((c >> 8) & 0xFF));
+                uint crc = ZmodemProtocol.Crc32(data, 0, data.Length);
+                for (int i = 0; i < 4; i++) body.Add((byte)(crc >> (i * 8)));
             }
-            return out_.ToArray();
+            else
+            {
+                ushort crc = ZmodemReceiver.Crc16(data, 0, data.Length);
+                body.Add((byte)(crc >> 8)); body.Add((byte)crc);
+            }
         }
 
-        private static void Escape(List<byte> into_, byte b)
+        private static void Escape(List<byte> bytes, byte b)
         {
-            if (b == 0x18 || b == 0x11 || b == 0x13 || b == 0x91 || b == 0x93 || b == 0x40)
-            { into_.Add(0x18); into_.Add((byte)(b ^ 0x40)); }
-            else into_.Add(b);
+            if ((b & 0x60) == 0 || b == 0x7f || b == 0xff)
+            { bytes.Add(24); bytes.Add(b == 0x7f ? (byte)0x6c : b == 0xff ? (byte)0x6d : (byte)(b ^ 0x40)); }
+            else bytes.Add(b);
         }
 
-        private static void FileReceiveRoundtrip()
+        private static byte[] Packet(byte[] data, byte ending, bool crc32 = false, bool corrupt = false)
         {
-            string tmp = Path.Combine(Path.GetTempPath(), "gdterm-zm-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tmp);
+            var body = new List<byte>(data); body.Add(ending); AddCrc(body, crc32);
+            if (corrupt) body[body.Count - 1] ^= 1;
+            var wire = new List<byte>();
+            for (int i = 0; i < data.Length; i++) Escape(wire, body[i]);
+            wire.Add(24); wire.Add(ending);
+            for (int i = data.Length + 1; i < body.Count; i++) Escape(wire, body[i]);
+            return wire.ToArray();
+        }
+
+        private static void Feed(ZmodemReceiver rx, byte[] bytes)
+        {
+            // Every header, escape and CRC is split at each possible boundary.
+            foreach (byte b in bytes) rx.Feed(new[] { b }, 0, 1);
+        }
+
+        private static void FileHeader(ZmodemReceiver rx, string name, int size, bool crc32 = false)
+        {
+            Feed(rx, Header(4, 0, crc32));
+            Feed(rx, Packet(Encoding.UTF8.GetBytes(name + "\0" + size + " 0 0\0"), 0x6b, crc32));
+        }
+
+        private static string Temp()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "gdterm-zmodem-test-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(path); return path;
+        }
+
+        private static void Roundtrip(bool crc32)
+        {
+            string root = Temp();
             try
             {
                 using (var rx = new ZmodemReceiver())
                 {
-                    rx.Start(tmp);
-                    Assert.True(rx.HasReply, "start-queues-zrinit");
-                    rx.TakeReply(); // 消费 ZRINIT
-
-                    // ZRQINIT（ZHEX 空包）
-                    var rq = new List<byte> { 0x2A, 0x2A, 0x18, 0x42 };
-                    rq.AddRange(Encoding.ASCII.GetBytes("00" + "00000000" + "0000" + "\r\n"));
-                    // CRC 占位（解析器不校验 ZHEX CRC，直接识类型）
-                    bool consumed = rx.Feed(rq.ToArray(), 0, rq.Count);
-                    Assert.True(consumed, "zrqinit-consumed");
-
-                    // ZFILE：文件名 + "11 0 0" 元数据
-                    byte[] nameBytes = Encoding.ASCII.GetBytes("hello.txt");
-                    byte[] metaBytes = Encoding.ASCII.GetBytes("11 0 0 0");
-                    byte[] meta = new byte[nameBytes.Length + 1 + metaBytes.Length];
-                    Array.Copy(nameBytes, 0, meta, 0, nameBytes.Length);
-                    meta[nameBytes.Length] = 0;
-                    Array.Copy(metaBytes, 0, meta, nameBytes.Length + 1, metaBytes.Length);
-                    var zfile = EncodeZbin(4, new byte[4], meta, 0x6B); // ZCRCW
-                    rx.Feed(zfile, 0, zfile.Length);
-                    Assert.Equal("hello.txt", rx.CurrentFileName, "zfile-name");
-                    Assert.Equal(11L, rx.CurrentFileSize, "zfile-size");
-
-                    // ZDATA：11 字节
-                    byte[] data = Encoding.ASCII.GetBytes("hello world");
-                    var zdata = EncodeZbin(10, new byte[4], data, 0x6B);
-                    rx.Feed(zdata, 0, zdata.Length);
-                    Assert.Equal(11L, rx.BytesReceived, "zdata-received");
-
-                    // ZEOF（offset=11）
-                    var zeof = EncodeZbin(11, new byte[] { 11, 0, 0, 0 }, null, 0);
-                    rx.Feed(zeof, 0, zeof.Length);
-                    string saved = Path.Combine(tmp, "hello.txt");
-                    Assert.True(File.Exists(saved), "file-landed");
-                    Assert.Equal("hello world", File.ReadAllText(saved), "file-content");
-
-                    // ZFIN
-                    var zfin = EncodeZbin(8, new byte[4], null, 0);
-                    rx.Feed(zfin, 0, zfin.Length);
-                    Assert.Equal(ZmodemReceiver.RecvState.Done, rx.State, "state-done");
+                    rx.Start(root);
+                    var allBytes = new byte[256]; for (int i = 0; i < 256; i++) allBytes[i] = (byte)i;
+                    FileHeader(rx, "../目录/中文 空格.bin", 768, crc32);
+                    Assert.Equal("中文 空格.bin", rx.CurrentFileName, "UTF8 basename prevents directory traversal");
+                    Assert.True(!File.Exists(Path.Combine(root, rx.CurrentFileName)), "incomplete file is not published");
+                    Feed(rx, Header(10, 0, crc32));
+                    Feed(rx, Packet(allBytes, 0x69, crc32)); // streaming, no next header
+                    Feed(rx, Packet(allBytes, 0x6a, crc32)); // streaming + ACK
+                    Feed(rx, Packet(allBytes, 0x68, crc32)); // end frame
+                    Feed(rx, Header(11, 768, crc32));
+                    byte[] saved = File.ReadAllBytes(rx.SavedPath);
+                    bool identical = saved.Length == 768;
+                    for (int i = 0; i < saved.Length; i++) identical &= saved[i] == i % 256;
+                    Assert.True(identical, "continuous subpackets preserve all binary values CRC32=" + crc32);
+                    FileHeader(rx, "中文 空格.bin", 0, crc32);
+                    Feed(rx, Header(11, 0, crc32));
+                    Assert.True(rx.SavedPath.EndsWith(" (1).bin"), "same-name file never overwrites first file");
+                    Assert.Equal(0L, new FileInfo(rx.SavedPath).Length, "empty file completes");
+                    Feed(rx, ZmodemReceiver.BuildHexReply(8, 0));
+                    Feed(rx, Encoding.ASCII.GetBytes("OO$ shell"));
+                    Assert.Equal(ZmodemReceiver.RecvState.Done, rx.State, "FIN/OO handshake completes");
+                    Assert.Equal("$ shell", Encoding.ASCII.GetString(rx.TakeTrailingOutput()), "same-packet shell output survives");
+                    Assert.Equal(0, Directory.GetFiles(root, "*.part").Length, "completed batch leaves no temporary files");
                 }
+                Assert.Equal("_CON.txt", ZmodemReceiver.SafeFileName("CON.txt"), "Windows device name escaped");
+                Assert.Equal("secret_key.txt", ZmodemReceiver.SafeFileName("../../secret:key.txt"), "NTFS stream separator escaped");
             }
-            finally
-            {
-                try { Directory.Delete(tmp, true); } catch { }
-            }
+            finally { Directory.Delete(root, true); }
         }
 
-        private static void Crc32DowngradeNak()
+        private static void IntegrityAndCleanup()
         {
-            string tmp = Path.Combine(Path.GetTempPath(), "gdterm-zm-" + Guid.NewGuid().ToString("N"));
-            Directory.CreateDirectory(tmp);
+            string root = Temp();
             try
             {
                 using (var rx = new ZmodemReceiver())
                 {
-                    rx.Start(tmp);
-                    rx.TakeReply();
-                    // ZBIN32 头 → ZNAK
-                    var f = new byte[] { 0x2A, 0x2A, 0x18, 0x43, 0x00 };
-                    rx.Feed(f, 0, f.Length);
-                    Assert.True(rx.HasReply, "zbin32-nak-queued");
+                    rx.Start(root); FileHeader(rx, "partial.txt", 6);
+                    byte[] abc = Encoding.ASCII.GetBytes("abc");
+                    Feed(rx, Header(10)); Feed(rx, Packet(abc, 0x6b, false, true));
+                    Assert.Equal(0L, rx.BytesReceived, "bad data CRC is never written");
+                    Feed(rx, Header(10)); Feed(rx, Packet(abc, 0x6b));
+                    Feed(rx, Header(10)); Feed(rx, Packet(abc, 0x6b)); // stale offset
+                    Assert.Equal(3L, rx.BytesReceived, "retransmitted prefix is not appended twice");
+                    Feed(rx, Header(11, 6));
+                    Assert.True(!File.Exists(Path.Combine(root, "partial.txt")), "wrong EOF offset does not publish file");
+                    Feed(rx, Header(10, 3)); Feed(rx, Packet(abc, 0x6b));
+                    Feed(rx, Header(11, 6));
+                    Assert.Equal("abcabc", File.ReadAllText(rx.SavedPath), "retry from verified offset succeeds");
+                    FileHeader(rx, "unfinished.txt", 100);
+                    rx.Abort("cancel test");
+                    Assert.Equal(ZmodemReceiver.RecvState.Aborted, rx.State, "cancel changes state");
+                    Assert.Equal(0, Directory.GetFiles(root, "*.part").Length, "cancel deletes partial files");
+                }
+                using (var rx = new ZmodemReceiver()) { rx.Start(root); FileHeader(rx, "disconnect.txt", 100); }
+                Assert.Equal(0, Directory.GetFiles(root, "*.part").Length, "dispose deletes partial files");
+                using (var rx = new ZmodemReceiver())
+                {
+                    rx.Start(root); FileHeader(rx, "bad.txt", 2);
+                    Feed(rx, Header(10)); Feed(rx, Packet(new byte[] { 1, 2, 3 }, 0x6b));
+                    Assert.Equal(ZmodemReceiver.RecvState.Aborted, rx.State, "data exceeding declared size aborts");
+                    Assert.True(!File.Exists(Path.Combine(root, "bad.txt")), "oversized file is not published");
                 }
             }
-            finally
+            finally { Directory.Delete(root, true); }
+        }
+
+        private static void RoutingAndCancellation()
+        {
+            string root = Temp();
+            var output = new List<byte>(); var replies = new List<byte>(); int prompts = 0;
+            try
             {
-                try { Directory.Delete(tmp, true); } catch { }
+                using (var transfer = new ZmodemTransfer(b => output.AddRange(b), b => replies.AddRange(b), _ => { }))
+                {
+                    transfer.ReceiveRequested += (s, e) => prompts++;
+                    byte[] invalid = ZmodemReceiver.BuildHexReply(0, 0); invalid[8] = (byte)'1';
+                    transfer.Feed(invalid);
+                    Assert.Equal(0, prompts, "invalid CRC cannot open file dialog");
+                    Assert.Equal(Encoding.ASCII.GetString(invalid), Encoding.ASCII.GetString(output.ToArray()), "non-protocol text preserved");
+                    output.Clear();
+                    byte[] request = ZmodemReceiver.BuildHexReply(0, 0);
+                    foreach (byte b in request) transfer.Feed(new[] { b });
+                    transfer.Feed(request);
+                    Assert.Equal(1, prompts, "fragmented/repeated ZRQINIT opens one dialog");
+                    Assert.True(transfer.IsWaiting && transfer.IsBusy, "waiting for directory holds terminal input");
+                    Assert.Equal(0, output.Count, "request bytes never render");
+                    transfer.Cancel("cancel selection");
+                    Assert.True(!transfer.IsBusy && replies.Contains(24), "directory cancellation cancels remote sender");
+                    transfer.Feed(request);
+                    Assert.Equal(2, prompts, "next transfer can prompt again");
+                    transfer.Start(root);
+                    transfer.Feed(Header(4)); transfer.Feed(Packet(Encoding.UTF8.GetBytes("test.txt\0" + "100 0 0\0"), 0x6b));
+                    Assert.Equal(0, output.Count, "protocol remains hidden during reception");
+                    transfer.CheckTimeout(DateTime.UtcNow.AddSeconds(61));
+                    Assert.True(!transfer.IsBusy, "receive inactivity timeout releases session");
+                    Assert.Equal(0, Directory.GetFiles(root, "*.part").Length, "timeout removes partial file");
+                    transfer.Feed(request);
+                    transfer.CheckTimeout(DateTime.UtcNow.AddMinutes(6));
+                    Assert.True(!transfer.IsBusy, "unanswered directory prompt expires");
+                    transfer.Start(root);
+                    transfer.Feed(Header(4)); transfer.Feed(Packet(Encoding.UTF8.GetBytes("disconnect.txt\0" + "100 0 0\0"), 0x6b));
+                    transfer.Disconnect();
+                    Assert.True(!transfer.IsBusy, "disconnect clears transfer state");
+                    Assert.Equal(0, Directory.GetFiles(root, "*.part").Length, "disconnect removes partial file");
+                }
             }
+            finally { Directory.Delete(root, true); }
         }
     }
 }

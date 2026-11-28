@@ -163,6 +163,12 @@ namespace Gdterm.Tests.Ui
                     {
                         menu.Show(activeTerminal, 0, 0);
                         check(!saveSelection.Enabled, "terminal-save-selection-disabled-without-selection");
+                        var receiveFile = menu.Items["_receiveFileItem"] as ToolStripMenuItem;
+                        var cancelReceive = menu.Items["_cancelReceiveItem"] as ToolStripMenuItem;
+                        check(receiveFile != null && receiveFile.ShortcutKeyDisplayString == "Ctrl+Shift+Z", "terminal-sz-receive-menu-found");
+                        check(cancelReceive != null, "terminal-sz-cancel-menu-found");
+                        check(receiveFile != null && !receiveFile.Enabled && cancelReceive != null && !cancelReceive.Enabled,
+                            "terminal-sz-actions-disabled-for-local-session");
                         menu.Close();
                         check(activeTerminal.SelectAllText(), "terminal-save-selection-can-select-output");
                         check(activeTerminal.GetSelection().Contains("selection 中文"),

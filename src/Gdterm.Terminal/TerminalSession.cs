@@ -16,10 +16,18 @@ namespace Gdterm.Terminal
     {
         private SshClient _sshClient;
         private ShellStream _shellStream;
-        private readonly Transfer.ZmodemHandler _zmodem = new Transfer.ZmodemHandler();
-        private bool _zmodemHinted;
-        private Transfer.ZmodemReceiver _zmodemRx;
-        private bool _zmodemEventsWired;
+        private readonly Transfer.ZmodemTransfer _zmodem;
+
+        public TerminalSession()
+        {
+            _zmodem = new Transfer.ZmodemTransfer(
+                data => ProcessOutput(DecodeUtf8(data)), SendProtocolBytes,
+                message => ProcessOutput("\r\n[ZMODEM] " + message + "\r\n"));
+            _zmodem.ReceiveRequested += (sender, args) => ZmodemReceiveRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        public event EventHandler ZmodemReceiveRequested;
+        public bool IsZmodemReceivePending { get { return _zmodem.IsWaiting; } }
         private readonly List<string> _outputBuffer = new List<string>();
         private readonly StringBuilder _lineBuilder = new StringBuilder();
         private readonly object _lock = new object();
@@ -149,14 +157,27 @@ namespace Gdterm.Terminal
 
         public void SendInput(string text)
         {
-            if (!IsConnected) throw new InvalidOperationException(L10n.T("终端未连接"));
-            if (string.IsNullOrEmpty(text)) return;
-
-            _shellStream.Write(text);
-            _shellStream.Flush();
+            lock (_zmodem.SyncRoot)
+            {
+                if (_zmodem.IsBusy) throw new InvalidOperationException(L10n.T("正在接收文件，请先完成或取消接收。"));
+                if (!IsConnected) throw new InvalidOperationException(L10n.T("终端未连接"));
+                if (string.IsNullOrEmpty(text)) return;
+                _shellStream.Write(text);
+                _shellStream.Flush();
+            }
         }
 
         public void SendBytes(byte[] data)
+        {
+            lock (_zmodem.SyncRoot)
+            {
+                // Terminal query replies and mouse reports must not enter the transfer stream.
+                if (_zmodem.IsBusy) return;
+                SendProtocolBytes(data);
+            }
+        }
+
+        private void SendProtocolBytes(byte[] data)
         {
             if (!IsConnected) throw new InvalidOperationException(L10n.T("终端未连接"));
             if (data == null || data.Length == 0) return;
@@ -164,67 +185,20 @@ namespace Gdterm.Terminal
             _shellStream.Flush();
         }
 
-        public bool IsZmodemReceiving
-        {
-            get { return _zmodemRx != null; }
-        }
+        public bool IsZmodemReceiving { get { return _zmodem.IsBusy; } }
 
-        /// <summary>开始 Zmodem 接收（用户确认后调用）：后续远端字节进 Receiver，含帧包抑制渲染。</summary>
         public void StartZmodemReceive(string saveDirectory)
         {
-            if (!IsConnected) throw new InvalidOperationException(L10n.T("终端未连接"));
-            if (string.IsNullOrEmpty(saveDirectory)) throw new ArgumentNullException("saveDirectory");
-            if (_zmodemRx != null) throw new InvalidOperationException(L10n.T("已有接收在进行中"));
-            var rx = new Transfer.ZmodemReceiver();
-            rx.Start(saveDirectory);
-            if (!_zmodemEventsWired)
+            lock (_zmodem.SyncRoot)
             {
-                _zmodemEventsWired = true;
+                if (!IsConnected) throw new InvalidOperationException(L10n.T("终端未连接"));
+                _zmodem.Start(saveDirectory);
             }
-            rx.FileStarted += (s, fe) =>
-            {
-                try
-                {
-                    OutputReceived?.Invoke(this, new TerminalOutputEventArgs
-                    {
-                        Text = L10n.T("\r\n[Zmodem] 开始接收 ") + (fe != null ? fe.FileName : "") + "（" + (fe != null ? fe.FileSize : 0) + L10n.T(" 字节）…\r\n"),
-                        Timestamp = DateTime.UtcNow
-                    });
-                }
-                catch { }
-            };
-            rx.FileCompleted += (s, fe) =>
-            {
-                try
-                {
-                    OutputReceived?.Invoke(this, new TerminalOutputEventArgs
-                    {
-                        Text = L10n.T("\r\n[Zmodem] 接收完成 ") + (fe != null ? fe.FileName : "") + "（" + (fe != null ? fe.FileSize : 0) + L10n.T(" 字节）。\r\n"),
-                        Timestamp = DateTime.UtcNow
-                    });
-                }
-                catch { }
-            };
-            rx.Error += (s, ee) =>
-            {
-                try
-                {
-                    OutputReceived?.Invoke(this, new TerminalOutputEventArgs
-                    {
-                        Text = L10n.T("\r\n[Zmodem] 接收失败：") + (ee != null ? ee.Error : "?") + "\r\n",
-                        Timestamp = DateTime.UtcNow
-                    });
-                }
-                catch { }
-            };
-            _zmodemRx = rx;
-            // 立即把 Start 排队的 ZRINIT 发出去
-            try
-            {
-                byte[] reply;
-                while ((reply = rx.TakeReply()) != null) SendBytes(reply);
-            }
-            catch { }
+        }
+
+        public void CancelZmodemReceive()
+        {
+            _zmodem.Cancel(L10n.T("文件接收已取消。"));
         }
 
         /// <summary>
@@ -265,6 +239,7 @@ namespace Gdterm.Terminal
             if (_disposed) return;
             _disposed = true;
             RaiseDisconnected();
+            _zmodem.Dispose();
 
             try
             {
@@ -320,6 +295,7 @@ namespace Gdterm.Terminal
 
             // 启动数据接收循环
             StartReading();
+            DrainShellOutput();
         }
 
         /// <summary>连接前记录对接参数（不含任何机密值；authMethod 只记类型不记内容）。</summary>
@@ -371,57 +347,17 @@ namespace Gdterm.Terminal
 
         private void StartReading()
         {
-            var buffer = new byte[4096];
             try { _utf8Decoder.Reset(); } catch { }
 
             _shellStream.DataReceived += (sender, e) =>
             {
                 try
                 {
-                    // Zmodem 接收中：字节喂 Receiver，应答回写，含帧的包抑制渲染
-                    var rx = _zmodemRx;
-                    if (rx != null && e != null && e.Data != null && e.Data.Length > 0)
-                    {
-                        try
-                        {
-                            bool consumed = rx.Feed(e.Data, 0, e.Data.Length);
-                            byte[] reply;
-                            while ((reply = rx.TakeReply()) != null)
-                            {
-                                try { SendBytes(reply); } catch { break; }
-                            }
-                            if (rx.State == Transfer.ZmodemReceiver.RecvState.Done
-                                || rx.State == Transfer.ZmodemReceiver.RecvState.Aborted)
-                            {
-                                _zmodemRx = null;
-                                try { rx.Dispose(); } catch { }
-                            }
-                            if (consumed) return;
-                        }
-                        catch { }
-                    }
-                    // Zmodem 检测：远端 sz 起传时提示（接收子集已实现，不再转 SFTP）
-                    try
-                    {
-                        if (!_zmodemHinted && e != null && e.Data != null
-                            && _zmodem.DetectZmodemStart(e.Data, 0, e.Data.Length))
-                        {
-                            _zmodemHinted = true;
-                            OutputReceived?.Invoke(this, new TerminalOutputEventArgs
-                            {
-                                Text = L10n.T("\r\n[Zmodem] 检测到远端 sz 发送请求。按 Ctrl+Shift+Z 接收（或用 SFTP 浏览器传文件）。\r\n"),
-                                Timestamp = DateTime.UtcNow
-                            });
-                        }
-                    }
-                    catch { }
-                    var text = DecodeUtf8(e.Data);
-                    if (text.Length == 0) return;
-                    ProcessOutput(text);
+                    DrainShellOutput();
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // 数据解析错误不中断会话
+                    TerminalLog.Swallowed("SshSession.Read", ex);
                 }
             };
 
@@ -464,10 +400,31 @@ namespace Gdterm.Terminal
             catch { }
         }
 
+        private void DrainShellOutput()
+        {
+            lock (_zmodem.SyncRoot)
+            {
+                var stream = _shellStream;
+                if (_disposed || stream == null) return;
+                // DataReceived also queues bytes inside SSH.NET. Reading only e.Data retained
+                // every downloaded file in RAM; consume that queue before routing raw bytes.
+                var buffer = new byte[8192];
+                while (stream.DataAvailable)
+                {
+                    int count = stream.Read(buffer, 0, buffer.Length);
+                    if (count <= 0) break;
+                    var data = new byte[count];
+                    Buffer.BlockCopy(buffer, 0, data, 0, count);
+                    _zmodem.Feed(data);
+                }
+            }
+        }
+
         private void RaiseDisconnected()
         {
             if (System.Threading.Interlocked.Exchange(ref _disconnectRaised, 1) != 0)
                 return;
+            _zmodem.Disconnect();
             try { Disconnected?.Invoke(this, EventArgs.Empty); }
             catch { }
         }

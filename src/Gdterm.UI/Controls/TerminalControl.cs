@@ -105,6 +105,7 @@ namespace Gdterm.UI.Controls
         }
 
         private ContextMenuStrip _termMenu;
+        private bool _zmodemDialogOpen;
 
         public TerminalControl(
             ConnectionConfig config,
@@ -316,7 +317,11 @@ namespace Gdterm.UI.Controls
                 SetMenuItemEnabled("_copyItem", hasSel);
                 SetMenuItemEnabled("_saveSelectionItem", !string.IsNullOrEmpty(selection));
                 SetMenuItemEnabled("_selectAllItem", IsVtCell);
-                SetMenuItemEnabled("_pasteItem", IsConnected && ClipboardContainsText());
+                bool transferring = _session != null && _session.IsZmodemReceiving;
+                var sshSession = _session as TerminalSession;
+                SetMenuItemEnabled("_receiveFileItem", IsConnected && sshSession != null && (!transferring || sshSession.IsZmodemReceivePending));
+                SetMenuItemEnabled("_cancelReceiveItem", IsConnected && sshSession != null && transferring);
+                SetMenuItemEnabled("_pasteItem", IsConnected && !transferring && ClipboardContainsText());
                 SetMenuItemEnabled("_clearItem", IsConnected);
                 SetMenuItemEnabled("_reconnectItem", !IsConnected || _config != null);
                 SetMenuItemEnabled("_exportItem", IsConnected);
@@ -372,6 +377,14 @@ namespace Gdterm.UI.Controls
             _termMenu.Items.Add(saveSelectionItem);
             _termMenu.Items.Add(pasteItem);
             _termMenu.Items.Add(selectAllItem);
+            _termMenu.Items.Add(new ToolStripSeparator());
+
+            var receiveFileItem = new ToolStripMenuItem(L10n.T("接收远端文件（sz）...")) { Name = "_receiveFileItem", ShortcutKeyDisplayString = "Ctrl+Shift+Z" };
+            receiveFileItem.Click += (s, e) => RequestZmodemReceive();
+            _termMenu.Items.Add(receiveFileItem);
+            var cancelReceiveItem = new ToolStripMenuItem(L10n.T("取消文件接收")) { Name = "_cancelReceiveItem" };
+            cancelReceiveItem.Click += (s, e) => CancelZmodemReceive(_session as TerminalSession);
+            _termMenu.Items.Add(cancelReceiveItem);
             _termMenu.Items.Add(new ToolStripSeparator());
 
             var clearItem = new ToolStripMenuItem(L10n.T("清屏(&L)"));
@@ -1044,6 +1057,7 @@ namespace Gdterm.UI.Controls
         {
             _session = session;
             _session.OutputReceived += OnTerminalOutput;
+            AttachZmodemSession(_session);
             try
             {
                 if (session is LocalTerminalSession local && !local.IsConnected)
@@ -1203,6 +1217,7 @@ public async void Connect()
 
                 _session = session;
                 _session.OutputReceived += OnTerminalOutput;
+                AttachZmodemSession(_session);
                 _session.Disconnected += OnSessionDisconnected;
 
                 // 连接后同步一次尺寸（cell 路径）
@@ -1649,6 +1664,7 @@ public async void Connect()
             DiagLog.Try("TerminalControl.DisconnectSession", () =>
             {
                 session.OutputReceived -= OnTerminalOutput;
+                DetachZmodemSession(session);
                 session.Disconnected -= OnSessionDisconnected;
             });
             DiagLog.Try("TerminalControl.DisconnectSession.Dispose", () => session.Dispose());
@@ -1677,38 +1693,75 @@ public async void Connect()
             return _cellRenderer != null && _cellRenderer.ScrollToHistoryLine(line);
         }
 
-        /// <summary>Zmodem 接收：选保存目录 → session 开始接收（仅 SSH 会话；串口/本地提示不支持）。</summary>
-        public void RequestZmodemReceive()
+        private void AttachZmodemSession(ITerminalSession session)
         {
+            var ssh = session as TerminalSession;
+            if (ssh == null) return;
+            ssh.ZmodemReceiveRequested += OnZmodemReceiveRequested;
+            if (ssh.IsZmodemReceivePending) OnZmodemReceiveRequested(ssh, EventArgs.Empty);
+        }
+
+        private void DetachZmodemSession(ITerminalSession session)
+        {
+            var ssh = session as TerminalSession;
+            if (ssh != null) ssh.ZmodemReceiveRequested -= OnZmodemReceiveRequested;
+        }
+
+        private void OnZmodemReceiveRequested(object sender, EventArgs args)
+        {
+            var ssh = sender as TerminalSession;
+            if (_disposed || !IsHandleCreated) return;
             try
             {
-                if (_session == null || !_session.IsConnected)
+                BeginInvoke(new Action(() =>
                 {
-                    System.Windows.Forms.MessageBox.Show(FindForm(), L10n.T("请先连接终端。"), L10n.T("Zmodem 接收"),
-                        System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
-                    return;
-                }
-                if (_session.IsZmodemReceiving)
+                    if (!_disposed && ReferenceEquals(_session, ssh) && ssh.IsConnected && ssh.IsZmodemReceivePending)
+                        RequestZmodemReceiveCore(ssh, true);
+                }));
+            }
+            catch (InvalidOperationException) { /* control closed before dispatch */ }
+        }
+
+        public void RequestZmodemReceive()
+        {
+            var ssh = _session as TerminalSession;
+            if (ssh == null || !ssh.IsConnected)
+            {
+                MessageBox.Show(FindForm(), L10n.T("请先连接 SSH 终端。在远端运行 sz 文件路径，即可下载完整文件到本机。"),
+                    L10n.T("Zmodem 接收"), MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            RequestZmodemReceiveCore(ssh, false);
+        }
+
+        private void RequestZmodemReceiveCore(TerminalSession ssh, bool automatic)
+        {
+            if (_zmodemDialogOpen || ssh.IsZmodemReceiving && !ssh.IsZmodemReceivePending) return;
+            _zmodemDialogOpen = true;
+            try
+            {
+                using (var dialog = new FolderBrowserDialog { Description = L10n.T("选择保存目录；在最内层 SSH 主机运行 sz 文件路径可下载完整文件。") })
                 {
-                    System.Windows.Forms.MessageBox.Show(FindForm(), L10n.T("已有接收在进行中。"), L10n.T("Zmodem 接收"),
-                        System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Information);
-                    return;
-                }
-                using (var dlg = new System.Windows.Forms.FolderBrowserDialog { Description = L10n.T("选择 Zmodem 接收保存目录") })
-                {
-                    if (dlg.ShowDialog(FindForm()) != System.Windows.Forms.DialogResult.OK) return;
-                    try
-                    {
-                        _session.StartZmodemReceive(dlg.SelectedPath);
-                    }
-                    catch (NotSupportedException nse)
-                    {
-                        System.Windows.Forms.MessageBox.Show(FindForm(), nse.Message, L10n.T("Zmodem 接收"),
-                            System.Windows.Forms.MessageBoxButtons.OK, System.Windows.Forms.MessageBoxIcon.Warning);
-                    }
+                    if (dialog.ShowDialog(FindForm()) != DialogResult.OK) { CancelZmodemReceive(ssh); return; }
+                    if (_disposed || !ReferenceEquals(_session, ssh) || !ssh.IsConnected) return;
+                    if (automatic && !ssh.IsZmodemReceivePending) return;
+                    ssh.StartZmodemReceive(dialog.SelectedPath);
                 }
             }
-            catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
+            catch (Exception ex)
+            {
+                CancelZmodemReceive(ssh);
+                DiagLog.Swallowed("TerminalControl.ReceiveFile", ex);
+                if (!_disposed) MessageBox.Show(FindForm(), L10n.Tf("无法接收文件：{0}", ex.Message),
+                    L10n.T("Zmodem 接收"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally { _zmodemDialogOpen = false; }
+        }
+
+        private void CancelZmodemReceive(TerminalSession ssh)
+        {
+            try { if (ssh != null) ssh.CancelZmodemReceive(); }
+            catch (Exception ex) { DiagLog.Swallowed("TerminalControl.CancelReceive", ex); }
         }
 
         /// <summary>宏录制是否进行中（本标签页）。</summary>
@@ -1963,6 +2016,7 @@ public async void Connect()
                         DiagLog.Try("TerminalControl.Dispose.Unsub", () =>
                         {
                             _session.OutputReceived -= OnTerminalOutput;
+                            DetachZmodemSession(_session);
                             _session.Disconnected -= OnSessionDisconnected;
                         });
                         DiagLog.Try("TerminalControl.Dispose.Session", () => _session.Dispose());

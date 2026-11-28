@@ -282,3 +282,11 @@ ConnectionTree 双击
 - SidePanelFactory 注入会话提供器、统一 CommandGate 与审计，两个面板存活期间刷新列表；关闭取消任务，重复提交受保护。
 - 两个命令面板使用始终可见的“选择目标 / 执行结果”切换按钮，只隐藏非活动内容区；内容高度按字体与换行后的操作区计算，窄栏可滚动，目标/结果区域保留可用高度。列表重建抑制勾选事件；尺寸更新延后到当前布局结束，避免 ListShell 刷新与外层布局重入。
 - MultiChannelRecorder 保存实际目标广播输入与终端输出；回放仅回调时间线，不执行远程输入。面板关闭摘除录制订阅，录制数据由应用单例保留；v1 JSON 经框架序列化往返，读取失败保留旧数据。
+
+## SSH 命令文件下载（2026-11-29）
+
+远端最内层普通 SSH shell 执行 `sz` 后，文件经现有 ShellStream 返回客户端；不额外建立 SFTP 或目标主机连接。`TerminalSession.DrainShellOutput` 消费 SSH.NET 读取缓冲，将原始字节在 UTF-8 解码前交给 `Transfer/ZmodemTransfer`。后者持有接收生命周期锁，识别跨包、CRC 有效的 ZRQINIT，通知 UI 确认本机目录，管理接收/取消/超时与普通终端输出分流。
+
+`ZmodemProtocol` 统一帧头、转义、CRC16/32 和应答编码；`ZmodemReceiver` 流式验证数据子包及偏移，将当前文件写入同目录临时文件，EOF 长度和位置确认后以不覆盖方式发布。取消/断线清除当前临时文件；已完成文件保留。接收期普通输入和终端自动回复不写入协议流，协议应答由会话内部专用发送路径完成。
+
+`TerminalControl` 在 UI 线程打开目录选择，复核会话身份并避免重复对话框；右键提供接收/取消，保留 Ctrl+Shift+Z。接收状态通过终端文本反馈开始、节流进度、保存路径和错误。边界与用户步骤见 `docs/SSH-FILE-DOWNLOAD.md`；真实对端与多跳证据入口为 `tools/zmodem-smoke/run.py`。

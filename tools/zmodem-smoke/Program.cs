@@ -1,0 +1,87 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Threading;
+using System.Threading.Tasks;
+using Gdterm.Terminal.Transfer;
+
+internal static class Program
+{
+    private static async Task<int> Main(string[] args)
+    {
+        if (args[0] == "ssh") return SshRoundtrip.Run(args);
+        Gdterm.Tests.Terminal.ZmodemReceiverTests.Run();
+        if (Gdterm.Tests.Assert.Failures != 0) return 1;
+        Console.WriteLine("PASS ZMODEM unit assertions: " + Gdterm.Tests.Assert.Passes);
+        string root = Path.Combine(Path.GetTempPath(), "gdterm-sz-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            string source = Path.Combine(root, "source");
+            string target = Path.Combine(root, "target");
+            Directory.CreateDirectory(source);
+            Directory.CreateDirectory(target);
+            var bytes = new byte[4 * 1024 * 1024 + 193];
+            new Random(314159).NextBytes(bytes);
+            File.WriteAllBytes(Path.Combine(source, "binary.bin"), bytes);
+            File.WriteAllText(Path.Combine(source, "中文 空格.txt"), "完整文件\r\n" + new string('文', 10000));
+            File.WriteAllBytes(Path.Combine(source, "empty.txt"), new byte[0]);
+            using (var rx = new ZmodemReceiver())
+            using (var sender = new Process())
+            {
+                sender.StartInfo = new ProcessStartInfo(args[0])
+                {
+                    UseShellExecute = false, RedirectStandardInput = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true,
+                    WorkingDirectory = source
+                };
+                sender.StartInfo.ArgumentList.Add("-b");
+                if (args.Length > 1) sender.StartInfo.ArgumentList.Add(args[1]);
+                foreach (string path in Directory.GetFiles(source)) sender.StartInfo.ArgumentList.Add(path);
+                sender.Start();
+                var stderr = sender.StandardError.ReadToEndAsync();
+                rx.Error += (s, e) => Console.WriteLine("receiver error: " + e.Error);
+                rx.FileCompleted += (s, e) => Console.WriteLine("received " + e.FileName + " " + e.FileSize);
+                rx.Start(target);
+                using (var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                {
+                    try
+                    {
+                        var buffer = new byte[4096];
+                        while (!timeout.IsCancellationRequested)
+                        {
+                            byte[] reply;
+                            while ((reply = rx.TakeReply()) != null)
+                            {
+                                await sender.StandardInput.BaseStream.WriteAsync(reply, timeout.Token);
+                                await sender.StandardInput.BaseStream.FlushAsync(timeout.Token);
+                            }
+                            int count = await sender.StandardOutput.BaseStream.ReadAsync(buffer, timeout.Token);
+                            if (count == 0) break;
+                            rx.Feed(buffer, 0, count);
+                        }
+                        await sender.WaitForExitAsync(timeout.Token);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        sender.Kill(true);
+                        throw new Exception("sz timed out: state=" + rx.State + ", bytes=" + rx.BytesReceived);
+                    }
+                }
+                if (sender.ExitCode != 0) throw new Exception("sz exit " + sender.ExitCode + ": " + await stderr);
+                foreach (string path in Directory.GetFiles(source))
+                {
+                    string output = Path.Combine(target, Path.GetFileName(path));
+                    if (!File.Exists(output) || !SHA256.HashData(File.ReadAllBytes(path)).SequenceEqual(SHA256.HashData(File.ReadAllBytes(output))))
+                        throw new Exception("SHA-256 mismatch: " + Path.GetFileName(path));
+                }
+                Console.WriteLine("PASS real sz: binary + UTF-8 filename/text + empty file; SHA-256 identical");
+            }
+            return 0;
+        }
+        catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+        finally { Directory.Delete(root, true); }
+    }
+}

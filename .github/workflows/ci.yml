@@ -32,7 +32,7 @@ jobs:
       - name: Install isolated SSH test prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-server
+          sudo apt-get install -y openssh-server lrzsz
           sudo mkdir -p /run/sshd
       - name: SSH jump integration regression
         run: |
@@ -50,6 +50,10 @@ jobs:
         run: |
           set -o pipefail
           python3 tools/multi-session-smoke/run.py 2>&1 | tee multi-session-smoke.log
+      - name: ZMODEM multi-hop command download regression
+        run: |
+          set -o pipefail
+          python3 tools/zmodem-smoke/run.py 2>&1 | tee zmodem-smoke.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -59,6 +63,7 @@ jobs:
             sftp-smoke.log
             port-forward-smoke.log
             multi-session-smoke.log
+            zmodem-smoke.log
   verify:
     runs-on: windows-latest   # VS2022（msbuild 17）+ Python 3 + NuGet CLI，均有
     timeout-minutes: 60

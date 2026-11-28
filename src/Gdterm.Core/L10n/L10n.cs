@@ -54,6 +54,19 @@ namespace Gdterm.Core
         public static readonly Dictionary<string, string> En =
             new Dictionary<string, string>(StringComparer.Ordinal)
         {
+                ["接收远端文件（sz）..."] = "Receive remote files (sz)...",
+                ["取消文件接收"] = "Cancel file reception",
+                ["请先连接 SSH 终端。在远端运行 sz 文件路径，即可下载完整文件到本机。"] = "Connect an SSH terminal first. Run sz followed by a file path on the remote host to download the complete file.",
+                ["选择保存目录；在最内层 SSH 主机运行 sz 文件路径可下载完整文件。"] = "Choose a local folder. Run sz followed by a file path on the innermost SSH host to download complete files.",
+                ["无法接收文件：{0}"] = "Cannot receive files: {0}",
+                ["正在接收文件，请先完成或取消接收。"] = "A file transfer is active. Finish or cancel it first.",
+                ["文件接收已取消。"] = "File reception cancelled.",
+                ["开始接收：{0}（{1} 字节）"] = "Receiving: {0} ({1} bytes)",
+                ["已接收：{0}，{1} / {2} 字节"] = "Received: {0}, {1} / {2} bytes",
+                ["文件已保存：{0}（{1} 字节）"] = "File saved: {0} ({1} bytes)",
+                ["文件接收失败：{0}"] = "File reception failed: {0}",
+                ["文件接收超时，已取消。"] = "File reception timed out and was cancelled.",
+                ["连接已断开，未完成的接收已取消。"] = "Disconnected. The unfinished transfer was cancelled.",
                 ["选择目标"] = "Select targets",
                 ["执行结果"] = "Results",
                 ["查看回放"] = "View replay",
