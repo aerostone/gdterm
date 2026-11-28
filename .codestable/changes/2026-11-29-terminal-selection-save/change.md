@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-11-29-terminal-selection-save
-status: in-progress
+status: accepted
 mode: standard
 summary: 将交互终端选中的文字保存为本机 UTF-8 文件，支持手动多次 SSH 跳转后的输出
 tags: [terminal, ssh, export, ui]
@@ -80,7 +80,7 @@ flowchart LR
 ## 执行计划
 
 - [x] S1：新增菜单与快照保存处理、中英文文案，复用现有写文件方法。
-- [ ] S2：回归选区中文/多行保存及实际菜单启用状态；运行编译与相关静态门、Windows CI；回写证据。
+- [x] S2：回归选区中文/多行保存及实际菜单启用状态；运行编译与相关静态门、Windows CI；回写证据。
 
 ## 验证计划
 
@@ -97,3 +97,24 @@ flowchart LR
 - 本轮沿用低风险行为回归，不声明严格 TDD；test-impact 扫描未识别现有测试，已按实际引用补查 TerminalSelectionTests 与 MainFormSmoke。
 - 首轮 CI 1130 项单测通过；UI 冒烟的全选前置条件失败：MainFormSmoke 刻意锁定主窗，隐藏终端的绘制快照尚未刷新，不能依赖本地 shell 启动文字。修正测试为向实际 VT 渲染器输入固定中文样本并同步快照后验证菜单；没有更改业务行为或放宽断言。
 - 第二轮 GitHub/AppVeyor 均证实有选区启用、断线后可用通过，清屏后禁用失败（RED）。根因是 CellGdiRenderer.Clear 未重置 _hasSelection，空白多行选区仍返回换行；将该文件纳入最小修复范围，清屏时同步清除选区，并补上 GetSelection 为空的直接断言。
+
+## 验收结果
+
+业务与回归测试最终提交：12d36e6。
+- [GitHub Actions 46197934166](https://github.com/aerostone/gdterm/actions/runs/46197934166)：verify 与 ssh-jump 均 success；Windows 原生构建、1130 项单测、10 组 UI 冒烟、布局树、像素基线、DPI/字体/主题矩阵、渲染性能和静态门全部通过。
+- [AppVeyor 0.1.583](https://ci.appveyor.com/project/aerostone/gdterm/builds/55185852)：success，commitId 与上述业务提交一致。
+- 实际菜单状态证据：无选区禁用、固定中文输出可选、有选区启用、断线后仍可用、清屏移除选区及恢复禁用，均在 Windows 上通过；选区写入 UTF-8 往返验证中文、空行、缩进、范围与覆盖写入。
+- 静态复核：点击时先快照选区，再打开本机路径选择；取消在写文件前返回；覆盖确认已启用；错误反馈保留；不发送远程命令，不改剪贴板，不附加导出头。
+- 架构已记录入口、复用路径与文本保存边界；能力愿景不变，无需求/roadmap 回写；baseline_mode 为 off。
+
+沉淀检查：
+命中项：交互多跳的本地选区保存边界、清屏与选区生命周期。
+留痕位置：.codestable/architecture/ARCHITECTURE.md「终端选区本地保存（2026-11-29）」。
+复用结论：保存前快照已渲染的选区即可脱离远端连接状态；清屏必须同时重置选区。
+
+## 遗留事项
+
+无阻断问题。当前保存的是终端已渲染且仍可选中的文字，受换行/尾空白处理和历史缓冲范围影响，不能作为原文件逐字节下载。没有在用户自己的 A→B→C 主机链上实测；该路径不参与本地保存逻辑。
+原生保存对话框的实际鼠标/键盘取消、覆盖确认和失败提示未进行 OS 输入自动化；这些分支已经静态核对，使用现有 Windows SaveFileDialog 与文件写入能力。界面自动化证明菜单状态和渲染文本，不宣称完整鼠标操作或像素审美验收。
+
+accept converge 退出 0，failures 与 remediation 均为空，结论 accepted。
