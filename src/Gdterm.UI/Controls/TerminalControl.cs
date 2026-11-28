@@ -309,10 +309,12 @@ namespace Gdterm.UI.Controls
             _termMenu = new ContextMenuStrip();
             _termMenu.Opening += (s, e) =>
             {
-                // 动态启用/禁用：没选中禁用复制；没连接禁用粘贴/重连/导出
-                bool hasSel = false;
-                try { hasSel = !string.IsNullOrWhiteSpace(GetSelection()); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
+                // 选区操作不依赖连接状态，断线后仍能保存保留的文字。
+                string selection = null;
+                try { selection = GetSelection(); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
+                bool hasSel = !string.IsNullOrWhiteSpace(selection);
                 SetMenuItemEnabled("_copyItem", hasSel);
+                SetMenuItemEnabled("_saveSelectionItem", !string.IsNullOrEmpty(selection));
                 SetMenuItemEnabled("_selectAllItem", IsVtCell);
                 SetMenuItemEnabled("_pasteItem", IsConnected && ClipboardContainsText());
                 SetMenuItemEnabled("_clearItem", IsConnected);
@@ -346,6 +348,11 @@ namespace Gdterm.UI.Controls
                 catch (Exception ex) { DiagLog.Swallowed("TerminalControl.Copy", ex); }
             };
 
+            var saveSelectionItem = new ToolStripMenuItem(L10n.T("保存选中文本到本机(&T)..."));
+            saveSelectionItem.Name = "_saveSelectionItem";
+            saveSelectionItem.Enabled = false;
+            saveSelectionItem.Click += (s, e) => SaveSelectionToFile();
+
             var pasteItem = new ToolStripMenuItem(L10n.T("粘贴(&V)"));
             pasteItem.Name = "_pasteItem";
             pasteItem.Click += (s, e) =>
@@ -362,6 +369,7 @@ namespace Gdterm.UI.Controls
             };
 
             _termMenu.Items.Add(copyItem);
+            _termMenu.Items.Add(saveSelectionItem);
             _termMenu.Items.Add(pasteItem);
             _termMenu.Items.Add(selectAllItem);
             _termMenu.Items.Add(new ToolStripSeparator());
@@ -469,6 +477,35 @@ namespace Gdterm.UI.Controls
 
             // 绑到 TerminalControl 本身；canvas 会在 OnCellMouseDown 里拦右键后手动 Show。,
             ContextMenuStrip = _termMenu;
+        }
+
+        private void SaveSelectionToFile()
+        {
+            try
+            {
+                // 在打开模态对话框前快照；远端继续输出或切换选区不改变本次保存内容。
+                var text = GetSelection();
+                if (string.IsNullOrEmpty(text)) return;
+
+                using (var dialog = new SaveFileDialog())
+                {
+                    dialog.Title = L10n.T("保存选中文本到本机");
+                    dialog.Filter = L10n.T("UTF-8 文本文件 (*.txt)|*.txt|所有文件 (*.*)|*.*");
+                    dialog.DefaultExt = "txt";
+                    dialog.FileName = "terminal-selection-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt";
+                    dialog.OverwritePrompt = true;
+                    dialog.RestoreDirectory = true;
+                    if (dialog.ShowDialog(this) != DialogResult.OK) return;
+
+                    TerminalBufferExport.SaveToFile(text, dialog.FileName);
+                    ToastNotifier.Success(L10n.Tf("已保存选中文本：{0}", dialog.FileName));
+                }
+            }
+            catch (Exception ex)
+            {
+                DiagLog.Swallowed("TerminalControl.SaveSelection", ex);
+                ToastNotifier.Warning(L10n.T("保存失败：") + ex.Message);
+            }
         }
 
         private void SetMenuItemEnabled(string name, bool enabled)

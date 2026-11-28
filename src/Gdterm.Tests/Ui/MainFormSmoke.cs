@@ -143,6 +143,35 @@ namespace Gdterm.Tests.Ui
                 try { UiSmokeRunner.Shot(f, Path.Combine(outDir, "mainform.png")); } catch (Exception exShot) { log("SHOT_FAIL " + exShot.Message); }
                 log("STEP mainform-dump");
                 File.WriteAllText(Path.Combine(outDir, "mainform.json"), UiTreeDumper.Dump(f), System.Text.Encoding.UTF8);
+                // 在快照之后检查菜单状态，避免选区高亮影响既有布局/像素基线。
+                var activeTerminal = tabs != null ? tabs.GetActiveTerminalControl() : null;
+                if (activeTerminal != null)
+                {
+                    var menu = activeTerminal.ContextMenuStrip;
+                    var saveSelection = menu != null ? menu.Items["_saveSelectionItem"] : null;
+                    check(saveSelection != null, "terminal-save-selection-menu-found");
+                    if (menu != null && saveSelection != null)
+                    {
+                        menu.Show(activeTerminal, 0, 0);
+                        check(!saveSelection.Enabled, "terminal-save-selection-disabled-without-selection");
+                        menu.Close();
+                        check(activeTerminal.SelectAllText(), "terminal-save-selection-can-select-output");
+                        menu.Show(activeTerminal, 0, 0);
+                        check(saveSelection.Enabled, "terminal-save-selection-enabled-with-selection");
+                        menu.Close();
+                        activeTerminal.DisconnectSession();
+                        check(!activeTerminal.IsConnected, "terminal-save-selection-session-disconnected");
+                        activeTerminal.SelectAllText();
+                        menu.Show(activeTerminal, 0, 0);
+                        check(saveSelection.Enabled && !string.IsNullOrEmpty(activeTerminal.GetSelection()),
+                            "terminal-save-selection-available-after-disconnect");
+                        menu.Close();
+                        activeTerminal.ClearTerminal();
+                        menu.Show(activeTerminal, 0, 0);
+                        check(!saveSelection.Enabled, "terminal-save-selection-disabled-after-clear");
+                        menu.Close();
+                    }
+                }
             }
 
             try { Directory.Delete(tmp, true); } catch { }

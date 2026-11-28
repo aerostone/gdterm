@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
+using System.Text;
+using Gdterm.Terminal;
 using Gdterm.Terminal.Rendering.Vt;
 
 namespace Gdterm.Tests.Terminal
@@ -22,6 +25,7 @@ namespace Gdterm.Tests.Terminal
             SelectAllOnEmptyScreen();
             WideCharSpans();
             WordAndLineSelection();
+            SaveSelectedTextLocally();
         }
 
         private static VtPageSnapshot MakePage(params string[] lines)
@@ -117,6 +121,24 @@ namespace Gdterm.Tests.Terminal
             Assert.True(TerminalSelection.TryGetWordBounds("中文-目录/file.log", 3, out start, out end), "word selection handles Unicode");
             Assert.Equal("目录", "中文-目录/file.log".Substring(start, end - start + 1), "Unicode token bounds remain in UTF-16 indices");
             Assert.Equal("a command with spaces", TerminalSelection.ComputeLineText("a command with spaces   "), "line selection trims terminal cell padding");
+        }
+
+        private static void SaveSelectedTextLocally()
+        {
+            var page = MakePage("c$ cat config.txt", "name=中文", "", "  enabled=true", "c$");
+            var selection = TerminalSelection.ComputeText(page, 0, 1, 19, 3);
+            var path = Path.Combine(Path.GetTempPath(), "gdterm-selection-" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                TerminalBufferExport.SaveToFile(selection, path);
+                var saved = File.ReadAllText(path, new UTF8Encoding(false, true));
+                Assert.Equal("name=中文\n\n  enabled=true", saved,
+                    "selected text saves as UTF-8 with blank lines and indentation, without shell prompt or export header");
+                TerminalBufferExport.SaveToFile("replacement\r\n末行", path);
+                Assert.Equal("replacement\r\n末行", File.ReadAllText(path, new UTF8Encoding(false, true)),
+                    "save replaces file content without appending or normalizing supplied newlines");
+            }
+            finally { if (File.Exists(path)) File.Delete(path); }
         }
     }
 }

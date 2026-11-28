@@ -157,6 +157,8 @@ ConnectionTree 双击
 
 **约定**：新业务逻辑优先进 Services。`MainForm` 主要承担依赖组合、布局创建、事件接线和菜单命令路由；录制/缓冲导出、欢迎页路由、托盘与窗口几何由独立 coordinator 管理。`TabContainerControl` 负责标签/会话交互和 Tab chrome，并将关闭、重连、分屏、选中切换等流程委托给 Services。早期按固定行数描述职责的记录已过期。
 
+终端选区本地保存（2026-11-29）：`TerminalControl` 右键“保存选中文本到本机”先快照 `GetSelection()`，再通过原生保存对话框调用 `TerminalBufferExport.SaveToFile` 写 UTF-8。只需选区，不要求连接存活；支持交互 SSH 多次跳转后可见输出。内容是渲染后的选中文字，不含额外导出头，不保证等同远端原文件；整体历史导出仍归 `SessionRecordingCoordinator`。该操作不调用远程命令、SFTP 或剪贴板。
+
 ### 3.3 凭据与安全边界
 
 - **落盘**：密码只进 `gdterm.kdbx`；`connections.json` 仅 `CredentialRefId` / 元数据
