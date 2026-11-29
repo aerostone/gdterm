@@ -4,7 +4,7 @@ items:
   - slug: session-file-operations
     description: 当前会话双向文件操作及全部高级能力，按同一生命周期的五步验收
     depends_on: []
-    status: in-progress
+    status: done
     feature: 2026-11-29-session-file-operations
     minimal_loop: true
-    notes: 最小闭环为单文件上传；其余六项和实际落点均是完成条件。
+    notes: 全部能力通过最终提交 f4f0b12 的 GitHub Actions 46266936813 和 AppVeyor 0.1.592；验收细节见变更包。

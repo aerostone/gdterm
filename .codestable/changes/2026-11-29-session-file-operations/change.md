@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-11-29-session-file-operations
-status: in-progress
+status: accepted
 mode: standard
 summary: 当前多跳终端会话的双向文件目录传输、命令输出、权限提升、复用器兼容和校验续传
 tags: [ssh, transfer, resume, tmux]
@@ -84,7 +84,7 @@ contract:
 - [x] S2：目录、输出、sudo、tmux/screen、校验续传，真实多跳测试。
 - [x] S3：标准 rz sender 互操作及与会话输入互斥。
 - [x] S4：用户入口、主机落点、进度和错误展示；布局与交互矩阵。
-- [ ] S5：完整构建、真实 SSH 回归、CI、文档和验收。
+- [x] S5：完整构建、真实 SSH 回归、CI、文档和验收。
 
 ## 验证计划
 
@@ -94,10 +94,28 @@ contract:
 
 2026-11-29：生产 TerminalSession 和真实三个 sshd、多次手动跳板已验证双向目录/空目录、Unicode/特殊字符、5 MiB 随机数据 SHA-256、同名保留、损坏前缀重传、暂停续传、断开 SSH 后重连并再次经过两次跳板续传、sudo 普通用户 helper 读写受限文件和目录、实际 rz/tmux/screen、2000 行 stdout/stderr 与非零退出码。新增源变化测试和超过 4 GiB 稀疏文件偏移验证通过。取消命令修复了 ACK 与取消帧合包后只等待 fd 的缓冲遗漏；连续三次检查进程回收和无成品发布，同时验证 TTY 与 tmux 选项恢复。无 Python 时明确失败后 shell 可继续使用。
 
-本机 `bash tools/csc-check.sh`：398 个 C# 源文件与 13 个工程清单检查通过，5 项既有警告；i18n、sec-gate 和 ui-ux-lint 退出 0。完整真实 SSH 回归日志 `/tmp/gdterm-session-final.log`。Windows 的新增表单构造、真实布局、提交/取消字段往返和八格矩阵已经接线，尚待本轮 CI 结果及截图复核；在此之前不标 accepted。
+本机 `bash tools/csc-check.sh`：398 个 C# 源文件与 13 个工程清单检查通过，5 项既有警告；i18n、sec-gate 和 ui-ux-lint 退出 0。完整真实 SSH 回归日志 `/tmp/gdterm-session-final.log`。Windows 的新增表单构造、真实布局、提交/取消字段往返和六格矩阵由后续本轮 CI 验证。
 
 首次远端提交 b8c5935：AppVeyor 0.1.589 成功；GitHub run 46259934324 的 Linux 集成和 Windows 构建/单测/UI 冒烟成功，界面矩阵发现 14pt 长说明溢出。已按实际宽度测量换行行高、内容顶端自适应和滚动容器修正，并让 UI dumper 读取 AntdUI.Label.TextMultiLine，验证真正的换行高度。再次本地完整 SSH 回归 `/tmp/gdterm-session-final2.log` 退出 0，补测关闭 stdout 后仍运行的命令可取消回收；等待最终提交的 CI 重验。
 
 第二轮 71bdbe9：三页传输说明已正常换行，Linux 全部通过；新的真实多行检查揭示既有 FitSingleLineLabel 高度没有计入 Padding 和显式换行，导致主机密钥说明/安全确认/健康卡片文字裁切。将此共享尺寸函数纳入最小修复范围，按文本高度加内边距托底；不放松门禁。传输窗取消 Shown 阶段重复 ClientSize 赋值，避免 AntdUI 非客户区偏移令页脚超出截图。
 
 4eb417e：GitHub run 46264375801 的 Windows 界面矩阵 77 页 × 6 格、控件树、表单往返和 Linux 真实三跳测试通过；AppVeyor 0.1.591 通过。像素对比仅健康卡片和两个主机密钥提示因修正标签高度而变化。复核该次运行的截图，更新这 3 个既有指纹并新增 3 个传输页指纹。原始截图重跑 `python3 tools/ui-pixel-fingerprint.py`，125 张全部通过；阈值未变。
+
+## 验收结果
+
+最终实现与像素基线提交 **f4f0b12**：
+
+- [GitHub Actions 46266936813](https://github.com/aerostone/gdterm/actions/runs/46266936813) 整体 success，verify 和 ssh-jump 两个 job 均 success，无失败步骤。
+- [AppVeyor 0.1.592](https://ci.appveyor.com/project/aerostone/gdterm/build/0.1.592) 对应相同 commit，success，259 项制品。
+- Windows `msbuild gdterm.sln`、单元测试（1177 passed / 0 failed）、真实窗体提交/取消、控件树、像素指纹、77 页 × 6 格 DPI/字体/主题矩阵及静态门全部通过。截图确认新增三个传输页、变更的主机密钥和健康卡片文字可见、按钮可达。矩阵同时断言传输按钮处于窗体可见客户区。
+- Linux `python3 tools/zmodem-smoke/run.py` 在最终代码退出 0。三个隔离 sshd、A→B→C 手动跳转；二进制/中文/空文件和空目录双向、真实 rz 多文件、tmux/screen 双向、sudo 文件及目录、源变化、损坏前缀、4 GiB 以上稀疏偏移、真实断线重新跳转续传、取消确认、取消命令/关闭输出后取消、TTY/透传恢复、缺 Python 恢复全部覆盖。
+- 架构现状和用户操作文档已更新；需求愿景未变，无正式 baseline 任务。
+
+沉淀检查：命中项为当前通道独占、复用器逐帧 ACK、缓冲取消检查及临时文件提交。
+留痕位置：`.codestable/architecture/ARCHITECTURE.md` 的 SSH 传输段及 `docs/SSH-FILE-DOWNLOAD.md`。
+非纯机械：架构文档保留本次跨模块协议和生命周期依据，无额外重复经验条目。
+
+## 遗留事项与验证边界
+
+无阻断本包验收的失败。已验证 Linux 真实 SSH、tmux/screen 和 Windows 原生 UI/构建；不声称在所有 Python 3.3+ 历史解释器、所有 Unix、任意多层复用器或过滤协议的堡垒机上逐一实测。Python 3.3+ 是实现使用的 API 下限，不是全版本矩阵承诺。sudo 使用 GNU 文件命令且服从 sudoers；文件目录传输不保留归档权限/属主/时间戳；并发恶意替换目录路径不属于本协议的强隔离保证。上述边界已写入用户指南。

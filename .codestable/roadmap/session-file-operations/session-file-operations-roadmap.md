@@ -1,7 +1,7 @@
 ---
 doc_type: roadmap
 slug: session-file-operations
-status: active
+status: completed
 created: 2026-11-29
 last_reviewed: 2026-11-29
 tags: [ssh, files]
@@ -34,3 +34,5 @@ Terminal/Transfer 的 SessionFileTransfer 独占当前通道，提供 LaunchComm
 ## 授权与变更日志
 
 2026-11-29：用户授权按推荐默认值全部实现且验证，不需再次询问。
+
+2026-11-29：f4f0b12 的 GitHub Actions 46266936813、AppVeyor 0.1.592 均通过，全部子能力已实现验收；真实 SSH 与 Windows 矩阵证据见变更包。
