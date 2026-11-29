@@ -194,6 +194,8 @@ namespace Gdterm.Tests.Ui
         /// <summary>文本是否会按宽度换行（换行后溢出判据变成高度而不是宽度）。</summary>
         private static bool CanWrap(Control c)
         {
+            var antLabel = c as AntdUI.Label;
+            if (antLabel != null) return antLabel.TextMultiLine;
             var tb = c as TextBoxBase;
             if (tb != null) return tb.Multiline;
             var lab = c as Label;

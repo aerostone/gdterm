@@ -236,6 +236,12 @@ def command(text):
         b=os.read(child.stdout.fileno(),1536 if tm or sc else 24576)
         if not b: break
         h.update(b);n+=len(b);emit('D',base64.b64encode(b));expect('A')
+    # A command may close stdout before exiting. Keep servicing cancellation
+    # instead of blocking in wait() with the terminal still in protocol mode.
+    while child.poll() is None:
+        if b'\n' in incoming or select.select([fd],[],[],1)[0]:
+            read();raise IOError('unexpected input while command exits')
+        emit('W')
     code=child.wait();child=None;emit('V',n,h.hexdigest(),code)
     expect('K')
 

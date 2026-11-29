@@ -93,3 +93,5 @@ contract:
 2026-11-29：生产 TerminalSession 和真实三个 sshd、多次手动跳板已验证双向目录/空目录、Unicode/特殊字符、5 MiB 随机数据 SHA-256、同名保留、损坏前缀重传、暂停续传、断开 SSH 后重连并再次经过两次跳板续传、sudo 普通用户 helper 读写受限文件和目录、实际 rz/tmux/screen、2000 行 stdout/stderr 与非零退出码。新增源变化测试和超过 4 GiB 稀疏文件偏移验证通过。取消命令修复了 ACK 与取消帧合包后只等待 fd 的缓冲遗漏；连续三次检查进程回收和无成品发布，同时验证 TTY 与 tmux 选项恢复。无 Python 时明确失败后 shell 可继续使用。
 
 本机 `bash tools/csc-check.sh`：398 个 C# 源文件与 13 个工程清单检查通过，5 项既有警告；i18n、sec-gate 和 ui-ux-lint 退出 0。完整真实 SSH 回归日志 `/tmp/gdterm-session-final.log`。Windows 的新增表单构造、真实布局、提交/取消字段往返和八格矩阵已经接线，尚待本轮 CI 结果及截图复核；在此之前不标 accepted。
+
+首次远端提交 b8c5935：AppVeyor 0.1.589 成功；GitHub run 46259934324 的 Linux 集成和 Windows 构建/单测/UI 冒烟成功，界面矩阵发现 14pt 长说明溢出。已按实际宽度测量换行行高、内容顶端自适应和滚动容器修正，并让 UI dumper 读取 AntdUI.Label.TextMultiLine，验证真正的换行高度。再次本地完整 SSH 回归 `/tmp/gdterm-session-final2.log` 退出 0，补测关闭 stdout 后仍运行的命令可取消回收；等待最终提交的 CI 重验。

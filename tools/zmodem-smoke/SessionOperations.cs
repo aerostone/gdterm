@@ -200,6 +200,7 @@ internal static class SessionOperations
         }
         finally { Shell(session, "sudo -n rm -rf -- " + Quote(privileged)); }
         for (int i = 0; i < 3; i++) CancelCommand(session, root);
+        CancelCommand(session, root, true);
         Shell(session, "/bin/stty -g > " + Quote(ttyAfter));
         Check(File.ReadAllText(ttyBefore) == File.ReadAllText(ttyAfter), "session transfers and cancelled commands restore terminal attributes");
         Shell(session, "export PATH=" + Quote(Path.Combine(root, "no-sender")));
@@ -210,22 +211,28 @@ internal static class SessionOperations
         Shell(session, "export PATH=/usr/local/bin:/usr/bin:/bin");
     }
 
-    private static void CancelCommand(TerminalSession session, string root)
+    private static void CancelCommand(TerminalSession session, string root, bool closedOutput = false)
     {
         string pidfile = Path.Combine(root, "capture-child.pid"), cancelled = Path.Combine(root, "capture-cancelled");
-        bool stopped = false;
+        bool stopped = false; System.Threading.Tasks.Task canceller = null;
         try
         {
             Run(session, new SessionTransferRequest { Operation = SessionTransferOperation.Command,
-                Command = "echo $$ > " + Quote(pidfile) + "; echo ready; exec sleep 60", LocalDirectory = cancelled },
-                transfer => transfer.Progress += (s, e) => transfer.Cancel(false));
+                Command = "echo $$ > " + Quote(pidfile) + (closedOutput ? "; echo ready; exec >/dev/null 2>&1; exec sleep 60" : "; echo ready; exec sleep 60"), LocalDirectory = cancelled },
+                transfer => transfer.Progress += (s, e) =>
+                {
+                    if (!closedOutput) transfer.Cancel(false);
+                    else if (canceller == null) canceller = System.Threading.Tasks.Task.Run(() => { Thread.Sleep(500); transfer.Cancel(false); });
+                });
         }
         catch (AggregateException ex) when (ex.GetBaseException() is OperationCanceledException) { stopped = true; }
+        finally { canceller?.GetAwaiter().GetResult(); }
         Check(stopped, "command cancellation reported");
         Check(Directory.GetFiles(cancelled).Length == 0, "cancelled output not published");
         string pid = File.ReadAllText(pidfile).Trim();
         if (Directory.Exists("/proc/" + pid)) Console.WriteLine(File.ReadAllText("/proc/" + pid + "/status"));
         Check(int.TryParse(pid, out _) && !Directory.Exists("/proc/" + pid), "cancelled command process reaped: " + pid);
+        if (closedOutput) Check(stopped, "command that closes stdout can still be cancelled and reaped");
         Shell(session, "true");
     }
 

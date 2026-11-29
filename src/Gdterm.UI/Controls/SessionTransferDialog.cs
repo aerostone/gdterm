@@ -30,7 +30,8 @@ namespace Gdterm.UI.Controls
             BackColor = GdtermColorTable.Background; ForeColor = GdtermColorTable.Foreground;
             int initialWidth = 680, initialHeight = 580; // logical form size; PerMonitorV2 scales the window
             ClientSize = new Size(initialWidth, initialHeight);
-            var body = new TableLayoutPanel { Name = "SessionTransferBody", Dock = DockStyle.Fill, AutoScroll = true,
+            var body = new TableLayoutPanel { Name = "SessionTransferBody", Dock = DockStyle.Top,
+                AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
                 ColumnCount = 1, Padding = DpiScale.Pad(this, 16, 16, 16, 8) };
             body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             Add(body, Label(L10n.T("沿当前 SSH 会话传输，支持手动跳板、tmux 和 screen。")));
@@ -64,14 +65,36 @@ namespace Gdterm.UI.Controls
             start.Click += (s, e) => Accept(); footer.Controls.Add(start);
             var cancel = Button(L10n.T("取消")); cancel.Name = "SessionCancel"; cancel.Click += (s, e) => Close(); footer.Controls.Add(cancel);
             FormFontPolicy.StyleDialogActions(this, footer);
-            Controls.Add(body); Controls.Add(footer); CancelButton = cancel;
+            var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            scroll.Controls.Add(body);
+            Controls.Add(scroll); Controls.Add(footer); CancelButton = cancel;
+            body.Layout += (s, e) =>
+            {
+                int available = Math.Max(1, body.ClientSize.Width - body.Padding.Horizontal);
+                foreach (Control control in body.Controls)
+                {
+                    var label = control as AntdUI.Label;
+                    if (label == null) continue;
+                    int height = Math.Max(FormFontPolicy.LineBox(this), TextRenderer.MeasureText(label.Text, label.Font,
+                        new Size(available, int.MaxValue), TextFormatFlags.WordBreak | TextFormatFlags.NoPadding).Height + DpiScale.V(this, 6));
+                    var row = body.RowStyles[body.GetRow(label)];
+                    if (row.Height != height + label.Margin.Vertical) row.Height = height + label.Margin.Vertical;
+                }
+            };
+            Shown += (s, e) =>
+            {
+                PerformLayout(); body.PerformLayout();
+                int desired = body.GetPreferredSize(new Size(scroll.ClientSize.Width, 0)).Height + footer.Height;
+                ClientSize = new Size(ClientSize.Width, Math.Min(Screen.FromControl(this).WorkingArea.Height - DpiScale.V(this, 80),
+                    Math.Max(ClientSize.Height, desired)));
+            };
             // Enter in a multiline command edits the command; it must never execute it.
             if (operation != SessionTransferOperation.Command) AcceptButton = start;
             UiA11y.AutoName(this);
         }
         private AntdUI.Label Label(string text)
         {
-            return new AntdUI.Label { Text = text, Dock = DockStyle.Fill, Height = FormFontPolicy.LineBox(this) * 2,
+            return new AntdUI.Label { Text = text, TextMultiLine = true, Dock = DockStyle.Fill, Height = FormFontPolicy.LineBox(this),
                 TextAlign = ContentAlignment.MiddleLeft, ForeColor = GdtermColorTable.Foreground };
         }
         private AntdUI.Button Button(string text)
