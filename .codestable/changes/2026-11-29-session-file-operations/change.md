@@ -23,6 +23,7 @@ contract:
   - src/Gdterm.Tests/**
   - tools/zmodem-smoke/**
   - tools/ui-matrix-ratchet.txt
+  - tools/ui-baseline/ui-smoke.json
   - .github/workflows/ci.yml
   - docs/SSH-FILE-DOWNLOAD.md
   - .codestable/architecture/ARCHITECTURE.md
@@ -82,7 +83,7 @@ contract:
 - [x] S1：双向协议、helper 引导、文件传输与完整性边界，测试先行。
 - [x] S2：目录、输出、sudo、tmux/screen、校验续传，真实多跳测试。
 - [x] S3：标准 rz sender 互操作及与会话输入互斥。
-- [ ] S4：用户入口、主机落点、进度和错误展示；布局与交互矩阵。
+- [x] S4：用户入口、主机落点、进度和错误展示；布局与交互矩阵。
 - [ ] S5：完整构建、真实 SSH 回归、CI、文档和验收。
 
 ## 验证计划
@@ -98,3 +99,5 @@ contract:
 首次远端提交 b8c5935：AppVeyor 0.1.589 成功；GitHub run 46259934324 的 Linux 集成和 Windows 构建/单测/UI 冒烟成功，界面矩阵发现 14pt 长说明溢出。已按实际宽度测量换行行高、内容顶端自适应和滚动容器修正，并让 UI dumper 读取 AntdUI.Label.TextMultiLine，验证真正的换行高度。再次本地完整 SSH 回归 `/tmp/gdterm-session-final2.log` 退出 0，补测关闭 stdout 后仍运行的命令可取消回收；等待最终提交的 CI 重验。
 
 第二轮 71bdbe9：三页传输说明已正常换行，Linux 全部通过；新的真实多行检查揭示既有 FitSingleLineLabel 高度没有计入 Padding 和显式换行，导致主机密钥说明/安全确认/健康卡片文字裁切。将此共享尺寸函数纳入最小修复范围，按文本高度加内边距托底；不放松门禁。传输窗取消 Shown 阶段重复 ClientSize 赋值，避免 AntdUI 非客户区偏移令页脚超出截图。
+
+4eb417e：GitHub run 46264375801 的 Windows 界面矩阵 77 页 × 6 格、控件树、表单往返和 Linux 真实三跳测试通过；AppVeyor 0.1.591 通过。像素对比仅健康卡片和两个主机密钥提示因修正标签高度而变化。复核该次运行的截图，更新这 3 个既有指纹并新增 3 个传输页指纹。原始截图重跑 `python3 tools/ui-pixel-fingerprint.py`，125 张全部通过；阈值未变。

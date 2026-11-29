@@ -855,14 +855,14 @@
   "whiteShare": 0.0033
  },
  "health-monitor": {
-  "blackShare": 0.9683,
+  "blackShare": 0.9638,
   "dominant": {
-   "#001010": 0.791,
-   "#101020": 0.178,
+   "#001010": 0.757,
+   "#101020": 0.206,
    "#202030": 0.02
   },
   "h": 480,
-  "meanLum": 0.0803,
+  "meanLum": 0.0834,
   "w": 360,
   "whiteShare": 0.0017
  },
@@ -885,24 +885,25 @@
   "whiteShare": 0.0913
  },
  "hostkey-changed": {
-  "blackShare": 0.705,
+  "blackShare": 0.684,
   "dominant": {
-   "#001010": 0.604,
+   "#001010": 0.583,
    "#0070D0": 0.043,
    "#101010": 0.101,
    "#102030": 0.201,
    "#D09010": 0.013,
+   "#F07070": 0.007,
    "#F0F0F0": 0.013
   },
   "h": 500,
-  "meanLum": 0.129,
+  "meanLum": 0.1365,
   "w": 600,
-  "whiteShare": 0.0158
+  "whiteShare": 0.0168
  },
  "hostkey-unknown": {
-  "blackShare": 0.7545,
+  "blackShare": 0.7315,
   "dominant": {
-   "#001010": 0.64,
+   "#001010": 0.617,
    "#0070D0": 0.036,
    "#101010": 0.115,
    "#102030": 0.164,
@@ -910,9 +911,9 @@
    "#F0F0F0": 0.011
   },
   "h": 440,
-  "meanLum": 0.1164,
+  "meanLum": 0.1292,
   "w": 600,
-  "whiteShare": 0.0133
+  "whiteShare": 0.0188
  },
  "import-preview": {
   "blackShare": 0.9147,
@@ -1419,6 +1420,32 @@
   "w": 360,
   "whiteShare": 0.0037
  },
+ "session-command": {
+  "blackShare": 0.9536,
+  "dominant": {
+   "#001010": 0.728,
+   "#101010": 0.225,
+   "#1060D0": 0.012,
+   "#202020": 0.014
+  },
+  "h": 580,
+  "meanLum": 0.0839,
+  "w": 680,
+  "whiteShare": 0.0056
+ },
+ "session-download": {
+  "blackShare": 0.9506,
+  "dominant": {
+   "#001010": 0.835,
+   "#101010": 0.116,
+   "#1060D0": 0.012,
+   "#202020": 0.013
+  },
+  "h": 580,
+  "meanLum": 0.084,
+  "w": 680,
+  "whiteShare": 0.0064
+ },
  "session-recordings": {
   "blackShare": 0.9405,
   "dominant": {
@@ -1432,6 +1459,19 @@
   "meanLum": 0.0899,
   "w": 1016,
   "whiteShare": 0.0452
+ },
+ "session-upload": {
+  "blackShare": 0.9502,
+  "dominant": {
+   "#001010": 0.826,
+   "#101010": 0.124,
+   "#1060D0": 0.012,
+   "#202020": 0.013
+  },
+  "h": 580,
+  "meanLum": 0.0843,
+  "w": 680,
+  "whiteShare": 0.0065
  },
  "setup-password": {
   "blackShare": 0.9451,
