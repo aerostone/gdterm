@@ -28,6 +28,18 @@ def main():
     with tempfile.TemporaryDirectory(prefix='gdterm-zmodem-ssh-') as temp:
         folder = pathlib.Path(temp)
         folder.chmod(0o755)
+        for name, binaries in [('python-only', {'sh': shutil.which('sh'), 'python3': shutil.which('python3')}),
+                               ('sz-only', {'sh': shutil.which('sh'), 'sz': SZ}),
+                               ('no-sender', {'sh': shutil.which('sh')})]:
+            bindir = folder / name
+            bindir.mkdir()
+            for command, binary in binaries.items():
+                (bindir / command).symlink_to(os.path.abspath(binary))
+        os.mkfifo(folder / 'fifo.file')
+        (folder / 'unreadable.file').write_bytes(b'not readable')
+        (folder / 'unreadable.file').chmod(0)
+        with (folder / 'oversized.file').open('wb') as large:
+            large.truncate(4 * 1024 ** 3)  # sparse: size limit, no 4 GiB allocation
         for name in ('host_key', 'client_key'):
             subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(folder / name)], check=True)
         ports = []
@@ -72,7 +84,7 @@ LogLevel ERROR
                         time.sleep(.05)
                 else:
                     raise TimeoutError('isolated sshd did not listen')
-            subprocess.run([DOTNET, dll, 'ssh', SZ, temp] + list(map(str, ports)), check=True, timeout=150)
+            subprocess.run([DOTNET, dll, 'ssh', SZ, temp] + list(map(str, ports)), check=True, timeout=240)
         except Exception:
             for _, _, log in servers:
                 log.flush(); log.seek(0)

@@ -55,6 +55,16 @@ namespace Gdterm.Core
             new Dictionary<string, string>(StringComparer.Ordinal)
         {
                 ["接收远端文件（sz）..."] = "Receive remote files (sz)...",
+                ["下载远端文件（免安装）..."] = "Download remote file (no installation)...",
+                ["下载远端文件（免安装）"] = "Download remote file (no installation)",
+                ["远端文件路径（不加引号）："] = "Remote file path (no quotes):",
+                ["普通 shell 空提示符；需 sz 或 Python 3。"] = "Empty shell prompt; sz or Python 3.",
+                ["请输入远端文件路径。"] = "Enter the remote file path.",
+                ["文件不存在、不是普通文件或没有读取权限。"] = "File missing, not a regular file, or not readable.",
+                ["文件路径不能包含换行或控制字符。"] = "File paths cannot contain newlines or control characters.",
+                ["文件路径过长，请先 cd 到文件目录，再使用短文件名下载。"] = "Path too long. Change to the file directory first, then download using a short filename.",
+                ["请退出 tmux/screen，回到普通 SSH shell 后重试下载。"] = "Leave tmux/screen and retry the download from a plain SSH shell.",
+                ["当前主机没有 sz 或 Python 3，无法免安装下载。"] = "This host has neither sz nor Python 3. A download without installation is unavailable.",
                 ["取消文件接收"] = "Cancel file reception",
                 ["请先连接 SSH 终端。在远端运行 sz 文件路径，即可下载完整文件到本机。"] = "Connect an SSH terminal first. Run sz followed by a file path on the remote host to download the complete file.",
                 ["选择保存目录；在最内层 SSH 主机运行 sz 文件路径可下载完整文件。"] = "Choose a local folder. Run sz followed by a file path on the innermost SSH host to download complete files.",

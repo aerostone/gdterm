@@ -165,6 +165,9 @@ namespace Gdterm.Tests.Ui
                         check(!saveSelection.Enabled, "terminal-save-selection-disabled-without-selection");
                         var receiveFile = menu.Items["_receiveFileItem"] as ToolStripMenuItem;
                         var cancelReceive = menu.Items["_cancelReceiveItem"] as ToolStripMenuItem;
+                        var portableDownload = menu.Items["_portableDownloadItem"] as ToolStripMenuItem;
+                        check(portableDownload != null && !portableDownload.Enabled,
+                            "terminal-portable-download-found-disabled-for-local-session");
                         check(receiveFile != null && receiveFile.ShortcutKeyDisplayString == "Ctrl+Shift+Z", "terminal-sz-receive-menu-found");
                         check(cancelReceive != null, "terminal-sz-cancel-menu-found");
                         check(receiveFile != null && !receiveFile.Enabled && cancelReceive != null && !cancelReceive.Enabled,

@@ -7,6 +7,7 @@ using System.Threading;
 using Gdterm.Core.Models;
 using Gdterm.Core.Security;
 using Gdterm.Terminal;
+using Gdterm.Terminal.Transfer;
 using Gdterm.Tunnel;
 
 internal static class SshRoundtrip
@@ -92,6 +93,90 @@ internal static class SshRoundtrip
             if (stream.Length > 65536) throw new Exception("SSH.NET retained downloaded bytes: " + stream.Length);
             Console.WriteLine("PASS SSH.NET read buffer drained: " + stream.Length + " bytes retained");
             Console.WriteLine("PASS auto detection, directory confirmation, repeat, no overwrite, cancellation, terminal text routing");
+            // Switch only C's PATH: no sz, no package manager or downloader can be found.
+            string portableTarget = Path.Combine(root, "portable-target");
+            Directory.CreateDirectory(portableTarget);
+            target = portableTarget;
+            string mode = Path.Combine(root, "tty-before");
+            session.SendInput("export PATH=" + Quote(Path.Combine(root, "python-only"))
+                + "; /bin/stty -g > " + Quote(mode) + "; command -v sz || printf '%s%s\\n' __NO_ SZ__\r");
+            Wait(() => seen("__NO_SZ__"), "C has no sz in PATH");
+            string special = "引号' $(touch INJECTED);.txt";
+            File.WriteAllText(Path.Combine(source, special), "safe literal file path");
+            foreach (string path in Directory.GetFiles(source))
+            {
+                string suffix = Guid.NewGuid().ToString("N");
+                session.SendInput(PortableDownloadCommand.Build(path).TrimEnd('\r')
+                    + "; printf '%s%s\\n' __PORTABLE_ " + suffix + "\r");
+                Wait(() => seen("__PORTABLE_" + suffix) && !session.IsZmodemReceiving, "portable " + Path.GetFileName(path), 60);
+                string saved = Path.Combine(target, ZmodemReceiver.SafeFileName(Path.GetFileName(path)));
+                if (!File.Exists(saved) || !SHA256.HashData(File.ReadAllBytes(path)).SequenceEqual(SHA256.HashData(File.ReadAllBytes(saved))))
+                {
+                    lock (sync) Console.WriteLine(output.ToString());
+                    throw new Exception("Portable SHA-256 mismatch " + path);
+                }
+            }
+            if (File.Exists(Path.Combine(source, "INJECTED")) || File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "INJECTED")))
+                throw new Exception("filename executed shell code");
+            Console.WriteLine("PASS portable sender: binary, UTF-8, empty, literal shell metacharacters; SHA-256 identical");
+            cancelNext = true;
+            session.SendInput(PortableDownloadCommand.Build(Path.Combine(source, "binary.bin")).TrimEnd('\r')
+                + "; /bin/stty -g > " + Quote(Path.Combine(root, "tty-after"))
+                + "; printf '%s%s\\n' __PORTABLE_ CANCEL__\r");
+            Wait(() => seen("__PORTABLE_CANCEL__") && !session.IsZmodemReceiving, "portable cancel restores C shell");
+            if (File.ReadAllText(mode) != File.ReadAllText(Path.Combine(root, "tty-after")))
+                throw new Exception("portable sender changed terminal attributes");
+            int beforeFailure = prompts;
+            foreach (string invalid in new[] { Path.Combine(root, "fifo.file"), Path.Combine(root, "missing.file"),
+                Path.Combine(root, "unreadable.file"), Path.Combine(root, "oversized.file"), source })
+            {
+                string suffix = Guid.NewGuid().ToString("N");
+                session.SendInput(PortableDownloadCommand.Build(invalid).TrimEnd('\r')
+                    + "; printf '%s%s\\n' __REJECTED_ " + suffix + "\r");
+                Wait(() => seen("__REJECTED_" + suffix), "invalid file rejected: " + Path.GetFileName(invalid));
+            }
+            session.SendInput("PATH=" + Quote(Path.Combine(root, "no-sender")) + " "
+                + PortableDownloadCommand.Build(Path.Combine(source, "empty.txt")).TrimEnd('\r')
+                + "; printf '%s%s\\n' __MISSING_ TOOLS__\r");
+            Wait(() => seen("__MISSING_TOOLS__"), "no tools: returns to shell without download prompt");
+            session.SendInput("TMUX=fixture " + PortableDownloadCommand.Build(Path.Combine(source, "empty.txt")).TrimEnd('\r')
+                + "; printf '%s%s\\n' __TMUX_ REJECTED__\r");
+            Wait(() => seen("__TMUX_REJECTED__"), "tmux: explicit rejection");
+            if (prompts != beforeFailure) throw new Exception("unsupported/missing file unexpectedly started transfer");
+            session.SendInput("PATH=" + Quote(Path.Combine(root, "sz-only")) + " "
+                + PortableDownloadCommand.Build(Path.Combine(source, "empty.txt")).TrimEnd('\r')
+                + "; printf '%s%s\\n' __EXISTING_ SZ__\r");
+            Wait(() => seen("__EXISTING_SZ__") && !session.IsZmodemReceiving, "existing sz selected without Python");
+            if (!File.Exists(Path.Combine(target, "empty (1).txt"))) throw new Exception("existing sz path failed");
+            File.WriteAllText(Path.Combine(source, "-dash.txt"), "leading hyphen");
+            session.SendInput("cd " + Quote(source) + "; exec /bin/sh -c "
+                + Quote("printf '%s%s\\n' __PLAIN_ SH__; exec /bin/sh") + "\r");
+            Wait(() => seen("__PLAIN_SH__"), "plain POSIX shell prompt");
+            session.SendInput(PortableDownloadCommand.Build("-dash.txt").TrimEnd('\r')
+                + "; printf '%s%s\\n' __DASH_ PATH__\r");
+            Wait(() => seen("__DASH_PATH__") && !session.IsZmodemReceiving, "leading hyphen in plain sh");
+            if (File.ReadAllText(Path.Combine(target, "-dash.txt")) != "leading hyphen") throw new Exception("dash path failed");
+            string tilde = "~/" + Path.GetRelativePath(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Path.Combine(source, "empty.txt"));
+            session.SendInput(PortableDownloadCommand.Build(tilde).TrimEnd('\r')
+                + "; printf '%s%s\\n' __TILDE_ PATH__\r");
+            Wait(() => seen("__TILDE_PATH__") && !session.IsZmodemReceiving, "home-relative path");
+            if (!File.Exists(Path.Combine(target, "empty (2).txt"))) throw new Exception("tilde path failed");
+            int cancelDuringData = 1;
+            session.OutputReceived += (s, e) =>
+            {
+                if (e.Text.Contains("已接收：") && Interlocked.CompareExchange(ref cancelDuringData, 0, 1) == 1)
+                    ThreadPool.QueueUserWorkItem(_ => session.CancelZmodemReceive());
+            };
+            session.SendInput(PortableDownloadCommand.Build(Path.Combine(source, "binary.bin")).TrimEnd('\r')
+                + "; /bin/stty -g > " + Quote(Path.Combine(root, "tty-data-cancel"))
+                + "; printf '%s%s\\n' __DATA_ CANCEL__\r");
+            Wait(() => seen("__DATA_CANCEL__") && !session.IsZmodemReceiving, "cancel after receiving data restores shell");
+            if (cancelDuringData != 0 || File.Exists(Path.Combine(target, "binary (1).bin")))
+                throw new Exception("data cancellation did not stop incomplete download");
+            if (File.ReadAllText(mode) != File.ReadAllText(Path.Combine(root, "tty-data-cancel")))
+                throw new Exception("data cancellation changed terminal attributes");
+            if (Directory.GetFiles(target, "*.part").Length != 0) throw new Exception("portable partial files leaked");
+            Console.WriteLine("PASS portable compatibility, TTY restoration, no overwrite, no installation");
         }
         return 0;
     }

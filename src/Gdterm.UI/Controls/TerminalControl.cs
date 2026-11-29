@@ -320,6 +320,7 @@ namespace Gdterm.UI.Controls
                 bool transferring = _session != null && _session.IsZmodemReceiving;
                 var sshSession = _session as TerminalSession;
                 SetMenuItemEnabled("_receiveFileItem", IsConnected && sshSession != null && (!transferring || sshSession.IsZmodemReceivePending));
+                SetMenuItemEnabled("_portableDownloadItem", IsConnected && sshSession != null && !transferring && !_sendingPaste);
                 SetMenuItemEnabled("_cancelReceiveItem", IsConnected && sshSession != null && transferring);
                 SetMenuItemEnabled("_pasteItem", IsConnected && !transferring && ClipboardContainsText());
                 SetMenuItemEnabled("_clearItem", IsConnected);
@@ -382,6 +383,9 @@ namespace Gdterm.UI.Controls
             var receiveFileItem = new ToolStripMenuItem(L10n.T("接收远端文件（sz）...")) { Name = "_receiveFileItem", ShortcutKeyDisplayString = "Ctrl+Shift+Z" };
             receiveFileItem.Click += (s, e) => RequestZmodemReceive();
             _termMenu.Items.Add(receiveFileItem);
+            var portableDownloadItem = new ToolStripMenuItem(L10n.T("下载远端文件（免安装）...")) { Name = "_portableDownloadItem" };
+            portableDownloadItem.Click += (s, e) => RequestPortableDownload();
+            _termMenu.Items.Add(portableDownloadItem);
             var cancelReceiveItem = new ToolStripMenuItem(L10n.T("取消文件接收")) { Name = "_cancelReceiveItem" };
             cancelReceiveItem.Click += (s, e) => CancelZmodemReceive(_session as TerminalSession);
             _termMenu.Items.Add(cancelReceiveItem);
@@ -1520,14 +1524,17 @@ public async void Connect()
             _mouseHidden = false;
         }
 
-        public bool TrySendInput(string text, bool isCommandLine = false)
+        public bool TrySendInput(string text, bool isCommandLine = false, InputSource source = InputSource.Keyboard)
         {
             if (_sendingPaste && !_sendingPasteInput) return false;
             if (string.IsNullOrEmpty(text) || _session == null || !_session.IsConnected || _session.IsZmodemReceiving)
                 return false;
 
             var trimmed = isCommandLine ? text.TrimEnd('\r', '\n') : text;
-            if (isCommandLine && !ConfirmIfDangerous(trimmed))
+            var targetSession = _session;
+            if (isCommandLine && !ConfirmDangerousCommand(trimmed, source))
+                return false;
+            if (_disposed || !ReferenceEquals(_session, targetSession) || !targetSession.IsConnected || targetSession.IsZmodemReceiving)
                 return false;
 
             if (isCommandLine)

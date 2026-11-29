@@ -100,6 +100,7 @@
     <Compile Include="Transfer\ZmodemReceiver.cs" />
     <Compile Include="Transfer\ZmodemProtocol.cs" />
     <Compile Include="Transfer\ZmodemTransfer.cs" />
+    <Compile Include="Transfer\PortableDownloadCommand.cs" />
     <Compile Include="ITerminalSessionFactory.cs" />
     <Compile Include="TerminalSessionFactory.cs" />
     <Compile Include="Themes\ColorSchemes.cs" />
@@ -118,6 +119,11 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Link>winpty-agent.exe</Link>
     </None>
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Transfer\portable-sz.py">
+      <LogicalName>Gdterm.PortableSz</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 

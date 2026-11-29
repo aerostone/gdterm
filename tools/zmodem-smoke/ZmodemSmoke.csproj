@@ -5,11 +5,13 @@
     <LangVersion>7.3</LangVersion>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="../../src/Gdterm.Terminal/Transfer/portable-sz.py" LogicalName="Gdterm.PortableSz" />
     <Compile Include="../../src/Gdterm.Terminal/Transfer/*.cs" />
     <Compile Include="../../src/Gdterm.Core/L10n/L10n.cs" />
     <Compile Include="../../src/Gdterm.Terminal/Diagnostics/TerminalLog.cs" />
     <Compile Include="../../src/Gdterm.Tests/Assert.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/ZmodemReceiverTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Terminal/PortableDownloadTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="../../src/Gdterm.Core/Models/ConnectionConfig.cs" />
     <Compile Include="../../src/Gdterm.Core/Models/CredentialPayload.cs" />

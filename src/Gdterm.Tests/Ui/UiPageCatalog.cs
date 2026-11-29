@@ -274,6 +274,10 @@ namespace Gdterm.Tests.Ui
                 t => new Gdterm.UI.Forms.TextInputForm("Input", "Value"));
             AddDialog(list, "text-prompt", "输入页脚",
                 t => new Gdterm.UI.Controls.TextPromptDialog("Input", "Value", ""));
+            AddDialog(list, "portable-download", "免安装下载路径表单",
+                t => (Form)typeof(Gdterm.UI.Controls.TerminalControl)
+                    .GetMethod("CreatePortableDownloadDialog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                    .Invoke(null, null));
             AddDialog(list, "log-viewer", "日志工具栏",
                 t => new Gdterm.UI.Forms.LogViewerForm(t.Path_("logs")));
             AddDialog(list, "session-recordings", "回放工具栏",

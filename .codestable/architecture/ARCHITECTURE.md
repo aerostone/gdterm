@@ -290,3 +290,5 @@ ConnectionTree 双击
 `ZmodemProtocol` 统一帧头、转义、CRC16/32 和应答编码；`ZmodemReceiver` 流式验证数据子包及偏移，将当前文件写入同目录临时文件，EOF 长度和位置确认后以不覆盖方式发布。取消/断线清除当前临时文件；已完成文件保留。接收期普通输入和终端自动回复不写入协议流，协议应答由会话内部专用发送路径完成。
 
 `TerminalControl` 在 UI 线程打开目录选择，复核会话身份并避免重复对话框；右键提供接收/取消，保留 Ctrl+Shift+Z。接收状态通过终端文本反馈开始、节流进度、保存路径和错误。边界与用户步骤见 `docs/SSH-FILE-DOWNLOAD.md`；真实对端与多跳证据入口为 `tools/zmodem-smoke/run.py`。
+
+免安装入口在 `TerminalControl.Download.cs` 复用文本路径对话框，交给 `Transfer/PortableDownloadCommand` 生成受字节长度约束、路径按字面值引用的 POSIX shell 命令，经 `TrySendInput(..., isCommandLine: true, source: Programmatic)` 统一闸门发送。命令复用 C 已有 sz，否则执行 Terminal 程序集内嵌的 `portable-sz.py`（gzip/Base64 经当前 SSH 通道投递，Python 3 标准库在内存执行）。不捆绑架构专用二进制、不创建远端工具文件、不增加连接或配置状态；C 至少有 sz 或 Python 3，且处于普通 shell。Python sender 使用 CRC16、有界数据块/偏移重传、源文件变化检测与 finally TTY 恢复，接收状态、目录确认、取消和落盘继续由唯一 ZmodemTransfer/ZmodemReceiver 管理。修改脚本须一起验证嵌入资源与整条 UTF-8 命令的 PTY 长度预算。
