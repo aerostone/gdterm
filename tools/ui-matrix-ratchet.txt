@@ -52,6 +52,7 @@ welcome-populated
 dangerous-rule-editor
 text-input
 text-prompt
+portable-download
 log-viewer
 session-recordings
 terminal-paste

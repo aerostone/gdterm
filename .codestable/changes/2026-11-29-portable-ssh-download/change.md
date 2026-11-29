@@ -25,6 +25,7 @@ contract:
   - src/Gdterm.Tests/Gdterm.Tests.csproj
   - src/Gdterm.Tests/Program.cs
   - tools/zmodem-smoke/**
+  - tools/ui-matrix-ratchet.txt
   - docs/SSH-FILE-DOWNLOAD.md
   - .codestable/architecture/ARCHITECTURE.md
   - .codestable/tools/ui-coverage-registry.txt
@@ -86,3 +87,4 @@ Python sender 有界流式读取、CRC16、偏移应答/有界重传、超时、
 - 边界：选择目录取消、接收首块后取消均恢复 shell 且 stty -g 与传输前一致，无 part 文件；FIFO/目录/无权限/缺失/4 GiB 文件均拒绝且不触发接收；无工具、tmux 明确拒绝；普通 sh、~/ 与 - 开头路径通过。测试夹具首次切换 exec sh 连发命令导致后续行被旧 shell 缓冲丢弃，改为在新 shell 输出就绪标记后继续；该失败未当作通过。
 - S2 编译：bash tools/csc-check.sh，392 源文件编译通过，13 工程 Compile 清单无问题；5 个既存 warning。i18n、安全闸门、编码与 UI L0 全通过。新增 partial 在 UI 覆盖清单登记；未在 Linux 人工操作 Windows 弹窗。
 - 兼容补充：路径 basename 通过 os.fsencode 保留远端真实 UTF-8 字节，兼容 Python 旧版 ASCII locale；SIGTERM/HUP/INT 会通知接收器取消，finally 恢复 TTY。最终完整回归与 CI 见后续记录。
+- 首轮实现 a26b9b7：AppVeyor 0.1.586 success，1171 单测/0 失败并完成便携包。GitHub 46225561371 的 SSH 集成 success、Windows 构建/单测/冒烟与 444 份几何检查通过，但矩阵总门失败：新增 portable-download 未加入 tools/ui-matrix-ratchet.txt（不是布局错误）。补登记，不修改布局规则或违规基线，重跑 CI。
