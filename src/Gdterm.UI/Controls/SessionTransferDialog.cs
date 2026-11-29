@@ -81,13 +81,6 @@ namespace Gdterm.UI.Controls
                     if (row.Height != height + label.Margin.Vertical) row.Height = height + label.Margin.Vertical;
                 }
             };
-            Shown += (s, e) =>
-            {
-                PerformLayout(); body.PerformLayout();
-                int desired = body.GetPreferredSize(new Size(scroll.ClientSize.Width, 0)).Height + footer.Height;
-                ClientSize = new Size(ClientSize.Width, Math.Min(Screen.FromControl(this).WorkingArea.Height - DpiScale.V(this, 80),
-                    Math.Max(ClientSize.Height, desired)));
-            };
             // Enter in a multiline command edits the command; it must never execute it.
             if (operation != SessionTransferOperation.Command) AcceptButton = start;
             UiA11y.AutoName(this);

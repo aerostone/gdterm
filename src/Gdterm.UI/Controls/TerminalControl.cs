@@ -324,7 +324,7 @@ namespace Gdterm.UI.Controls
                 SetMenuItemEnabled("_rzUploadItem", IsConnected && sshSession != null && !transferring && _activeFileTransfer == null);
                 SetMenuItemEnabled("_sessionDownloadItem", IsConnected && sshSession != null && !transferring && _activeFileTransfer == null);
                 SetMenuItemEnabled("_sessionCommandItem", IsConnected && sshSession != null && !transferring && _activeFileTransfer == null);
-                SetMenuItemEnabled("_sessionPauseItem", _activeFileTransfer != null);
+                SetMenuItemEnabled("_sessionPauseItem", _activeFileTransfer != null && _activeTransferCanResume);
                 SetMenuItemEnabled("_portableDownloadItem", IsConnected && sshSession != null && !transferring && !_sendingPaste);
                 SetMenuItemEnabled("_cancelReceiveItem", IsConnected && sshSession != null && transferring);
                 SetMenuItemEnabled("_pasteItem", IsConnected && !transferring && ClipboardContainsText());

@@ -361,7 +361,15 @@ namespace Gdterm.UI.Services
                 // 关掉之后若沿用更矮的默认高，字形下缘会被裁
                 if (!lbl.AutoSize)
                 {
-                    int minH = LineBox(f, h);
+                    int minH = LineBox(f, h) + pad.Vertical;
+                    var label = lbl as AntdUI.Label;
+                    if (label != null && label.TextMultiLine)
+                    {
+                        int width = Math.Max(1, lbl.Width - pad.Horizontal);
+                        int textHeight = TextRenderer.MeasureText(text, f, new Size(width, int.MaxValue),
+                            TextFormatFlags.NoPadding | TextFormatFlags.WordBreak).Height;
+                        minH = Math.Max(minH, textHeight + pad.Vertical + DpiScale.V(h, 2));
+                    }
                     if (lbl.Height < minH && lbl.Dock != DockStyle.Left && lbl.Dock != DockStyle.Right) lbl.Height = minH;
                 }
             }

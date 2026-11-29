@@ -57,6 +57,7 @@ namespace Gdterm.Terminal.Transfer
         private string _partial;
         private DateTime _lastProgress;
         public bool IsBusy { get { return _started && !_disposed; } }
+        public bool KeepsPartialOnCancel { get { return Volatile.Read(ref _cancel) == 2 || _disconnected; } }
         internal bool ClaimLaunch(string input)
         {
             if (_started || _launch == null || input != _launch) return false;

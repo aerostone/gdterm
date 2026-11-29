@@ -257,6 +257,15 @@ namespace Gdterm.Tests.Ui
             File.WriteAllText(Path.Combine(dir, target + ".json"),
                 UiTreeDumper.Dump(f), System.Text.Encoding.UTF8);
             UiSmokeRunner.Shot(f, Path.Combine(dir, target + ".png"));
+            if (f is Gdterm.UI.Controls.SessionTransferDialog)
+            {
+                foreach (string name in new[] { "SessionStart", "SessionCancel" })
+                {
+                    var button = UiSmokeRunner.FindByName(f, name);
+                    if (button == null || !button.Visible || !f.RectangleToScreen(f.ClientRectangle).Contains(button.RectangleToScreen(button.ClientRectangle)))
+                        throw new Exception("session transfer action outside visible client area: " + name);
+                }
+            }
         }
     }
 }

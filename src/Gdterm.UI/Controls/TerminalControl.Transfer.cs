@@ -12,6 +12,7 @@ namespace Gdterm.UI.Controls
     public partial class TerminalControl
     {
         private SessionFileTransfer _activeFileTransfer;
+        private bool _activeTransferCanResume;
         private async void RequestSessionTransfer(SessionTransferOperation operation)
         {
             var ssh = _session as TerminalSession;
@@ -44,6 +45,7 @@ namespace Gdterm.UI.Controls
             try
             {
                 transfer = ssh.PrepareFileTransfer(); _activeFileTransfer = transfer;
+                _activeTransferCanResume = operation != SessionTransferOperation.Command;
                 if (!TrySendInput(transfer.LaunchCommand(request.UseSudo), isCommandLine: true, source: InputSource.Programmatic)) return;
                 progress = new TransferProgressDialog(L10n.T("当前 SSH 会话传输"));
                 var progressDialog = progress;
@@ -74,7 +76,13 @@ namespace Gdterm.UI.Controls
             }
             catch (OperationCanceledException)
             {
-                if (progress != null) progress.Complete(false, L10n.T("已停止；暂停或断线保留的文件可在相同主机和目录重试续传。"), true);
+                if (progress != null)
+                {
+                    string stopped = operation == SessionTransferOperation.Command ? L10n.T("命令已取消，未完成的输出文件已清理。") :
+                        transfer != null && transfer.KeepsPartialOnCancel ? L10n.T("已暂停；部分文件已保留，可在相同主机和目录重试续传。") :
+                        L10n.T("已取消；未完成文件已清理。已完成文件保留。" );
+                    progress.Complete(false, stopped, true);
+                }
             }
             catch (Exception ex)
             {
@@ -86,6 +94,7 @@ namespace Gdterm.UI.Controls
             {
                 if (transfer != null) ssh.FinishFileTransfer(transfer);
                 _activeFileTransfer = null;
+                _activeTransferCanResume = false;
             }
         }
         private void OnZmodemSendRequested(object sender, EventArgs args)

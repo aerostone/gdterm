@@ -135,13 +135,17 @@ internal static class SessionOperations
         string rz = Environment.GetEnvironmentVariable("GDT_RZ");
         if (string.IsNullOrEmpty(rz)) rz = Path.Combine(Path.GetDirectoryName(Environment.GetEnvironmentVariable("GDT_SZ") ?? "/usr/bin/sz"), "rz");
         string rzDir = Path.Combine(remote, "rz"); Directory.CreateDirectory(rzDir);
+        string rzUnicode = Path.Combine(local, "rz 中文 空格.txt"); File.WriteAllText(rzUnicode, "ZMODEM UTF-8 upload\n");
         int requests = 0;
-        EventHandler receive = (s, e) => { Interlocked.Increment(ref requests); session.StartZmodemSend(new[] { file, Path.Combine(local, "empty") }); };
+        EventHandler receive = (s, e) => { Interlocked.Increment(ref requests); session.StartZmodemSend(new[] { file, Path.Combine(local, "empty"), rzUnicode }); };
         session.ZmodemSendRequested += receive;
         try
         {
             Shell(session, "cd " + Quote(rzDir) + "; " + Quote(rz) + " -b; cd " + Quote(root));
-            Check(requests == 1 && File.ReadAllBytes(Path.Combine(rzDir, "binary.bin")).SequenceEqual(bytes), "real rz upload SHA-256");
+            Check(requests == 1 && File.ReadAllBytes(Path.Combine(rzDir, "binary.bin")).SequenceEqual(bytes)
+                && new FileInfo(Path.Combine(rzDir, "empty")).Length == 0
+                && File.ReadAllText(Path.Combine(rzDir, Path.GetFileName(rzUnicode))) == "ZMODEM UTF-8 upload\n",
+                "real rz upload: binary, empty file and UTF-8 filename/content");
         }
         finally { session.ZmodemSendRequested -= receive; }
         string tmux = Environment.GetEnvironmentVariable("GDT_TMUX") ?? "tmux";
