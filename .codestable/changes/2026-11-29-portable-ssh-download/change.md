@@ -17,11 +17,13 @@ contract:
   - src/Gdterm.Terminal/Transfer/**
   - src/Gdterm.Terminal/Gdterm.Terminal.csproj
   - src/Gdterm.UI/Controls/TerminalControl*
+  - src/Gdterm.UI/Controls/TextPromptDialog.cs
   - src/Gdterm.UI/Gdterm.UI.csproj
   - src/Gdterm.Core/L10n/L10n.cs
   - src/Gdterm.Tests/Terminal/PortableDownloadTests.cs
   - src/Gdterm.Tests/Ui/MainFormSmoke.cs
   - src/Gdterm.Tests/Ui/UiPageCatalog.cs
+  - src/Gdterm.Tests/Ui/UiMatrixSmoke.cs
   - src/Gdterm.Tests/Gdterm.Tests.csproj
   - src/Gdterm.Tests/Program.cs
   - tools/zmodem-smoke/**
@@ -88,3 +90,4 @@ Python sender 有界流式读取、CRC16、偏移应答/有界重传、超时、
 - S2 编译：bash tools/csc-check.sh，392 源文件编译通过，13 工程 Compile 清单无问题；5 个既存 warning。i18n、安全闸门、编码与 UI L0 全通过。新增 partial 在 UI 覆盖清单登记；未在 Linux 人工操作 Windows 弹窗。
 - 兼容补充：路径 basename 通过 os.fsencode 保留远端真实 UTF-8 字节，兼容 Python 旧版 ASCII locale；SIGTERM/HUP/INT 会通知接收器取消，finally 恢复 TTY。最终完整回归与 CI 见后续记录。
 - 首轮实现 a26b9b7：AppVeyor 0.1.586 success，1171 单测/0 失败并完成便携包。GitHub 46225561371 的 SSH 集成 success、Windows 构建/单测/冒烟与 444 份几何检查通过，但矩阵总门失败：新增 portable-download 未加入 tools/ui-matrix-ratchet.txt（不是布局错误）。补登记，不修改布局规则或违规基线，重跑 CI。
+- 截图独立复核 RED：首轮 Dark-d150-f14/portable-download.png 中两行说明不可见。JSON 标签高 31px、上下 Padding 24px，文字区仅 7px，实际文字约 27px。TextPromptDialog 的 FitSingleLineLabel 只托底行高，未包含 Padding；原通用输入场景也受影响。修正到父容器承担外留白、标签保留完整行高，输入也由父 Padding 留边，窗口按内容增高；给实际下载/通用输入矩阵补文本高度与字段边距断言。属于本入口复用控件的已确认缺陷，不扩大到其他控件。

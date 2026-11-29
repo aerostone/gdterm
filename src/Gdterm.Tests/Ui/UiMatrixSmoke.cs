@@ -231,6 +231,23 @@ namespace Gdterm.Tests.Ui
 
             UiSmokeRunner.AssertDialogActionStyle(f);
             UiSmokeRunner.AssertEntryActionSpacing(f);
+            if (f is Gdterm.UI.Controls.TextPromptDialog)
+            {
+                foreach (string name in new[] { "PromptLabel", "PromptHint" })
+                {
+                    var label = UiSmokeRunner.FindByName(f, name);
+                    if (label == null) throw new Exception("missing prompt label: " + name);
+                    if (!label.Visible) continue;
+                    var textSize = TextRenderer.MeasureText(label.Text, label.Font,
+                        new Size(int.MaxValue, int.MaxValue), TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+                    if (label.ClientSize.Height - label.Padding.Vertical < textSize.Height
+                        || label.ClientSize.Width - label.Padding.Horizontal < textSize.Width)
+                        throw new Exception("prompt text clipped: " + name);
+                }
+                var input = UiSmokeRunner.FindByName(f, "PromptValue");
+                if (input == null || input.Left <= 0 || input.Right >= input.Parent.ClientSize.Width)
+                    throw new Exception("prompt input lacks horizontal spacing");
+            }
             if (target == "connection-login")
             {
                 var hint = UiSmokeRunner.FindByName(f, "CredentialMatchHint");

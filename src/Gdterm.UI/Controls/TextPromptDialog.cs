@@ -48,18 +48,20 @@ namespace Gdterm.UI.Controls
 
             var lbl = FormFontPolicy.FitSingleLineLabel(new AntdUI.Label
             {
+                Name = "PromptLabel",
                 Text = label ?? "",
                 Dock = DockStyle.Top,
                 ForeColor = GdtermColorTable.Foreground,
-                Padding = DpiScale.Pad(this, 12, 12, 12, 4)
+                Height = FormFontPolicy.LineBox(this),
+                TextAlign = ContentAlignment.MiddleLeft
             });
 
             _input = new AntdUI.Input
             {
+                Name = "PromptValue",
                 Dock = DockStyle.Top,
                 Height = FormFontPolicy.FieldHeight(this),
-                Text = initial ?? "",
-                Margin = DpiScale.Pad(this, 12, 0, 12, 0)
+                Text = initial ?? ""
             };
             _input.KeyDown += (s, e) =>
             {
@@ -69,11 +71,13 @@ namespace Gdterm.UI.Controls
 
             var hintLabel = FormFontPolicy.FitSingleLineLabel(new AntdUI.Label
             {
+                Name = "PromptHint",
                 Text = hint ?? "",
                 Dock = DockStyle.Top,
                 Visible = !string.IsNullOrEmpty(hint),
                 ForeColor = GdtermColorTable.Muted,
-                Padding = DpiScale.Pad(this, 12, 6, 12, 0)
+                Height = FormFontPolicy.LineBox(this) + DpiScale.V(this, 6),
+                TextAlign = ContentAlignment.MiddleLeft
             });
 
             // 按钮一律 FlowLayoutPanel 流式（SCALING 规则 4e：页脚不用绝对坐标）
@@ -102,10 +106,20 @@ namespace Gdterm.UI.Controls
             footer.Controls.Add(cancel);
             Gdterm.UI.Services.FormFontPolicy.StyleDialogActions(this, footer);
 
-            Controls.Add(_input);
-            Controls.Add(hintLabel);
-            Controls.Add(lbl);
+            // Dock ignores child Margin. Put spacing on the parent so it cannot
+            // consume the labels' text rectangles or leave the input against the edge.
+            var body = new Panel { Dock = DockStyle.Fill, Padding = DpiScale.Pad(this, 12, 12, 12, 8) };
+            body.Controls.Add(_input);
+            body.Controls.Add(hintLabel);
+            body.Controls.Add(lbl);
+            Controls.Add(body);
             Controls.Add(footer);
+            int contentWidth = Math.Max(FormFontPolicy.MeasureTextWidth(lbl.Text, Font, this),
+                FormFontPolicy.MeasureTextWidth(hintLabel.Text, Font, this)) + body.Padding.Horizontal + DpiScale.V(this, 16);
+            int contentHeight = body.Padding.Vertical + lbl.Height + _input.Height
+                + (string.IsNullOrEmpty(hint) ? 0 : hintLabel.Height)
+                + footer.GetPreferredSize(new Size(Math.Max(ClientSize.Width, contentWidth), 0)).Height;
+            ClientSize = new Size(Math.Max(ClientSize.Width, contentWidth), Math.Max(ClientSize.Height, contentHeight));
             AcceptButton = null; // Enter 由输入框 KeyDown 接管，避免重复触发
             CancelButton = null; // Esc 同理（按钮 DialogResult 仍生效）
             Shown += (s, e) =>
