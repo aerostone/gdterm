@@ -53,6 +53,9 @@ dangerous-rule-editor
 text-input
 text-prompt
 portable-download
+session-upload
+session-download
+session-command
 log-viewer
 session-recordings
 terminal-paste

@@ -320,6 +320,11 @@ namespace Gdterm.UI.Controls
                 bool transferring = _session != null && _session.IsZmodemReceiving;
                 var sshSession = _session as TerminalSession;
                 SetMenuItemEnabled("_receiveFileItem", IsConnected && sshSession != null && (!transferring || sshSession.IsZmodemReceivePending));
+                SetMenuItemEnabled("_sessionUploadItem", IsConnected && sshSession != null && !transferring && _activeFileTransfer == null);
+                SetMenuItemEnabled("_rzUploadItem", IsConnected && sshSession != null && !transferring && _activeFileTransfer == null);
+                SetMenuItemEnabled("_sessionDownloadItem", IsConnected && sshSession != null && !transferring && _activeFileTransfer == null);
+                SetMenuItemEnabled("_sessionCommandItem", IsConnected && sshSession != null && !transferring && _activeFileTransfer == null);
+                SetMenuItemEnabled("_sessionPauseItem", _activeFileTransfer != null);
                 SetMenuItemEnabled("_portableDownloadItem", IsConnected && sshSession != null && !transferring && !_sendingPaste);
                 SetMenuItemEnabled("_cancelReceiveItem", IsConnected && sshSession != null && transferring);
                 SetMenuItemEnabled("_pasteItem", IsConnected && !transferring && ClipboardContainsText());
@@ -386,8 +391,23 @@ namespace Gdterm.UI.Controls
             var portableDownloadItem = new ToolStripMenuItem(L10n.T("下载远端文件（免安装）...")) { Name = "_portableDownloadItem" };
             portableDownloadItem.Click += (s, e) => RequestPortableDownload();
             _termMenu.Items.Add(portableDownloadItem);
+            var upload = new ToolStripMenuItem(L10n.T("上传文件或目录到当前主机…")) { Name = "_sessionUploadItem" };
+            upload.Click += (s, e) => RequestSessionTransfer(Gdterm.Terminal.Transfer.SessionTransferOperation.Upload);
+            _termMenu.Items.Add(upload);
+            var rzUpload = new ToolStripMenuItem(L10n.T("兼容上传单个文件（远端 rz）…")) { Name = "_rzUploadItem" };
+            rzUpload.Click += (s, e) => RequestRzUpload();
+            _termMenu.Items.Add(rzUpload);
+            var download = new ToolStripMenuItem(L10n.T("下载文件或目录（支持续传）…")) { Name = "_sessionDownloadItem" };
+            download.Click += (s, e) => RequestSessionTransfer(Gdterm.Terminal.Transfer.SessionTransferOperation.Download);
+            _termMenu.Items.Add(download);
+            var command = new ToolStripMenuItem(L10n.T("运行命令并保存完整输出…")) { Name = "_sessionCommandItem" };
+            command.Click += (s, e) => RequestSessionTransfer(Gdterm.Terminal.Transfer.SessionTransferOperation.Command);
+            _termMenu.Items.Add(command);
+            var pause = new ToolStripMenuItem(L10n.T("暂停传输（保留进度）")) { Name = "_sessionPauseItem" };
+            pause.Click += (s, e) => _activeFileTransfer?.Cancel(true);
+            _termMenu.Items.Add(pause);
             var cancelReceiveItem = new ToolStripMenuItem(L10n.T("取消文件接收")) { Name = "_cancelReceiveItem" };
-            cancelReceiveItem.Click += (s, e) => CancelZmodemReceive(_session as TerminalSession);
+            cancelReceiveItem.Click += (s, e) => { if (_activeFileTransfer != null) _activeFileTransfer.Cancel(false); else CancelZmodemReceive(_session as TerminalSession); };
             _termMenu.Items.Add(cancelReceiveItem);
             _termMenu.Items.Add(new ToolStripSeparator());
 
@@ -1706,6 +1726,8 @@ public async void Connect()
             var ssh = session as TerminalSession;
             if (ssh == null) return;
             ssh.ZmodemReceiveRequested += OnZmodemReceiveRequested;
+            ssh.ZmodemSendRequested += OnZmodemSendRequested;
+            if (ssh.IsZmodemSendPending) OnZmodemSendRequested(ssh, EventArgs.Empty);
             if (ssh.IsZmodemReceivePending) OnZmodemReceiveRequested(ssh, EventArgs.Empty);
         }
 
@@ -1713,6 +1735,7 @@ public async void Connect()
         {
             var ssh = session as TerminalSession;
             if (ssh != null) ssh.ZmodemReceiveRequested -= OnZmodemReceiveRequested;
+            if (ssh != null) ssh.ZmodemSendRequested -= OnZmodemSendRequested;
         }
 
         private void OnZmodemReceiveRequested(object sender, EventArgs args)

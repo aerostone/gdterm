@@ -198,6 +198,8 @@
     <Compile Include="Controls\TerminalControl.Triggers.cs" />
     <Compile Include="Controls\TerminalControl.Keyboard.cs" />
     <Compile Include="Controls\TerminalControl.Download.cs" />
+    <Compile Include="Controls\TerminalControl.Transfer.cs" />
+    <Compile Include="Controls\SessionTransferDialog.cs" />
     <Compile Include="Controls\TerminalControl.Profile.cs" />
     <Compile Include="Controls\TerminalControl.Recording.cs" />
     <Compile Include="DebugConfig.cs" />

@@ -6,12 +6,15 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../src/Gdterm.Terminal/Transfer/portable-sz.py" LogicalName="Gdterm.PortableSz" />
+    <EmbeddedResource Include="../../src/Gdterm.Terminal/Transfer/session-loader.py" LogicalName="Gdterm.SessionLoader" />
+    <EmbeddedResource Include="../../src/Gdterm.Terminal/Transfer/session-files.py" LogicalName="Gdterm.SessionFiles" />
     <Compile Include="../../src/Gdterm.Terminal/Transfer/*.cs" />
     <Compile Include="../../src/Gdterm.Core/L10n/L10n.cs" />
     <Compile Include="../../src/Gdterm.Terminal/Diagnostics/TerminalLog.cs" />
     <Compile Include="../../src/Gdterm.Tests/Assert.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/ZmodemReceiverTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/PortableDownloadTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Terminal/SessionTransferTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="../../src/Gdterm.Core/Models/ConnectionConfig.cs" />
     <Compile Include="../../src/Gdterm.Core/Models/CredentialPayload.cs" />
@@ -33,6 +36,7 @@
     <Compile Include="../../src/Gdterm.Terminal/ITerminalSession.cs" />
     <Compile Include="../../src/Gdterm.Terminal/Models/TerminalOutputEventArgs.cs" />
     <Compile Include="SshRoundtrip.cs" />
+    <Compile Include="SessionOperations.cs" />
     <PackageReference Include="System.IO.Ports" Version="8.0.0" />
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
   </ItemGroup>

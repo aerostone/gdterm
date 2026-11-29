@@ -13,12 +13,16 @@ namespace Gdterm.Terminal.Transfer
         private readonly Action<string> _notice;
         private readonly List<byte> _probe = new List<byte>();
         private ZmodemReceiver _receiver;
+        private ZmodemSender _sender;
+        private bool _waitingSend;
         private Timer _timer;
         private bool _waiting, _disposed;
         private DateTime _lastData, _waitingSince, _lastProgress;
         internal event EventHandler ReceiveRequested;
-        internal bool IsBusy { get { lock (SyncRoot) return _waiting || _receiver != null; } }
+        internal event EventHandler SendRequested;
+        internal bool IsBusy { get { lock (SyncRoot) return _waiting || _waitingSend || _receiver != null || _sender != null; } }
         internal bool IsWaiting { get { lock (SyncRoot) return _waiting; } }
+        internal bool IsWaitingSend { get { lock (SyncRoot) return _waitingSend; } }
 
         internal ZmodemTransfer(Action<byte[]> output, Action<byte[]> send, Action<string> notice)
         { _output = output; _send = send; _notice = notice; }
@@ -31,6 +35,8 @@ namespace Gdterm.Terminal.Transfer
                 if (_disposed) return;
                 _lastData = DateTime.UtcNow;
                 if (_waiting) return; // sz is waiting for ZRINIT; repeated requests are not terminal text.
+                if (_waitingSend) return;
+                if (_sender != null) { if (_sender.Done) _output(bytes); else _sender.Feed(bytes); return; }
                 if (_receiver != null) { Receive(bytes, 0, bytes.Length); return; }
                 var text = new List<byte>();
                 for (int i = 0; i < bytes.Length; i++)
@@ -45,6 +51,14 @@ namespace Gdterm.Terminal.Transfer
                         if (result < 0 && _probe.Count <= 64) break;
                         if (result == 1)
                         {
+                            if (type == 1)
+                            {
+                                _probe.Clear(); _waitingSend = true; _waitingSince = DateTime.UtcNow;
+                                EnsureTimer();
+                                if (text.Count > 0) _output(text.ToArray());
+                                SendRequested?.Invoke(this, EventArgs.Empty);
+                                return;
+                            }
                             if (type == 0)
                             {
                                 _probe.Clear(); _waiting = true; _waitingSince = DateTime.UtcNow;
@@ -61,6 +75,37 @@ namespace Gdterm.Terminal.Transfer
                 }
                 if (_probe.Count > 0) EnsureTimer();
                 if (text.Count > 0) _output(text.ToArray());
+            }
+        }
+
+        internal void StartSend(string[] paths)
+        {
+            lock (SyncRoot)
+            {
+                if (_disposed || _receiver != null || _sender != null || _waiting) throw new InvalidOperationException("Transfer already active");
+                if (paths == null || paths.Length == 0) throw new ArgumentException("Select files to upload");
+                var sender = new ZmodemSender(bytes => { lock (SyncRoot) _send(bytes); });
+                _sender = sender; _waitingSend = false; _probe.Clear(); _lastData = DateTime.UtcNow; EnsureTimer();
+                ThreadPool.QueueUserWorkItem(_ =>
+                {
+                    try
+                    {
+                        sender.Run(paths, (path, bytes, total) =>
+                        {
+                            if (bytes != total && (DateTime.UtcNow - _lastProgress).TotalSeconds < 2) return;
+                            _lastProgress = DateTime.UtcNow;
+                            _notice(path + ": " + bytes + " / " + total);
+                        });
+                        _notice(L10n.T("文件上传完成。"));
+                    }
+                    catch (Exception ex)
+                    {
+                        lock (SyncRoot)
+                            if (ReferenceEquals(_sender, sender))
+                            { try { _send(ZmodemProtocol.CancelBytes()); } catch { } _notice(ex.Message); }
+                    }
+                    finally { lock (SyncRoot) { if (ReferenceEquals(_sender, sender)) Reset(); sender.Dispose(); } }
+                });
             }
         }
 
@@ -139,8 +184,8 @@ namespace Gdterm.Terminal.Transfer
                 if (_disposed) return;
                 try
                 {
-                    if (_waiting && (now - _waitingSince).TotalMinutes >= 5
-                        || _receiver != null && (now - _lastData).TotalSeconds >= 60)
+                    if ((_waiting || _waitingSend) && (now - _waitingSince).TotalMinutes >= 5
+                        || (_receiver != null || _sender != null) && (now - _lastData).TotalSeconds >= 60)
                         Cancel(L10n.T("文件接收超时，已取消。"));
                     else if (_receiver != null && _receiver.State == ZmodemReceiver.RecvState.Finishing && (now - _lastData).TotalSeconds >= 3)
                         Reset(); // file was already verified; some senders omit the final OO.
@@ -159,7 +204,8 @@ namespace Gdterm.Terminal.Transfer
         private void Reset()
         {
             if (_receiver != null) _receiver.Dispose();
-            _receiver = null; _waiting = false; _probe.Clear();
+            if (_sender != null) _sender.Dispose();
+            _sender = null; _receiver = null; _waiting = false; _waitingSend = false; _probe.Clear();
         }
 
         internal void Disconnect()

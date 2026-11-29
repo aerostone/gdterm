@@ -64,6 +64,8 @@ internal static class SshRoundtrip
                 Wait(() => seen("__HOP_" + hop[1] + "__"), "interactive SSH hop " + hop[1]);
             }
             string files = string.Join(" ", Directory.GetFiles(source).Select(Quote));
+            if (Environment.GetEnvironmentVariable("GDT_SESSION_ONLY") == "1")
+            { SessionOperations.Verify(session, root); return 0; }
             session.SendInput(Quote(sz) + " -b " + files + "; printf '\\n%s%s\\n' __TRANSFER_ END1__\n");
             Wait(() => seen("__TRANSFER_END1__") && !session.IsZmodemReceiving, "C -> B -> A -> client batch completed", 60);
             foreach (string path in Directory.GetFiles(source))
@@ -177,7 +179,25 @@ internal static class SshRoundtrip
                 throw new Exception("data cancellation changed terminal attributes");
             if (Directory.GetFiles(target, "*.part").Length != 0) throw new Exception("portable partial files leaked");
             Console.WriteLine("PASS portable compatibility, TTY restoration, no overwrite, no installation");
+            SessionOperations.Verify(session, root);
         }
+        SessionOperations.DisconnectResume(() =>
+        {
+            var fresh = new TerminalSession();
+            var text = new StringBuilder();
+            fresh.OutputReceived += (s, e) => { lock (text) text.Append(e.Text); };
+            fresh.Connect(new ConnectionConfig { Id = "reconnect", Host = "127.0.0.1", Port = port },
+                new CredentialPayload { Username = Environment.UserName, SshPrivateKey = File.ReadAllBytes(key) });
+            foreach (string hopPort in new[] { args[4], args[5] })
+            {
+                string marker = Guid.NewGuid().ToString("N");
+                fresh.SendInput("ssh -tt -e none -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null -o UserKnownHostsFile="
+                    + Quote(Path.Combine(root, "openssh_known_hosts")) + " -i " + Quote(key) + " -p " + hopPort + " "
+                    + Quote(Environment.UserName + "@127.0.0.1") + " " + Quote("printf '%s%s\\n' GDT " + marker + "; exec /bin/sh") + "\r");
+                Wait(() => { lock (text) return text.ToString().Contains("GDT" + marker); }, "reconnected hop " + hopPort);
+            }
+            return fresh;
+        }, root);
         return 0;
     }
 }

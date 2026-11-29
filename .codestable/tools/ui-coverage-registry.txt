@@ -61,6 +61,8 @@ Controls/TabContainerControl.cs | none | 主壳常驻（mainform dump 内含节�
 Controls/TerminalControl.cs | none | 主工作区
 Controls/TerminalControl.Keyboard.cs | manual:随宿主 | 部分类，随 TerminalControl
 Controls/TerminalControl.Download.cs | dump:portable-download | 实际下载路径表单随 DPI/字号/主题矩阵验证；菜单禁用状态由 MainFormSmoke 覆盖
+Controls/TerminalControl.Transfer.cs | dump:session-upload | 当前会话上传下载、命令输出、rz 上传的编排与菜单
+Controls/SessionTransferDialog.cs | dump:session-upload,session-download,session-command | 三种操作的表单、sudo 入口、文件选择与页脚布局
 Controls/TerminalControl.Profile.cs | manual:随宿主 | 部分类，随 TerminalControl
 Controls/TerminalControl.Links.cs | manual:随宿主 | 部分类：链接探测/点击（含 URL、路径、行号），随 TerminalControl
 Controls/TerminalControl.Triggers.cs | manual:随宿主 | 部分类：输出触发器（P1-7），随 TerminalControl

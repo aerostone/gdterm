@@ -17,6 +17,7 @@ namespace Gdterm.Terminal
         private SshClient _sshClient;
         private ShellStream _shellStream;
         private readonly Transfer.ZmodemTransfer _zmodem;
+        private Transfer.SessionFileTransfer _fileTransfer;
 
         public TerminalSession()
         {
@@ -24,9 +25,13 @@ namespace Gdterm.Terminal
                 data => ProcessOutput(DecodeUtf8(data)), SendProtocolBytes,
                 message => ProcessOutput("\r\n[ZMODEM] " + message + "\r\n"));
             _zmodem.ReceiveRequested += (sender, args) => ZmodemReceiveRequested?.Invoke(this, EventArgs.Empty);
+            _zmodem.SendRequested += (sender, args) => ZmodemSendRequested?.Invoke(this, EventArgs.Empty);
         }
 
         public event EventHandler ZmodemReceiveRequested;
+        public event EventHandler ZmodemSendRequested;
+        public bool IsZmodemSendPending { get { return _zmodem.IsWaitingSend; } }
+        public void StartZmodemSend(string[] paths) { _zmodem.StartSend(paths); }
         public bool IsZmodemReceivePending { get { return _zmodem.IsWaiting; } }
         private readonly List<string> _outputBuffer = new List<string>();
         private readonly StringBuilder _lineBuilder = new StringBuilder();
@@ -159,7 +164,8 @@ namespace Gdterm.Terminal
         {
             lock (_zmodem.SyncRoot)
             {
-                if (_zmodem.IsBusy) throw new InvalidOperationException(L10n.T("正在接收文件，请先完成或取消接收。"));
+                bool launch = _fileTransfer != null && _fileTransfer.ClaimLaunch(text);
+                if (!launch && IsZmodemReceiving) throw new InvalidOperationException(L10n.T("正在接收文件，请先完成或取消接收。"));
                 if (!IsConnected) throw new InvalidOperationException(L10n.T("终端未连接"));
                 if (string.IsNullOrEmpty(text)) return;
                 _shellStream.Write(text);
@@ -172,7 +178,7 @@ namespace Gdterm.Terminal
             lock (_zmodem.SyncRoot)
             {
                 // Terminal query replies and mouse reports must not enter the transfer stream.
-                if (_zmodem.IsBusy) return;
+                if (IsZmodemReceiving) return;
                 SendProtocolBytes(data);
             }
         }
@@ -185,7 +191,26 @@ namespace Gdterm.Terminal
             _shellStream.Flush();
         }
 
-        public bool IsZmodemReceiving { get { return _zmodem.IsBusy; } }
+        public bool IsZmodemReceiving { get { return _zmodem.IsBusy || (_fileTransfer != null && _fileTransfer.IsBusy); } }
+
+        public Transfer.SessionFileTransfer PrepareFileTransfer()
+        {
+            lock (_zmodem.SyncRoot)
+            {
+                if (!IsConnected || _zmodem.IsBusy || _fileTransfer != null) throw new InvalidOperationException("Terminal is unavailable for file transfer");
+                _fileTransfer = new Transfer.SessionFileTransfer(SendProtocolBytes, data => _zmodem.Feed(data));
+                return _fileTransfer;
+            }
+        }
+
+        public void FinishFileTransfer(Transfer.SessionFileTransfer transfer)
+        {
+            lock (_zmodem.SyncRoot)
+            {
+                if (!ReferenceEquals(_fileTransfer, transfer)) return;
+                _fileTransfer.Dispose(); _fileTransfer = null;
+            }
+        }
 
         public void StartZmodemReceive(string saveDirectory)
         {
@@ -239,6 +264,7 @@ namespace Gdterm.Terminal
             if (_disposed) return;
             _disposed = true;
             RaiseDisconnected();
+            if (_fileTransfer != null) _fileTransfer.Dispose();
             _zmodem.Dispose();
 
             try
@@ -415,7 +441,8 @@ namespace Gdterm.Terminal
                     if (count <= 0) break;
                     var data = new byte[count];
                     Buffer.BlockCopy(buffer, 0, data, 0, count);
-                    _zmodem.Feed(data);
+                    if (_fileTransfer != null) _fileTransfer.Feed(data);
+                    else _zmodem.Feed(data);
                 }
             }
         }
@@ -425,6 +452,7 @@ namespace Gdterm.Terminal
             if (System.Threading.Interlocked.Exchange(ref _disconnectRaised, 1) != 0)
                 return;
             _zmodem.Disconnect();
+            if (_fileTransfer != null) _fileTransfer.Disconnect();
             try { Disconnected?.Invoke(this, EventArgs.Empty); }
             catch { }
         }

@@ -14,6 +14,7 @@ internal static class Program
         if (args[0] == "ssh") return SshRoundtrip.Run(args);
         Gdterm.Tests.Terminal.ZmodemReceiverTests.Run();
         Gdterm.Tests.Terminal.PortableDownloadTests.Run();
+        Gdterm.Tests.Terminal.SessionTransferTests.Run();
         if (Gdterm.Tests.Assert.Failures != 0) return 1;
         Console.WriteLine("PASS ZMODEM unit assertions: " + Gdterm.Tests.Assert.Passes);
         string root = Path.Combine(Path.GetTempPath(), "gdterm-sz-" + Guid.NewGuid().ToString("N"));

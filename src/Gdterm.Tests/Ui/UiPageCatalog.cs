@@ -282,6 +282,12 @@ namespace Gdterm.Tests.Ui
                 t => new Gdterm.UI.Forms.LogViewerForm(t.Path_("logs")));
             AddDialog(list, "session-recordings", "回放工具栏",
                 t => new Gdterm.UI.Forms.SessionRecordingsForm(t.Path_("recordings")));
+            AddDialog(list, "session-upload", "当前会话上传文件目录",
+                t => new Gdterm.UI.Controls.SessionTransferDialog(Gdterm.Terminal.Transfer.SessionTransferOperation.Upload));
+            AddDialog(list, "session-download", "当前会话下载续传",
+                t => new Gdterm.UI.Controls.SessionTransferDialog(Gdterm.Terminal.Transfer.SessionTransferOperation.Download));
+            AddDialog(list, "session-command", "当前会话命令输出保存",
+                t => new Gdterm.UI.Controls.SessionTransferDialog(Gdterm.Terminal.Transfer.SessionTransferOperation.Command));
             return list;
         }
 

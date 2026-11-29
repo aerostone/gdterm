@@ -292,3 +292,9 @@ ConnectionTree 双击
 `TerminalControl` 在 UI 线程打开目录选择，复核会话身份并避免重复对话框；右键提供接收/取消，保留 Ctrl+Shift+Z。接收状态通过终端文本反馈开始、节流进度、保存路径和错误。边界与用户步骤见 `docs/SSH-FILE-DOWNLOAD.md`；真实对端与多跳证据入口为 `tools/zmodem-smoke/run.py`。
 
 免安装入口在 `TerminalControl.Download.cs` 复用文本路径对话框，交给 `Transfer/PortableDownloadCommand` 生成受字节长度约束、路径按字面值引用的 POSIX shell 命令，经 `TrySendInput(..., isCommandLine: true, source: Programmatic)` 统一闸门发送。命令复用 C 已有 sz，否则执行 Terminal 程序集内嵌的 `portable-sz.py`（gzip/Base64 经当前 SSH 通道投递，Python 3 标准库在内存执行）。不捆绑架构专用二进制、不创建远端工具文件、不增加连接或配置状态；C 至少有 sz 或 Python 3，且处于普通 shell。Python sender 使用 CRC16、有界数据块/偏移重传、源文件变化检测与 finally TTY 恢复，接收状态、目录确认、取消和落盘继续由唯一 ZmodemTransfer/ZmodemReceiver 管理。修改脚本须一起验证嵌入资源与整条 UTF-8 命令的 PTY 长度预算。
+
+`Transfer/SessionFileTransfer` 为目录、双向上传和校验续传提供另一种互斥协议。`TerminalSession.PrepareFileTransfer/FinishFileTransfer` 管理其生命周期和 ShellStream 原始字节路由；随机 nonce 的 OSC 帧先于 UTF-8 解码处理。`session-loader.py` 通过短命令启动，再分段内存加载 `session-files.py`，以普通用户运行。文件数据、64 位偏移和 SHA-256 前缀/全量校验由该通道承担，`SessionTransferFiles` 负责本机路径边界及无覆盖发布。普通 shell 使用 48 KiB 数据块；tmux/screen 使用 1536 字节块与逐块 ACK，避免复用器限流和重绘破坏连续大帧。helper 收尾恢复 TTY 与 tmux 透传选项。
+
+远端上传部分文件按目标路径定位并以 flock 互斥，下载部分文件绑定实际主机、uid 和源路径；断线保留，重试校验双方已有前缀后续传，主动取消删除当前未提交文件。命令模式关闭 stdin，合并 stdout/stderr 并返回退出码；取消检查包括已缓存协议输入，必须回收进程组后报告结束。sudo 通过用户主动 `sudo -v` 和逐条 `sudo -n` 系统文件命令实现，不提升 Python 或通用 shell；sudo 目录下载拒绝链接并为单个文件创建临时快照。
+
+`SessionTransferDialog` 管操作表单，`TerminalControl.Transfer.cs` 管命令闸门、实际远端身份/落点确认、进度与传输中心记录。另有 `ZmodemSender` 处理远端 rz 的 CRC16/32 位偏移兼容上传，收到 ZRINIT 后仅发送用户选择的文件。两类模式不允许键鼠协议、普通输入或另一种传输混入。真实集成测试在 `tools/zmodem-smoke/SessionOperations.cs`，Windows 表单提交/取消和布局测试在 `DialogsSmoke` 及 `UiPageCatalog`。

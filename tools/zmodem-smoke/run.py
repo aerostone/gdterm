@@ -18,6 +18,9 @@ SSHD = shutil.which('sshd') or '/usr/sbin/sshd'
 def main():
     if not SZ:
         raise RuntimeError('Install lrzsz or set GDT_SZ to the real sz executable')
+    os.environ.setdefault('GDT_SZ', SZ)
+    if shutil.which('screen'):
+        os.environ.setdefault('GDT_SCREEN', shutil.which('screen'))
     build = [DOTNET, 'build', str(ROOT / 'tools/zmodem-smoke/ZmodemSmoke.csproj'), '--nologo', '-v:q']
     if os.environ.get('GDT_NUGET_SOURCE'):
         build += ['--source', os.environ['GDT_NUGET_SOURCE']]
@@ -84,13 +87,17 @@ LogLevel ERROR
                         time.sleep(.05)
                 else:
                     raise TimeoutError('isolated sshd did not listen')
-            subprocess.run([DOTNET, dll, 'ssh', SZ, temp] + list(map(str, ports)), check=True, timeout=240)
+            subprocess.run([DOTNET, dll, 'ssh', SZ, temp] + list(map(str, ports)), check=True, timeout=480)
         except Exception:
             for _, _, log in servers:
                 log.flush(); log.seek(0)
                 print(log.read(), flush=True)
             raise
         finally:
+            tmux = os.environ.get('GDT_TMUX') or shutil.which('tmux')
+            if tmux:
+                subprocess.run([tmux, '-L', 'gdterm-' + folder.name, 'kill-server'],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
             for process, pid, log in servers:
                 if prefix and pid.exists():
                     subprocess.run(prefix + ['kill', '-TERM', pid.read_text().strip()], check=False)

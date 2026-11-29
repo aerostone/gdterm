@@ -101,6 +101,9 @@
     <Compile Include="Transfer\ZmodemProtocol.cs" />
     <Compile Include="Transfer\ZmodemTransfer.cs" />
     <Compile Include="Transfer\PortableDownloadCommand.cs" />
+    <Compile Include="Transfer\SessionFileTransfer.cs" />
+    <Compile Include="Transfer\SessionTransferFiles.cs" />
+    <Compile Include="Transfer\ZmodemSender.cs" />
     <Compile Include="ITerminalSessionFactory.cs" />
     <Compile Include="TerminalSessionFactory.cs" />
     <Compile Include="Themes\ColorSchemes.cs" />
@@ -124,6 +127,8 @@
     <EmbeddedResource Include="Transfer\portable-sz.py">
       <LogicalName>Gdterm.PortableSz</LogicalName>
     </EmbeddedResource>
+    <EmbeddedResource Include="Transfer\session-loader.py"><LogicalName>Gdterm.SessionLoader</LogicalName></EmbeddedResource>
+    <EmbeddedResource Include="Transfer\session-files.py"><LogicalName>Gdterm.SessionFiles</LogicalName></EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 

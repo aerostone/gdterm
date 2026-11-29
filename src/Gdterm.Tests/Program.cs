@@ -133,6 +133,7 @@ namespace Gdterm.Tests
             RunTest("TriggerAndLimits", TriggerAndLimitsTests.Run);
             RunTest("ZmodemReceiver", ZmodemReceiverTests.Run);
             RunTest("PortableDownload", PortableDownloadTests.Run);
+            RunTest("SessionTransfer", SessionTransferTests.Run);
             RunTest("MacroRecorder", MacroRecorderTests.Run);
             RunTest("ScanPlugin", ScanPluginTests.Run);
             RunTest("AiSettingsFile", AiSettingsFileTests.Run);

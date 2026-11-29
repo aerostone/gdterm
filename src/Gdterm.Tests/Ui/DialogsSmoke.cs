@@ -9,6 +9,7 @@ using Gdterm.Core.Enums;
 using Gdterm.Core.Models;
 using Gdterm.Security;
 using Gdterm.Security.Otp;
+using Gdterm.Terminal.Transfer;
 using Gdterm.UI.Controls;
 using Gdterm.UI.Forms;
 using Gdterm.UI.Services;
@@ -93,6 +94,7 @@ namespace Gdterm.Tests.Ui
             Show("jump-picker-empty", () => new KeePassEntryPicker(new FakeKeePassService(empty: true), selectionOnly: true), outDir, log, check);
             Show("sshkey-manager", () => (Form)new SshKeyManagerForm(keepass), outDir, log, check);
             Show("transfer-progress", () => (Form)new TransferProgressDialog("smoke"), outDir, log, check);
+            CheckSessionTransferDialogs(outDir, log, check);
             // 回收站：先灌 2 条锁三列/按钮启用态，再开空态外的有数据态
             TrashStore.Default.Add("smoke", "烟测", "烟测条目一", new object());
             TrashStore.Default.Add("smoke", "烟测", "烟测条目二", new object());
@@ -427,6 +429,75 @@ namespace Gdterm.Tests.Ui
             int n = 1;
             foreach (Control c in root.Controls) n += Count(c);
             return n;
+        }
+
+        private static void CheckSessionTransferDialogs(string outDir, Action<string> log, Action<bool, string> check)
+        {
+            CheckSessionTransferDialog(SessionTransferOperation.Upload, "session-upload", outDir, log, check, form =>
+            {
+                var dialog = (SessionTransferDialog)form;
+                dialog.SelectPaths(new[] { Path.Combine(Path.GetTempPath(), "one.txt"), Path.Combine(Path.GetTempPath(), "two.txt") });
+                GetField<AntdUI.Input>(form, "_remote").Text = "/tmp/target";
+                ((AntdUI.Button)Find(form, "SessionStart")).PerformClick();
+                check(dialog.Request != null && dialog.Request.LocalPaths.Length == 2
+                    && dialog.Request.RemotePath == "/tmp/target", "session-upload-selection-submit-roundtrip");
+            });
+            CheckSessionTransferDialog(SessionTransferOperation.Download, "session-download", outDir, log, check, form =>
+            {
+                var dialog = (SessionTransferDialog)form;
+                GetField<AntdUI.Input>(form, "_remote").Text = "/var/log";
+                dialog.SelectPaths(new[] { Path.Combine(Path.GetTempPath(), "download") });
+                ((AntdUI.Button)Find(form, "SessionStart")).PerformClick();
+                check(dialog.Request != null && dialog.Request.RemotePath == "/var/log"
+                    && dialog.Request.LocalDirectory.EndsWith("download"), "session-download-selection-submit-roundtrip");
+            });
+            CheckSessionTransferDialog(SessionTransferOperation.Command, "session-command", outDir, log, check, form =>
+            {
+                var dialog = (SessionTransferDialog)form;
+                var command = GetField<AntdUI.Input>(form, "_remote");
+                string script = "printf 'line one\\n'\nprintf 'line two\\n'";
+                command.Text = script;
+                dialog.SelectPaths(new[] { Path.Combine(Path.GetTempPath(), "capture") });
+                check(form.AcceptButton == null && command.Multiline, "session-command-enter-does-not-submit");
+                ((AntdUI.Button)Find(form, "SessionStart")).PerformClick();
+                check(dialog.Request != null && dialog.Request.Command == script, "session-command-submit-preserves-newlines");
+            });
+            using (var dialog = new SessionTransferDialog(SessionTransferOperation.Download))
+            {
+                dialog.Show(); Application.DoEvents();
+                ((AntdUI.Button)Find(dialog, "SessionCancel")).PerformClick(); Application.DoEvents();
+                check(dialog.Request == null, "session-transfer-cancel-does-not-create-request");
+            }
+        }
+
+        private static void CheckSessionTransferDialog(SessionTransferOperation operation, string name, string outDir,
+            Action<string> log, Action<bool, string> check, Action<Form> submit)
+        {
+            using (var form = new SessionTransferDialog(operation))
+            {
+                form.Show(); Application.DoEvents(); Thread.Sleep(250); Application.DoEvents();
+                var remote = GetField<AntdUI.Input>(form, "_remote");
+                var local = GetField<AntdUI.Input>(form, "_local");
+                check(remote.Visible && local.Visible && remote.Height >= FormFontPolicy.FieldHeight(form)
+                    && local.Height >= FormFontPolicy.FieldHeight(form), name + "-path-fields-visible-and-full-height");
+                check(form.AcceptButton == null || ((Control)form.AcceptButton).Name == "SessionStart", name + "-default-action-safe");
+                UiSmokeRunner.AssertDialogActionStyle(form);
+                File.WriteAllText(Path.Combine(outDir, name + ".json"), UiTreeDumper.Dump(form), System.Text.Encoding.UTF8);
+                UiSmokeRunner.Shot(form, Path.Combine(outDir, name + ".png"));
+                log("dump: " + name + ".json");
+                submit(form);
+            }
+        }
+
+        private static Control Find(Control root, string name)
+        {
+            if (root.Name == name) return root;
+            foreach (Control child in root.Controls)
+            {
+                var found = Find(child, name);
+                if (found != null) return found;
+            }
+            return null;
         }
     }
 }

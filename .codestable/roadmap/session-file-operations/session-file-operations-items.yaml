@@ -1,0 +1,10 @@
+roadmap: session-file-operations
+created: 2026-11-29
+items:
+  - slug: session-file-operations
+    description: 当前会话双向文件操作及全部高级能力，按同一生命周期的五步验收
+    depends_on: []
+    status: in-progress
+    feature: 2026-11-29-session-file-operations
+    minimal_loop: true
+    notes: 最小闭环为单文件上传；其余六项和实际落点均是完成条件。
