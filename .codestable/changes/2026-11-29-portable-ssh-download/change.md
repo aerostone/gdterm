@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-11-29-portable-ssh-download
-status: in-progress
+status: accepted
 mode: standard
 summary: 当前多跳 SSH 会话复用 sz 或内存运行 Python 3 发送器，实现免安装文件下载
 tags: [ssh, zmodem, compatibility]
@@ -76,7 +76,7 @@ Python sender 有界流式读取、CRC16、偏移应答/有界重传、超时、
 
 - [x] S1：测试驱动生成安全启动命令与便携 sender；验证单行限制、引号、安全边界及实际协议互操作。
 - [x] S2：接入右键和路径输入，复用统一命令闸门与接收提示，国际化/编译/UI 门通过。
-- [ ] S3：真实多跳验证已有 sz、无 sz、缺依赖、中文/特殊路径、取消/TTY 恢复，无远端落地；回写文档并验证双 CI。
+- [x] S3：真实多跳验证已有 sz、无 sz、缺依赖、中文/特殊路径、取消/TTY 恢复，无远端落地；回写文档并验证双 CI。
 
 ## 验证计划
 
@@ -91,3 +91,21 @@ Python sender 有界流式读取、CRC16、偏移应答/有界重传、超时、
 - 兼容补充：路径 basename 通过 os.fsencode 保留远端真实 UTF-8 字节，兼容 Python 旧版 ASCII locale；SIGTERM/HUP/INT 会通知接收器取消，finally 恢复 TTY。最终完整回归与 CI 见后续记录。
 - 首轮实现 a26b9b7：AppVeyor 0.1.586 success，1171 单测/0 失败并完成便携包。GitHub 46225561371 的 SSH 集成 success、Windows 构建/单测/冒烟与 444 份几何检查通过，但矩阵总门失败：新增 portable-download 未加入 tools/ui-matrix-ratchet.txt（不是布局错误）。补登记，不修改布局规则或违规基线，重跑 CI。
 - 截图独立复核 RED：首轮 Dark-d150-f14/portable-download.png 中两行说明不可见。JSON 标签高 31px、上下 Padding 24px，文字区仅 7px，实际文字约 27px。TextPromptDialog 的 FitSingleLineLabel 只托底行高，未包含 Padding；原通用输入场景也受影响。修正到父容器承担外留白、标签保留完整行高，输入也由父 Padding 留边，窗口按内容增高；给实际下载/通用输入矩阵补文本高度与字段边距断言。属于本入口复用控件的已确认缺陷，不扩大到其他控件。
+- 最终实现 e7aee18：GitHub [46227365262](https://github.com/aerostone/gdterm/actions/runs/46227365262) 两个 jobs 全部 success；Windows Release build、1171 单测/0 失败、10 组 UI smoke/0 失败、74 页×6 组合=444 份显示矩阵全过，新增文本高度/字段边距断言通过；静态/性能/既有 SSH 集成全部通过。AppVeyor [0.1.588](https://ci.appveyor.com/project/aerostone/gdterm/build/0.1.588)（55186845，同一提交）success，便携包已产出。
+- 从该次 GitHub CI 下载 ui-matrix/portable-download 的 PNG/JSON，复核 Dark-d100-f14 和 Dark-d150-f14：两行标签均完整可见，输入框与按钮保持外边距；不再以树检查绿灯代替截图判断。证据在 CI 的 ci-evidence 制品，本机取回目录 /tmp/gdterm-ci-e7aee18。
+
+## 验收结果
+
+- 已有 sz / 无 sz 有 Python 3 两条路径均从生产 TerminalSession，经 A→B→C 两次真实交互跳转传回；二进制、中文、空文件和特殊字符路径 SHA-256 一致。分别在本机 ARM64 与 GitHub Ubuntu x86_64 通过。无 C 侧下载或安装动作，Python 源码 5479 字节、gzip+Base64 约 2536 字节，嵌入程序集随包分发。
+- 复用唯一 ZMODEM 接收器/生命周期；目录取消、数据中取消、同名保护、临时文件清理与 TTY 属性恢复通过。无工具、tmux、缺失文件、目录、FIFO、无权限及 4 GiB 文件准确拒绝；文件路径控制字符和单行 UTF-8 长度上限发送前校验。
+- 用户入口通过实际表单矩阵与图片复核；菜单在本地终端禁用；中英文文案与统一 Programmatic 命令闸门通过静态和编译检查。下载、tab 重命名共用输入表单的文字高度/输入边距一并修复。
+- 架构和用户指南已记录当前实现、依赖边界与测试路径；requirement/roadmap 不需额外修改；baseline_mode 为 off。
+- 命中项：跨模块远端命令、协议完整性、临时执行生命周期、真实 UI 显示验证。
+- 留痕位置：.codestable/architecture/ARCHITECTURE.md 的 SSH 命令文件下载章节，以及 docs/SSH-FILE-DOWNLOAD.md。
+- 非纯机械：压缩启动命令必须受 PTY 字节上限约束，兼容性需真实多跳实传，Dock 标签的文字高度与外留白不能混用；上述约束已进入实现和回归。
+
+## 遗留事项
+
+- 无阻断失败检查。Windows 原生目录选择/输入弹窗未做真人键鼠操作验收；实际布局截图、菜单状态、生产确认后接收链路已自动验证。
+- 未承诺所有 Python/Unix 版本、Windows C 主机、tmux/screen 透传、纯 BusyBox 且缺 sz/Python 环境。前两种已实测 CPU 环境不代表全平台兼容；使用边界已写入指南。
+- 归档提交只更新本记录，以 [skip ci] 标识；已验证的最终源码与双 CI 对应 e7aee18，不用文档提交冒充新的源码运行证据。
