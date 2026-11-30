@@ -28,6 +28,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private readonly Func<bool> canInteract;
     private bool disposed, waiting, selecting, reporting;
     private int reportButton;
+    private bool receivedOutput;
     public event Action FindRequested;
 
     public TerminalView(TerminalSession session, Func<string, InputSource, Task<bool>> confirm,
@@ -90,6 +91,11 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     {
         if (disposed) return;
         Engine.Feed(e.Text);
+        if (!receivedOutput)
+        {
+            receivedOutput = true;
+            Gdterm.Terminal.Diagnostics.TerminalLog.Info("TerminalView.FirstOutput", "chars=" + e.Text.Length + " grid=" + Engine.Columns + "x" + Engine.Rows);
+        }
         Dispatcher.UIThread.Post(() => { if (!disposed) InvalidateVisual(); });
     }
     private bool Available => !disposed && canInteract() && !waiting && session.IsConnected && !session.IsZmodemReceiving;

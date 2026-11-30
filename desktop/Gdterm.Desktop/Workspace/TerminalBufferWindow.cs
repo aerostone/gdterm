@@ -23,6 +23,7 @@ internal sealed class TerminalBufferWindow : Window
         Title = L10n.T("终端缓冲快照"); Width = 900; Height = 650; MinWidth = 460; MinHeight = 360;
         WindowStartupLocation = WindowStartupLocation.CenterOwner; security.Track(this);
         var lines = new List<string>(engine.GetHistoryLines());
+        Gdterm.Terminal.Diagnostics.TerminalLog.Info("TerminalBuffer.Snapshot", "lines=" + lines.Count + " nonempty=" + lines.Count(l => !string.IsNullOrWhiteSpace(l)) + " grid=" + engine.Columns + "x" + engine.Rows);
         var search = new TerminalSearchEngine(lines);
         bool searching = false;
         var query = new TextBox { Watermark = L10n.T("搜索"), MinWidth = 180 };
