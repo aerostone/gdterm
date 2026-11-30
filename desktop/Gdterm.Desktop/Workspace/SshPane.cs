@@ -26,7 +26,7 @@ using Gdterm.Tools;
 
 namespace Gdterm.Desktop;
 
-internal sealed class SshPane : UserControl, IDisposable
+internal sealed class SshPane : UserControl, ISessionPane
 {
     private readonly TextBox host = new(), port = new() { Text = "22" }, user = new();
     private readonly TextBox password = new() { PasswordChar = '●' }, key = new();

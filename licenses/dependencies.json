@@ -548,6 +548,23 @@
         "commit": "b9a49e4a6d3a444a3685e318c74a7892d01873f7"
       },
       "fallback": "dotnet.txt"
+    },
+    "Porta.Pty/2.2.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/tomlm/Porta.Pty",
+        "commit": "ff7b22bfbd558713c76f057458b791d1bdd151bd"
+      },
+      "fallback": "Porta.Pty.txt"
+    },
+    "Microsoft.Windows.Console.ConPTY/1.24.260710001": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/microsoft/terminal"
+      },
+      "fallback": "ConPTY.txt"
     }
   },
   "native": [

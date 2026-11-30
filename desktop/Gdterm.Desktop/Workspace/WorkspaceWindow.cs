@@ -33,7 +33,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private readonly TextBlock status = new() { Margin = new Thickness(12, 6), TextWrapping = TextWrapping.Wrap };
     private readonly TabControl tabs = new();
     private readonly List<TabItem> tabItems = new();
-    private readonly Dictionary<TabItem, SshPane> pages = new();
+    private readonly Dictionary<TabItem, ISessionPane> pages = new();
     private readonly ComboBox importFormat = new() { SelectedIndex = 0, ItemsSource = new[] { "gdterm JSON", "Xshell (.xsh)", "MobaXterm (.ini)", "WindTerm (user.sessions)" }, Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Stretch };
     private bool closing, closed, askingClose;
 
@@ -46,13 +46,14 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             foreach (var pane in pages.Values) pane.SetLocked(true);
             foreach (var window in OwnedWindows.ToArray()) window.Close();
         });
-        Title = "gdterm · SSH"; Width = 1150; Height = 720; MinWidth = 780; MinHeight = 460;
+        Title = "gdterm"; Width = 1150; Height = 720; MinWidth = 780; MinHeight = 460;
         ConnectionStoreJson.SetHostProtector(ConnectionHostProtection.Protect, s => ConnectionHostProtection.Unprotect(s, security.MasterPassword));
         workspace = new ConnectionWorkspace(new ConnectionStoreJson(Path.Combine(root, "connections.json")));
         ScrollViewer.SetHorizontalScrollBarVisibility(tree, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         var toolbar = new WrapPanel { Margin = new Thickness(5) };
         Add(toolbar, L10n.T("新建连接"), NewConnection);
         Add(toolbar, L10n.T("快速连接"), () => { Open(null); return Task.CompletedTask; });
+        Add(toolbar, L10n.T("本地终端"), () => { OpenLocal(); return Task.CompletedTask; });
         Add(toolbar, L10n.T("打开连接"), ConnectSelected);
         Add(toolbar, L10n.T("编辑"), EditSelected);
         Add(toolbar, L10n.T("删除"), DeleteSelected);
@@ -67,7 +68,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         Add(imports, L10n.T("导入"), Import);
         Add(imports, L10n.T("导出"), Export);
         var side = new DockPanel();
-        foreach (var control in new Control[] { toolbar, search, importFormat, imports })
+        foreach (var control in new Control[] { search, importFormat, imports })
         { DockPanel.SetDock(control, Dock.Top); side.Children.Add(control); }
         side.Children.Add(tree);
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("280,5,*") };
@@ -75,8 +76,8 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         var splitter = new GridSplitter { HorizontalAlignment = HorizontalAlignment.Stretch, ResizeDirection = GridResizeDirection.Columns };
         Grid.SetColumn(splitter, 1); grid.Children.Add(splitter);
         Grid.SetColumn(tabs, 2); grid.Children.Add(tabs);
-        var layout = new DockPanel(); DockPanel.SetDock(status, Dock.Bottom);
-        layout.Children.Add(status); layout.Children.Add(grid);
+        var layout = new DockPanel(); DockPanel.SetDock(status, Dock.Bottom); DockPanel.SetDock(toolbar, Dock.Top);
+        layout.Children.Add(status); layout.Children.Add(toolbar); layout.Children.Add(grid);
         var lockScreen = new LockScreen(security);
         var screen = new Grid(); screen.Children.Add(layout); screen.Children.Add(lockScreen); Content = screen;
         layout.IsVisible = !security.IsLocked;
@@ -123,6 +124,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
                 tabs.SelectedItem = tabItems[(index + (e.Key == Key.PageDown ? 1 : tabItems.Count - 1)) % tabItems.Count];
             }
             else if (e.Key == Key.T) { e.Handled = true; Open(null); }
+            else if (e.Key == Key.H) { e.Handled = true; OpenLocal(); }
             else if (e.Key == Key.W && tabs.SelectedItem is TabItem item) { e.Handled = true; await Run(() => CloseTab(item)); }
         }, RoutingStrategies.Tunnel);
         Closing += OnClosing;
@@ -195,6 +197,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         var config = Selected;
         if (config == null) { status.Text = L10n.T("请先选择连接。"); return; }
         if (await Dialogs.Choose(this, L10n.T("删除连接"), config.Name, L10n.T("删除")) != 1) return;
+        if (closed || security.IsLocked) return;
         workspace.Delete(config.Id); Refresh();
     }
     private async Task SetFolderCredential()
@@ -230,7 +233,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private Task OpenTools()
     {
         var pane = tabs.SelectedItem is TabItem item && pages.TryGetValue(item, out var selected) ? selected : null;
-        new ToolsWindow(security, pane).Show(this); return Task.CompletedTask;
+        new ToolsWindow(security, pane as SshPane).Show(this); return Task.CompletedTask;
     }
     private async Task OpenTerminalSettings()
     {
@@ -250,9 +253,17 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private void Open(ConnectionConfig config)
     {
         var pane = new SshPane(detector, audit, config, new LogonScriptStore(Path.Combine(root, "config", "logon-scripts.json")), security);
-        var item = new TabItem { Content = pane };
+        AddPage(pane, config?.Name ?? L10n.T("快速连接"));
+    }
+    private void OpenLocal()
+    {
+        if (!closed && !security.IsLocked) AddPage(new LocalPane(detector, audit, security), L10n.T("本地终端"));
+    }
+    private void AddPage(ISessionPane pane, string title)
+    {
+        var item = new TabItem { Content = (Control)pane };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        var label = new TextBlock { Text = config?.Name ?? L10n.T("快速连接"), MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var label = new TextBlock { Text = title, MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
         ToolTip.SetTip(label, label.Text); header.Children.Add(label);
         var close = WorkspaceUi.Button("×", () => CloseTab(item), ex => status.Text = ex.Message);
         close.Padding = new Thickness(6, 2); close.MinHeight = 26;
@@ -263,7 +274,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private void SyncTabs(TabItem selected)
     {
         tabs.ItemsSource = tabItems.ToArray(); tabs.SelectedItem = selected;
-        Title = "gdterm · SSH · " + tabItems.Count;
+        Title = "gdterm · " + tabItems.Count;
     }
     private async Task CloseTab(TabItem item)
     {
@@ -280,18 +291,19 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         int format = importFormat.SelectedIndex;
         status.Text = L10n.T("请选择要导入的文件。");
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = L10n.T("导入连接配置"), AllowMultiple = false });
-        if (files.Count == 0) return;
+        if (closed || security.IsLocked || files.Count == 0) return;
         string path = files[0].TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。"));
         var rows = workspace.ReadImport(path, (ConnectionImportFormat)format);
         if (rows.Count == 0) { status.Text = L10n.T("未找到可导入的连接。请检查格式。"); return; }
         string preview = string.Join("\n", rows.Take(12).Select(c => c.Name + " · " + c.Protocol + " · " + c.Host));
         if (await Dialogs.Choose(this, L10n.T("确认导入连接"), L10n.Tf("找到 {0} 条连接；已有记录不会被覆盖。", rows.Count) + "\n" + preview, L10n.T("导入")) != 1) { FocusSelection(); return; }
+        if (closed || security.IsLocked) return;
         int count = workspace.Merge(rows); Refresh(); FocusSelection(); status.Text = L10n.Tf("已导入 {0} 条新连接，其余重复项已跳过。", count);
     }
     private async Task Export()
     {
         var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = L10n.T("导出连接配置"), SuggestedFileName = "connections.json", DefaultExtension = "json" });
-        if (file == null) return;
+        if (closed || security.IsLocked || file == null) return;
         workspace.Export(file.TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。")));
         FocusSelection();
         status.Text = L10n.T("连接配置已导出；登录密码不包含在连接文件中。");

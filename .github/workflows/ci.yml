@@ -52,6 +52,8 @@ jobs:
         run: dotnet run --project tools/zmodem-smoke -f net8.0 -- --contracts
       - name: Run modern desktop runtime contracts
         run: dotnet run --project tools/zmodem-smoke -f net10.0 -- --contracts
+      - name: Real platform PTY regression
+        run: dotnet run --project tools/platform-smoke/PlatformSmoke.csproj
       - name: License packaging regression
         run: python tools/test-package-licenses.py
       - name: Publish with licenses and corresponding source
@@ -80,6 +82,8 @@ jobs:
         run: dotnet build desktop/Gdterm.Desktop/Gdterm.Desktop.csproj --nologo -v:minimal
       - name: Build native test vault fixture
         run: dotnet build tools/zmodem-smoke/ZmodemSmoke.csproj -f net10.0 --nologo -v:minimal
+      - name: Build desktop lock regression host
+        run: dotnet build tools/desktop-contracts/DesktopContracts.csproj --nologo -v:minimal
       - name: Native terminal renderer and SSH window smoke
         run: |
           set -o pipefail

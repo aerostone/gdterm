@@ -4,11 +4,13 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="DesktopContracts" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.10" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.10" />
     <!-- Avalonia's 0.21.2 transitive version is affected by GHSA-xrw6-gwf8-vvr9. -->
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
     <ProjectReference Include="../Gdterm.Shared/Gdterm.Shared.csproj" />
+    <ProjectReference Include="../Gdterm.Platform/Gdterm.Platform.csproj" />
   </ItemGroup>
   <Target Name="PackageDistributionLicenses" AfterTargets="Publish">
     <PropertyGroup>

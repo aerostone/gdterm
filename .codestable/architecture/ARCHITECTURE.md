@@ -210,7 +210,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
   `TerminalCanvas` 将 VT 快照映射到像素，`TerminalView` 适配键鼠/剪贴板，
   `TerminalImeClient` 适配输入法组合文本。平台界面没有独立的 SSH/传输协议解析器。
 - 两种 UI 的具体键盘事件和表单挂接尚未全部收敛为完整共享工作区；不能因核心同源就推断所有操作已一致。
-  现代端已具备连接树和多标签；尚无 KeePass、锁定、SFTP 完整页面、本地 PTY、RDP，以及终端图像绘制。
+  现代端已具备连接树和多标签；KeePass、锁定、SFTP 及本地 PTY 已接入并在下文记录；RDP 和终端图像绘制仍未接入。
 - 现代端可写根由 `--data-dir` 指定，默认 LocalApplicationData/gdterm；
   系统 known_hosts 仅读。旧便携产品的数据布局不变，现代端不迁移或保存登录密码。
 - `tools/zmodem-smoke` 引用 Shared，运行原测试和实际多跳传输；
@@ -356,7 +356,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
   `WindowsAutoType` 负责系统按键，共享 `AutoTypeSequence` 只解释模板并转义秘密。
 - `tools/check-layer-boundaries.py --self-test` 对九个业务模块检查直接 UI/凭据 API 依赖，并有反例夹具，
   在经典与现代 CI 中执行。它不扫描经典 Terminal 的全部平台实现，也不是传递依赖证明；
-  Terminal 的 GDI/本地终端、RDP 及未来 Unix PTY 仍属于平台适配切片。现代锁屏/凭据库 UI 已接入；平台真机矩阵仍待验。
+  Terminal 的经典 GDI/本地终端、RDP 仍有平台实现；现代 Unix PTY 位于独立 Gdterm.Platform 适配工程。现代锁屏/凭据库 UI 已接入；平台真机矩阵仍待验。
 
 决定留痕：同源应用规则负责流程，具体界面和 OS API 归宿主；不为复用逻辑把 WinForms 类型塞回业务契约，
 也不因接口进入现代编译就宣称对应现代页面已交付。验收用共享契约、分程序集 net462 编译和真实 SSH 窗口分别举证。
@@ -367,7 +367,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 
 经典端仍使用 KeePassLib 2.30；现代 Gdterm.Shared 编译同一 KeePassService，运行时依赖为 KeePassLib.Standard 2.57.1，固定导出 KDBX 3.1。CRUD 落盘失败恢复内存，库读写与锁定串行。该第三方库自定义图标支持间接带入 System.Drawing.Common，直接业务边界检查不能推导传递依赖图没有 Drawing。源码/许可钉住并随包提供。Windows CI 用两个独立运行时进程执行新旧库双向读取和更新，本地格式/往返断言不代替该证据。
 
-`Workspace/Files/SftpWindow.cs` 适配原 SftpService、同步规划器和路径检查；SSH/SFTP 使用原 TunnelManager 解析已有自动跳板，凭据仍由共享 resolver 提供。SFTP 连接配置目标，终端手动多跳文件操作走原当前会话协议，两种远端落点不混同。现代 `Workspace/Tools`、`Workspace/Settings` 和 `TerminalBufferWindow` 已接同源工具、配置及搜索/导出服务。Unix PTY、RDP 等能力继续沿平台路线实施。
+`Workspace/Files/SftpWindow.cs` 适配原 SftpService、同步规划器和路径检查；SSH/SFTP 使用原 TunnelManager 解析已有自动跳板，凭据仍由共享 resolver 提供。SFTP 连接配置目标，终端手动多跳文件操作走原当前会话协议，两种远端落点不混同。现代 `Workspace/Tools`、`Workspace/Settings` 和 `TerminalBufferWindow` 已接同源工具、配置及搜索/导出服务。现代本地 PTY 接入如下；RDP 等能力继续沿平台路线实施。
 
 
 ### 现代会话工作流（2026-12-01）
@@ -386,3 +386,9 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 `SessionTransferEditor` 只收集本机/远端位置、命令和单次 sudo；SshPane 仍沿唯一 PrepareFileTransfer/LaunchCommand/RunAsync/FinishFileTransfer，实际远端确认后执行。UI 显示命令退出码，文件取消/暂停遵循共享清理/续传规则。本机路径可输入绝对路径，原生选择器取消不改变草稿。
 `MasterPasswordRecovery` 用 KeePassService.OpenExistingAsync 验证旧库后生成共享哈希配置。两个宿主的启动界面分别适配，不能用新密码接管已有库。恢复用 existing-only KeePassService，不因文件消失自动创建；现代宿主通过 revision 拒绝重锁或关闭前的旧结果。
 VT 不支持的 OSC metadata 在预处理层消费，避免第三方库解析状态吞掉正常输出；诊断仅记录长度/网格，不记录终端正文。
+
+### 现代本地 PTY（2026-12-01）
+
+Gdterm.Platform（net10）中的 PtyTerminalSession 实现原 ITerminalSession，以 Porta.Pty 2.2.1 适配 Unix native shim 和 Windows ConPTY；net462 不引用该依赖。平台层只负责进程/字节/尺寸/退出，安全、输入和终端模型继续共用。UTF-8 Decoder 跨读取块保留状态；自然退出先读至 EOF 再通知，关闭主动结束进程树，防止仅 SIGHUP 遗留忽略信号的进程。Unix 在 exec 之前恢复 stty opost/onlcr，避免普通 LF 显示为斜行；不对应用原始字节流做换行替换，TUI 仍可改 raw 模式。
+
+TerminalView 从具体 TerminalSession 收敛到既有 ITerminalSession。第二个真实页面 LocalPane 出现后，WorkspaceWindow 页集合使用 ISessionPane（活动状态/锁定/聚焦/释放）；SshPane 继续独占 SSH 传输/工具目标，不将本地会话伪装为 SSH。本地标签解锁保留进程、关闭活动标签沿同一确认，重开创建新实例。导入/导出/删除在异步选择或确认返回后重验关闭和锁定，不从过期窗口继续写盘。

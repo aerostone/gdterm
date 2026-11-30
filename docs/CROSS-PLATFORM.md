@@ -63,6 +63,7 @@ dotnet run --project tools/zmodem-smoke -f net10.0 -- --contracts
 # Linux 原生窗口：需要 Xvfb、Openbox、libxdo3、ImageMagick、
 # x11-utils、xsel、Pillow、openssh-server、ssh-keygen、dbus-x11、xdg-desktop-portal-gtk、等宽字体与中文字体
 dotnet build tools/zmodem-smoke/ZmodemSmoke.csproj -f net10.0
+dotnet build tools/desktop-contracts/DesktopContracts.csproj
 xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir /tmp/gdterm-native-evidence
 
 # 完整多跳传输：还需 sz、tmux、screen；可通过 GDT_SZ / GDT_SCREEN 指定路径
@@ -98,7 +99,7 @@ Linux 任务另跑原生窗口和多跳传输。提交 8b63868 的五个 CI 任�
 | Wayland、真实中文输入法、不同 DPI/字体、opencode 全流程 | 尚未完成专项验收；IME 已接组合文本接口，不能用合成键盘测试代替真实输入法 |
 
 现代端已接入连接树、多标签、凭据管理、SFTP 和锁屏；终端设置、登录脚本及工具已接入；宏/日志等工作区仍在迁移。
-Unix 本地 PTY、RDP、系统集成、安装/签名/升级由后续平台适配里程碑处理。
+Unix/Windows 现代本地 PTY 已接入并通过 Linux 原生测试；RDP、其余系统集成、安装/签名/升级继续由平台适配里程碑处理。
 高级路由及目录/sudo/命令输出传输表单已接入；Sixel/Kitty 图像绘制等尚未接入现代界面；
 共享核心已支持的能力不等于界面入口已经齐全。
 路线图见 `.codestable/roadmap/cross-platform/`。
@@ -170,3 +171,17 @@ Ctrl+Shift+N 添加跳板，F2 编辑，Alt+上下排序；取消子窗口或外
 
 经典及现代启动若发现已有 kdbx 缺主密码配置，会要求已有密码。成功验证旧库后才恢复哈希配置，旧弱密码可恢复；错误密码不改库、不生成配置，缺失库不会由恢复流程创建。新库继续执行强度校验。
 共享 VT 预处理器消费不支持的 OSC shell 标记（133/633/1337/3008），防止第三方解析器吞掉后续输出；标题、颜色、目录、通知和剪贴板仍使用已有明确处理。
+
+## 现代本地终端
+
+工具栏“本地终端”或 Ctrl+Shift+H 新开本地 PTY 标签。系统 shell 在用户主目录启动，TERM=xterm-256color、COLORTERM=truecolor；Linux/macOS 使用原生 PTY，现代 Windows 使用 ConPTY。没有外部 shell 依赖安装向导，Unix 启动前用系统 stty 恢复标准换行，随后 shell/TUI 自行切换 raw 模式。
+
+本地和 SSH 共用 TerminalView、VT 模型、按键/鼠标、剪贴板/粘贴预览、危险命令策略及审计。Ctrl+Shift+B 搜索/导出本地缓冲；锁定阻止输入、解锁保留原 shell，关闭标签需确认且清理进程树。SSH 文件传输和远程工具仍绑定真实 SSH 会话。本地页断开后可点“本地终端”重开。平台适配项目 Gdterm.Platform 仅进入现代 net10，未进入 Win7 构建。
+
+```sh
+dotnet run --project tools/platform-smoke/PlatformSmoke.csproj
+# 独立原生界面测试；完整 all suite 也包含本地页
+xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suite local --evidence-dir /tmp/gdterm-local-evidence
+```
+
+PTY 契约检查真实 tty、尺寸变化、Ctrl+C、跨读取块中文/Emoji、普通换行、最后输出与退出码、忽略 SIGHUP 的进程清理及缺失 shell 拒绝。Windows/macOS 的该契约由 CI 执行，不能代替目标系统的界面/输入法真机验收。

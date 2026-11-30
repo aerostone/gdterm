@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-01-desktop-route-transfer
-status: in-progress
+status: accepted
 mode: standard
 summary: 现代端高级 SSH 路由和当前会话完整传输表单
 tags: [desktop, ssh, transfer]
@@ -81,3 +81,13 @@ contract:
 最终回归：`dotnet build` 退出 0；`/tmp/gdterm-route-all3/result.json` 的 all suite 退出 0，含真实目录选择提交和全部旧场景。仓内证据见 `native-ui-result.json`。最终 i18n/分层/编码/L0/sec-gate 和 impl compliance 退出 0，等待提交后 CI 验收。
 
 CI 修正：c7db335 / run 46533167478 的原生恢复场景因 ssh-jump 任务只构建桌面、未构建 net10 测试夹具而失败；Windows/Linux/macOS 现代矩阵已成功。增加原生测试前显式构建 ZmodemSmoke net10 夹具，并同步本机命令；待新 CI 结果，不将旧失败记为通过。
+
+## 验收结果
+
+实现与接口/行为/术语/挂载点一致。最终 e430f16 / CI run 46534150041 的五个任务（verify、ssh-jump、Windows/Linux/macOS 现代构建/契约/发布）全部 success。真实目录选择、两跳认证、完整命令输出、旧弱密码库恢复的 Linux CI 原生测试通过；本地证据和797条共享断言、经典编译共同覆盖同源边界。
+
+命中项：跨宿主旧库恢复、路由草稿/持久化与当前会话完整传输。
+留痕位置：`.codestable/architecture/ARCHITECTURE.md` 和 `docs/CROSS-PLATFORM.md`。
+判定：非平凡改动，已记录当前接口与安全边界；baseline_mode=off，无正式基线入队。
+
+Win7 VM、Windows/macOS 真机等未验范围继续保留；代理密码旧混淆格式不视为安全加密，后续另行修复。

@@ -168,7 +168,8 @@ def launch_app(data_dir, home, log_path, *arguments, password="DesktopSmoke!4385
     command = [DOTNET, str(ROOT / "desktop/Gdterm.Desktop/bin/Debug/net10.0/Gdterm.Desktop.dll"),
                "--data-dir", str(data_dir), "--language", "en", *arguments]
     log = log_path.open("wb")
-    process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
+                               env={**os.environ, "HISTFILE": str(home / ".bash_history")})
     if "--ui-smoke" not in arguments and auto_unlock:
         try:
             unlock_workspace(data_dir, log_path.parent, password)
@@ -434,11 +435,11 @@ def check_workspace(evidence, home):
             raise AssertionError("native export lost rows, included a password or changed the store")
         xdo.focus(main)
         xdo.key(main, "Return")
-        wait_window("SSH · 2")
+        wait_window("gdterm · 2")
         xdo.key(main, "ctrl+shift+t")
-        wait_window("SSH · 3")
+        wait_window("gdterm · 3")
         xdo.key(main, "ctrl+shift+w")
-        wait_window("SSH · 2")
+        wait_window("gdterm · 2")
         xdo.key(main, "ctrl+shift+f")
         xdo.type(main, "no-match-unique")
         time.sleep(.3)
@@ -600,7 +601,7 @@ def connect_through_window(evidence, fixture, home):
         # Connect a second independent SSH tab, then close it and prove the first remains usable.
         second = marker.with_suffix(".second")
         xdo.key(main, "ctrl+shift+t")
-        wait_window("SSH · 2")
+        wait_window("gdterm · 2")
         time.sleep(.4)
         for index, value in enumerate(("127.0.0.1", str(port), pwd.getpwuid(os.getuid()).pw_name, str(ssh_folder / "client_key"))):
             xdo.key(main, "ctrl+a")
@@ -631,14 +632,14 @@ def connect_through_window(evidence, fixture, home):
         xdo.focus(close_prompt)
         xdo.key(close_prompt, "Escape")
         wait_gone("Close active sessions")
-        wait_window("SSH · 2")
+        wait_window("gdterm · 2")
         xdo.key(main, "ctrl+shift+w")
         close_prompt, _ = wait_window("Close active sessions")
         xdo.focus(close_prompt)
         xdo.key(close_prompt, "Tab")
         xdo.key(close_prompt, "Return")
         wait_gone("Close active sessions")
-        wait_window("SSH · 1")
+        wait_window("gdterm · 1")
         time.sleep(.3)
         xdo.type(main, "echo survived-tab-close > " + str(marker))
         xdo.key(main, "Return")
@@ -714,7 +715,7 @@ def check_logon_script(evidence, fixture, home):
             xdo.key(main, "Tab")
         xdo.key(main, "Home")
         xdo.key(main, "Return")
-        wait_window("SSH · 2")
+        wait_window("gdterm · 2")
         # Opening a saved connection focuses its host; credentials remain ephemeral.
         for _ in range(3):
             xdo.key(main, "Tab")
@@ -766,7 +767,7 @@ def main():
         raise RuntimeError("DISPLAY is required; run under xvfb-run")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-dir", type=pathlib.Path, default=ROOT / "cross-platform-smoke-evidence")
-    parser.add_argument("--suite", choices=("all", "secure", "workflows", "routes", "recovery"), default="all")
+    parser.add_argument("--suite", choices=("all", "secure", "workflows", "routes", "recovery", "local", "locks"), default="all")
     options = parser.parse_args()
     evidence = options.evidence_dir.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -808,6 +809,10 @@ def main():
                 import routes
                 route_result = routes.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "routes") else None
                 workflows_result = workflows.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "workflows") else None
+                import local
+                local_result = local.check(sys.modules[__name__], evidence, home) if options.suite in ("all", "local") else None
+                import locks
+                lock_result = locks.check(sys.modules[__name__], evidence, home) if options.suite in ("all", "locks") else None
             except Exception:
                 server_log.flush()
                 diagnostic = fixture[4].read_text(errors="replace") if fixture[4].exists() else ""
@@ -825,8 +830,8 @@ def main():
             dll = ROOT / "desktop/Gdterm.Desktop/bin/Debug/net10.0/Gdterm.Desktop.dll"
             result = {"passed": True, "suite": options.suite, "build_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                       "build_artifacts_sha256": {name: hashlib.sha256((dll.parent / name).read_bytes()).hexdigest()
-                                                 for name in ("Gdterm.Desktop.dll", "Gdterm.Shared.dll")},
-                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "route_transfer": route_result, "legacy_recovery": recovery_result, "data_root_isolated": True,
+                                                 for name in ("Gdterm.Desktop.dll", "Gdterm.Shared.dll", "Gdterm.Platform.dll")},
+                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "route_transfer": route_result, "legacy_recovery": recovery_result, "local_pty": local_result, "picker_lock": lock_result, "data_root_isolated": True,
                       "operating_system_ui_input": "X11 keyboard events through libxdo"}
             (evidence / "result.json").write_text(json.dumps(result, indent=2) + "\n")
             print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)

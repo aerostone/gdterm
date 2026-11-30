@@ -21,6 +21,8 @@ license files and their SHA-256 hashes for that build.
 | KeePassLib.Standard 2.57.1 (modern desktop) | GPL-2.0-or-later | Dominik Reichl; .NET port by Daniel Moriarty; https://github.com/dmoriarty/KeePassLib.Standard; pinned source in licenses/upstream |
 | SharpZipLib 1.4.2 | MIT | https://github.com/icsharpcode/SharpZipLib |
 | AntdUI 2.4.8 (classic Windows) | Apache-2.0 | https://github.com/AntdUI/AntdUI |
+| Porta.Pty 2.2.1 (modern PTY and native shims) | MIT | Copyright 2025 Tom Laird-McConnell; Microsoft-derived sources retain their notices; https://github.com/tomlm/Porta.Pty |
+| Microsoft.Windows.Console.ConPTY 1.24.260710001 | MIT | Copyright Microsoft Corporation; https://github.com/microsoft/terminal |
 | winpty (classic Windows) | MIT | Copyright 2011-2016 Ryan Prichard; https://github.com/rprichard/winpty |
 | fd 10.2.0 (bundled CLI) | MIT OR Apache-2.0 | https://github.com/sharkdp/fd/tree/v10.2.0 |
 | fzf 0.65.2 (bundled CLI) | MIT | https://github.com/junegunn/fzf/tree/v0.65.2 |

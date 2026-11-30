@@ -17,7 +17,7 @@ namespace Gdterm.Desktop;
 
 internal sealed class TerminalView : TerminalCanvas, IDisposable
 {
-    private readonly TerminalSession session;
+    private readonly ITerminalSession session;
     private readonly Func<string, InputSource, Task<bool>> confirm;
     private readonly Action<string> status, recordCommand;
     private readonly StringBuilder line = new();
@@ -31,7 +31,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private bool receivedOutput;
     public event Action FindRequested;
 
-    public TerminalView(TerminalSession session, Func<string, InputSource, Task<bool>> confirm,
+    public TerminalView(ITerminalSession session, Func<string, InputSource, Task<bool>> confirm,
         Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines), profile)
     {
         this.session = session; this.confirm = confirm; this.status = status; this.recordCommand = recordCommand;
