@@ -1,0 +1,88 @@
+{
+  "passed": true,
+  "suite": "all",
+  "build_sha256": "f1ca9f1480c3b2ae2b7d445564caeea1c449db3a6eceab4a03e5e1fd7b208af6",
+  "build_artifacts_sha256": {
+    "Gdterm.Desktop.dll": "f1ca9f1480c3b2ae2b7d445564caeea1c449db3a6eceab4a03e5e1fd7b208af6",
+    "Gdterm.Shared.dll": "a75a2a1c285e76f59b0def540f2a4cb83f6c4934a4033a98b81eb827632271b2"
+  },
+  "renderer": {
+    "window": "gdterm \u00b7 VT rendering smoke",
+    "screenshot": "/tmp/gdterm-session-all2/cross-platform-terminal.png",
+    "image_size": [
+      1280,
+      1024
+    ],
+    "green_marker_pixels": 171,
+    "marker_bounds": [
+      310,
+      397,
+      318,
+      415
+    ],
+    "cursor_pixels": 171,
+    "cursor_centroid": [
+      314.0,
+      425.0
+    ],
+    "red_truecolor_pixels": 585,
+    "orange_256color_pixels": 534
+  },
+  "workspace": {
+    "invalid_form_not_saved": true,
+    "create_persisted": true,
+    "cancel_unchanged": true,
+    "import_preview_cancel_unchanged": true,
+    "import_preview_confirm_merged": true,
+    "edit_persisted": true,
+    "saved_connection_opened_tab": true,
+    "three_tabs_then_close": true,
+    "reopened_editor_from_tree": true,
+    "export_cancel_unchanged": true,
+    "export_readback": true,
+    "delete_cancel_unchanged": true,
+    "delete_confirm_removed_only_selected": true,
+    "app_exit_code": 0
+  },
+  "ssh_window": {
+    "window": "gdterm \u00b7 SSH \u00b7 1",
+    "host_key_rejected_then_saved": true,
+    "private_key_authentication": true,
+    "remote_command_marker": "/tmp/gdterm-ui-bc818aaffe7a4ba08620c3d884e166d3",
+    "remote_command_executed": true,
+    "known_hosts_written": true,
+    "critical_command_cancelled": true,
+    "input_resumed_after_cancel": true,
+    "two_independent_ssh_tabs": true,
+    "cancel_tab_close_preserved_session": true,
+    "first_session_survived_second_close": true,
+    "app_exit_code": 0
+  },
+  "logon_script": {
+    "saved_connection_loaded_script": true,
+    "automatic_remote_marker_verified": true,
+    "app_exit_code": 0
+  },
+  "secure_workspace": {
+    "native_key_credential_saved_and_used": true,
+    "locked_input_blocked": true,
+    "unlock_preserved_ssh_session": true,
+    "sftp_native_upload_download_bytes_match": true,
+    "sftp_chmod_rename_mkdir_delete_cancel_confirm": true,
+    "lock_closed_sftp": true,
+    "exit_code": 0
+  },
+  "session_workflows": {
+    "settings_saved_and_canceled": true,
+    "script_step_created_and_saved": true,
+    "native_dns_subnet_port_scan": true,
+    "saved_script_executed_over_ssh": true,
+    "terminal_buffer_search_and_text_html_exports": true,
+    "script_edit_toggle_delete_cancel_confirm": true,
+    "system_change_canceled": true,
+    "sensitive_window_closed_on_lock": true,
+    "exit_code": 0
+  },
+  "data_root_isolated": true,
+  "operating_system_ui_input": "X11 keyboard events through libxdo"
+}

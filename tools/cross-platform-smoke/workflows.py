@@ -50,7 +50,7 @@ def check(api, evidence, fixture, home):
         # Connection, enabled, then Add step.
         x.key(editor,'Tab');x.key(editor,'Down');x.key(editor,'Tab');x.key(editor,'Tab')
         x.key(editor,'Return');step,_=api.wait_window('Script step');x.focus(step)
-        x.key(step,'Tab');x.type(step,'printf workflow-marker > '+str(home/'script-ran'))
+        x.key(step,'Tab');x.type(step,"printf '\\nworkflow-marker\\n'; printf workflow-marker > "+str(home/'script-ran'))
         x.key(step,'Tab');fill(step,'2500')
         capture('workflow-step-editor.png')
         x.key(step,'ctrl+s');api.wait_gone('Script step')
@@ -123,6 +123,19 @@ def check(api, evidence, fixture, home):
         until=time.monotonic()+15
         while not (home/'script-ran').exists() and time.monotonic()<until:time.sleep(.1)
         if not (home/'script-ran').exists():raise AssertionError('Newly saved and associated script did not execute over SSH')
+        # A remote side effect can arrive before the shell's display bytes. Each
+        # window is intentionally a stable snapshot; wait for actual UI content.
+        deadline=time.monotonic()+15
+        while True:
+            x.focus(main);x.key(main,'ctrl+shift+b');buffer,_=api.wait_window('Terminal buffer snapshot');x.focus(buffer)
+            for _ in range(8):x.key(buffer,'Tab')
+            x.key(buffer,'ctrl+a');x.key(buffer,'ctrl+c');time.sleep(.2)
+            snapshot=subprocess.run(['xsel','--clipboard','--output'],capture_output=True,text=True,check=True,timeout=3).stdout
+            if 'workflow-marker' in snapshot:break
+            if time.monotonic()>=deadline:
+                raise AssertionError('Terminal did not display the script output: '+repr(snapshot))
+            x.key(buffer,'Escape');api.wait_gone('Terminal buffer snapshot');time.sleep(.15)
+        x.key(buffer,'Escape');api.wait_gone('Terminal buffer snapshot')
         x.focus(main);x.key(main,'ctrl+shift+b');buffer,_=api.wait_window('Terminal buffer snapshot');x.focus(buffer)
         x.type(buffer,'workflow-marker');x.key(buffer,'Return');time.sleep(.4);capture('workflow-buffer.png')
         # Text and HTML travel through native save dialogs, then verify their real files.
@@ -133,8 +146,8 @@ def check(api, evidence, fixture, home):
             until=time.monotonic()+5
             while not destination.exists() and time.monotonic()<until:time.sleep(.1)
             content=destination.read_text(encoding='utf-8-sig')
-            if 'workflow-marker' not in content or (html and '<html' not in content):raise AssertionError('Native terminal export missing actual history')
             (evidence/destination.name).write_text(content)
+            if 'workflow-marker' not in content or (html and '<html' not in content):raise AssertionError('Native terminal export missing actual history')
             x.focus(buffer)
         # Locking from a sensitive child closes it and gates the still-open session.
         x.key(buffer,'ctrl+shift+l');api.wait_gone('Terminal buffer snapshot')
