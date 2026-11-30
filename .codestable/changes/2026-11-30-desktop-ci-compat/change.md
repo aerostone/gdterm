@@ -2,7 +2,7 @@
 doc_type: change
 kind: issue
 slug: 2026-11-30-desktop-ci-compat
-status: in-progress
+status: accepted
 phase: analyzed
 mode: standard
 summary: 修复 macOS 导出别名保护和原生 CI 窗口竞态并升级 D-Bus 安全补丁
@@ -59,7 +59,7 @@ contract:
 
 - [x] S1：补链接目标父目录别名反例，固定点规范化；完善窗口竞态错误证据与有限重试。
 - [x] S2：核实官方安全通告并升级同分支依赖，逐字节核对原始声明。
-- [ ] S3：重跑最终本地验证、推送并验证实际三平台 CI。
+- [x] S3：重跑最终本地验证、推送并验证实际三平台 CI。
 
 ## 执行证据
 
@@ -71,7 +71,16 @@ contract:
 
 ## 验收结果
 
-待最终本地及远端 CI 验证。
+最终验收通过：
+
+1. macOS/Windows/Linux 同源 net8/net10 契约、构建、自包含发布、许可及源码门，Actions run 46361867199（代码提交 2f5568c）全部通过。macOS 实际链接别名与源库秘密保持回归通过。
+2. 同提交 Linux 原生窗口、SSH 跳板、SFTP、端口转发、多会话命令及 ZMODEM 三跳下载全通过；最终原生测试还保留创建/取消/编辑/导入预览取消与确认/导出/删除/重开、双独立 SSH、活动关闭取消、危险确认拒绝和光标像素验证。实际 CI 的选择器重映射和本地路径回读均通过。
+3. Windows 经典 Actions verify 全通过；AppVeyor 0.1.601 / build 55191033success：1211 单测/10 UI 冒烟、静态门、FreeRDP/ILRepack绿色打包通过，许可证20组件54文件及对应源码快照检查通过。绿色ZIP 22,453,695字节；原始空占位声明按字节保留。
+4. 本地 net8/net10 531 条断言及 net462编译/13工程清单通过；安全补丁实际恢复0.21.3且不再出现该漏洞警告；许可证回归14项通过，未知空声明/主许可证缺失继续失败。最终 linux-arm64自包含发布36组件94文件及源码核验通过。
+
+命中项：OS路径规范化、真实原生窗口测试、依赖安全及分发许可证契约。
+留痕位置：本包、原连接工作区包、licenses/README.md、docs/CROSS-PLATFORM.md。
+结论：非纯机械，已留痕；不新增重复compound。
 
 ## 遗留事项
 
