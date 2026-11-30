@@ -46,3 +46,12 @@ __pycache__/
 
 ## local scratch
 tmp/
+
+## Generated CI evidence, downloaded targeting packs and distribution staging
+/packs/
+/dist/
+/ui-smoke/
+/ui-matrix/
+/*.log
+/ui-*-report.txt
+/perf-bench.json

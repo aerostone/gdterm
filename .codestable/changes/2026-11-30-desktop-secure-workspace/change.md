@@ -168,3 +168,7 @@ run 46443177693：三个现代平台的构建、共享契约及发布均通过�
 ### CI 截图核验（2026-11-30）
 
 Run 46446891545：三平台 contracts/publish、ssh-jump 均成功；Windows vault interop 两库各 write/read-update/read-update 六条通过，经典测试 1305/0、UI smoke 10/0、127 控件树和矩阵 6×77=462 全过。唯一红项为 L3 三图：人工查看 ci-evidence 的 mainform（启动锁屏）、tool-action/tool-network（同源工具视图迁移后使用统一主题 token），布局正常，差异符合前次实现；仅更新这三项及新 editor-master-password 两字号基线，未放宽阈值。
+
+### CI 生成物编码范围修正（2026-12-01）
+
+Run 46453580807：全部运行测试和像素门已通过；静态编码门把未忽略的 targeting packs、dist 许可副本和 UI 证据当源码扫描，报 747 项 BOM。保留源码检查规则，在 .gitignore 明确忽略根目录构建证据/打包暂存/引用包/日志，仍检查所有未跟踪源码。
