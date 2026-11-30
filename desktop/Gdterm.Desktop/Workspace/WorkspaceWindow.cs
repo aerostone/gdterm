@@ -59,6 +59,9 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         Add(toolbar, L10n.T("凭据管理"), () => new CredentialsWindow(security).ShowDialog(this));
         Add(toolbar, L10n.T("分组凭据"), SetFolderCredential);
         Add(toolbar, "SFTP", OpenSftp);
+        Add(toolbar, L10n.T("登录脚本"), OpenScripts);
+        Add(toolbar, L10n.T("终端设置"), OpenTerminalSettings);
+        Add(toolbar, L10n.T("工具箱"), OpenTools);
         Add(toolbar, L10n.T("锁定"), () => { security.Lock(); return Task.CompletedTask; });
         var imports = new WrapPanel { Margin = new Thickness(5) };
         Add(imports, L10n.T("导入"), Import);
@@ -98,6 +101,9 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         }, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyDownEvent, async (_, e) =>
         {
+            // Owned dialogs have their own shortcuts. Owner tunneling must not
+            // turn their "new script" action into a new connection dialog.
+            if (!IsActive) return;
             if (security.IsLocked) return;
             if (e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Shift)) return;
             if (e.Key == Key.L) { e.Handled = true; security.Lock(); }
@@ -107,6 +113,9 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             else if (e.Key == Key.N) { e.Handled = true; await Run(NewConnection); }
             else if (e.Key == Key.O) { e.Handled = true; await Run(OpenSftp); }
             else if (e.Key == Key.K) { e.Handled = true; await Run(() => new CredentialsWindow(security).ShowDialog(this)); }
+            else if (e.Key == Key.J) { e.Handled = true; await Run(OpenScripts); }
+            else if (e.Key == Key.P) { e.Handled = true; await Run(OpenTerminalSettings); }
+            else if (e.Key == Key.U) { e.Handled = true; await Run(OpenTools); }
             else if (e.Key == Key.PageUp || e.Key == Key.PageDown)
             {
                 e.Handled = true;
@@ -216,6 +225,18 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             status.Text = L10n.T("SFTP 需要 SSH 连接配置。");
         else new SftpWindow(config, security).Show(this);
         return Task.CompletedTask;
+    }
+    private Task OpenScripts() => new ScriptsWindow(new LogonScriptStore(Path.Combine(root, "config", "logon-scripts.json")), workspace.LoadAll(), security).ShowDialog(this);
+    private Task OpenTools()
+    {
+        var pane = tabs.SelectedItem is TabItem item && pages.TryGetValue(item, out var selected) ? selected : null;
+        new ToolsWindow(security, pane).Show(this); return Task.CompletedTask;
+    }
+    private async Task OpenTerminalSettings()
+    {
+        var config = Selected;
+        if (config == null) { status.Text = L10n.T("请先选择连接。"); return; }
+        await TerminalProfileEditor.Show(this, workspace, config, security); Refresh(config.Id); FocusSelection();
     }
     private Task ConnectSelected()
     {

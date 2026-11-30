@@ -17,7 +17,7 @@ Win7、Win10/11 的经典入口仍是 `gdterm.sln`（net462 / WinForms / AntdUI�
 | 多标签 | 原 TerminalSession、独立 CommandGate、同一 AuditLogger | 独立 SSH/传输，关闭活动页或退出前确认；隐藏页保留输出并停止重绘定时器 |
 | 应用流程 | Gdterm.Application 同源源码：CredentialResolver、SessionLockWorkflow、LogonScriptWorkflow | 主密码初始化/解锁、手动及闲时锁屏、密码/私钥凭据、显式引用和分组继承；已有登录脚本自动执行 |
 | SFTP | SftpService、SftpSyncPlanner/Runner、SftpPathSafety | 浏览、上传下载、覆盖/续传、同步预览、建目录、改名、权限、预览、删除和取消；锁屏清理 |
-| 运维工具执行 | IToolModule、六个工具业务模块 | 已纳入两运行时编译；现代工具面板尚未接入，本地命令可用性由 OS 决定 |
+| 运维工具执行 | IToolModule、六个工具业务模块 | 六个现代面板已接入同源服务，异步执行/停止/复制/导出；本地命令按 OS 适配 |
 | 数据和日志 | Core 模型、L10n、AuditLogger | 同一 kdbx、主密码哈希与分组凭据格式；连接文件只存凭据引用 |
 
 `desktop/Gdterm.Shared/Gdterm.Shared.csproj` 直接编译上述源码，未复制第二套协议和传输实现。
@@ -47,10 +47,10 @@ dotnet run --project desktop/Gdterm.Desktop -- --language zh --data-dir /path/to
 
 未知参数或缺少参数值退出 2。读取系统 `~/.ssh/known_hosts` 以兼容已有信任；新增记录只写指定的数据根。
 私钥通过文件选择器或路径输入；密码框在连接开始时清空，运行时凭据在连接结束后清理。
-已有连接的登录脚本从 `config/logon-scripts.json` 按连接 ID 读取，执行前经过共用命令闸门；尚无现代脚本编辑器。
+登录脚本从 `config/logon-scripts.json` 按连接 ID 读取，执行前经过共用命令闸门；Ctrl+Shift+J 管理脚本及 Send/Wait/Delay 步骤，支持排序、启停、关联和删除。取消编辑不写盘，损坏脚本库阻止编辑覆盖。
 首次使用需创建符合共享强度策略的主密码，再次启动解锁已有库。凭据管理支持密码、私钥和口令；连接可显式选择或按分组/主机匹配。Ctrl+Shift+K 打开凭据管理，Ctrl+Shift+L 锁定，闲时 10 分钟自动锁定。锁定阻止终端输入和脚本、清临时秘密、取消传输并关闭敏感子窗口，解锁后可继续原 SSH 会话。
 数据根还包含 `gdterm.kdbx`、`master-password.ini`、`folder-credentials.json`；损坏的主密码配置会阻止进入，不会当作首次初始化覆盖。
-现代端使用 KeePassLib.Standard 2.57.1，经典端保留 KeePassLib 2.30；同源服务保存 KDBX 3.1，Windows CI 用两个独立运行时进程做双向读写。该 CI 未执行前，格式头断言不等于旧运行时互通实测。
+现代端使用 KeePassLib.Standard 2.57.1，经典端保留 KeePassLib 2.30；同源服务保存 KDBX 3.1，Windows CI 用两个独立运行时进程做双向读写。提交 3bca5b7 的 Windows CI 已执行两运行时六步双向互读并通过。
 该第三方库间接依赖 System.Drawing.Common（自定义图标支持）；业务源码无直接 Drawing 调用，依赖图仍包含它。许可及对应源码随发布包提供。
 
 ## 验证
@@ -84,7 +84,7 @@ JSON 含测试构建 SHA256，截图和日志保留在证据目录。
 这不是对所有字体、全部 Unicode 组合、所有终端应用的视觉保证。
 
 CI 保留经典 Windows 验证任务，新增 Windows/Linux/macOS 现代构建及共享契约矩阵；
-Linux 任务另跑原生窗口和多跳传输。配置矩阵不等于矩阵已在远端执行通过。
+Linux 任务另跑原生窗口和多跳传输。提交 3bca5b7 的五个 CI 任务均已通过；后续改动需要对应提交的 CI 结果。
 
 ## 当前支持边界
 
@@ -92,11 +92,11 @@ Linux 任务另跑原生窗口和多跳传输。配置矩阵不等于矩阵已�
 | --- | --- |
 | Linux ARM64 / X11 | 现代构建、原生窗口操作/像素、真实 SSH 与三跳传输已本地验证 |
 | Win7 经典产品 | net462 API 编译与工程文件清单检查通过；本轮未运行 Win7 VM |
-| Win10/11 经典与现代界面 | 保留经典工程，现代 CI 构建已配置；本轮未做真机界面验收 |
-| macOS | CI 构建与核心契约已配置；本轮未做真机界面验收 |
+| Win10/11 经典与现代界面 | 保留经典工程，现代 CI 构建、契约、发布及经典界面矩阵已通过；未做真机界面验收 |
+| macOS | CI 构建、核心契约与发布已通过；未做真机界面验收 |
 | Wayland、真实中文输入法、不同 DPI/字体、opencode 全流程 | 尚未完成专项验收；IME 已接组合文本接口，不能用合成键盘测试代替真实输入法 |
 
-现代端已接入连接树、多标签、凭据管理、SFTP 和锁屏；设置、工具、宏/日志页面等工作区仍在迁移。
+现代端已接入连接树、多标签、凭据管理、SFTP 和锁屏；终端设置、登录脚本及工具已接入；宏/日志等工作区仍在迁移。
 Unix 本地 PTY、RDP、系统集成、安装/签名/升级由后续平台适配里程碑处理。
 目录上传选择器、sudo/保存命令输出的完整传输表单、Sixel/Kitty 图像绘制等也尚未接入现代界面；
 共享核心已支持的能力不等于界面入口已经齐全。
@@ -138,3 +138,17 @@ Auto-Type 模板和秘密转义规则在共享 `AutoTypeSequence` 中；本次�
 这不是全部程序集的传递依赖证明：经典 `Gdterm.Terminal` 仍包含 GDI 渲染和本地终端适配，
 现代端仅链接其可移植部分；它与 RDP、Unix PTY 的进一步隔离属于后续平台适配。
 现代共享工程编译同一 KeePassService 和模型，使用现代运行时的 KeePassLib.Standard；旧库二进制仅进入经典端。
+
+## 现代会话辅助界面
+
+选中连接后 Ctrl+Shift+P 编辑 TERM、编码、字体/字号、回滚、Locale、光标、右键和复制设置，保存后新会话生效。配置保留未展示的跳板、代理及凭据。终端字符和光标采用同一实测单元宽度。
+Ctrl+Shift+U 打开六个运维工具，Ctrl+1…6 切页；支持停止、复制选区/全文、清空、文本导出。系统变更先显示动作、目标和参数，取消不执行；工具绑定打开时的配置目标，不跟随终端内手动跳转，也不随之后重连悄悄切换目标。
+时间同步使用填写的 NTP 服务器；Linux/macOS 使用各自可用命令，权限或依赖不足时返回错误，不隐式等待 sudo 输入。Linux 证书只将经 openssl 验证和规范化的 PEM/DER 公钥证书加入系统信任；个人证书/PFX 不进入信任根目录。软件源使用独立 gdterm 文件、保留备份，RPM 保持签名验证，APT 默认当前系统 codename/main，暂未提供自定义 suite/components/key 的表单。
+Ctrl+Shift+B 打开当前终端缓冲快照，支持普通/正则搜索、前后跳转、文本和 HTML 原生保存；这是有限回滚内容，不代表完整远端文件。锁定关闭敏感子窗口。
+Linux X11 启动时先创建标准剪贴板 atoms，修复全新桌面会话中 Avalonia 缓存 CLIPBOARD=0 导致复制不可读的问题；不调用外部剪贴板命令。原生测试用另一个 X11 客户端验证 Ctrl+C 的内容。
+
+远程工具集成（隔离 sshd、文件系统沙箱，不修改本机软件源/系统证书）：
+
+```sh
+python3 tools/tool-session-smoke/run.py
+```

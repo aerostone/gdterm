@@ -25,6 +25,29 @@ namespace Gdterm.Connections
         }
         public void Delete(string id) { _store.Delete(id); }
 
+        public ConnectionConfig SaveTerminalProfile(string id, TerminalProfile profile)
+        {
+            if (profile == null || string.IsNullOrWhiteSpace(profile.TerminalType) || HasControl(profile.TerminalType) ||
+                HasControl(profile.FontName) || profile.FontSize < 0 || profile.FontSize > 48 ||
+                profile.ScrollbackLines < 0 || profile.ScrollbackLines > Gdterm.Core.Constants.TerminalLimits.MaxScrollback ||
+                !new[] { "Block", "Underline", "Bar" }.Contains(profile.CursorStyle) ||
+                !new[] { "ContextMenu", "Remote", "Paste" }.Contains(profile.RightClickMode))
+                throw new ArgumentException(L10n.T("终端设置无效。"));
+            System.Text.Encoding.GetEncoding(profile.Encoding);
+            var saved = _store.GetById(id);
+            if (saved == null) throw new KeyNotFoundException(L10n.T("连接已不存在，请刷新后重试。"));
+            if (saved.Metadata == null) saved.Metadata = new Dictionary<string, string>();
+            saved.Metadata["terminalProfile"] = profile.ToJson();
+            // These existing shorthand keys take precedence over profile JSON.
+            saved.Metadata["term"] = profile.TerminalType;
+            saved.Metadata["locale"] = profile.Locale ?? "";
+            saved.Metadata["scrollback"] = profile.ScrollbackLines.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            saved.Metadata["autoLog"] = profile.AutoLog ? "true" : "false";
+            saved.Metadata["renderer"] = profile.Renderer;
+            _store.Update(saved);
+            return saved;
+        }
+
         public ConnectionConfig SaveSsh(ConnectionConfig draft, bool updateCredential = false)
         {
             if (draft == null) throw new ArgumentNullException(nameof(draft));

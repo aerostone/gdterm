@@ -27,116 +27,69 @@ namespace Gdterm.Tools.Modules
         public void LoadConfig() { }
         public void SaveConfig() { }
 
-        /// <summary>列出远程仓库</summary>
+        /// <summary>列出远程仓库；缺少包管理器明确返回非零。</summary>
         public RemoteCommandResult ListRepos()
         {
-            if (!HasRemoteSession)
-                return new RemoteCommandResult { Command = "repo-list", ExitCode = -1, Stderr = L10n.T("未连接远程SSH") };
-
-            return ExecuteRemote(
-                "echo '=== 检测包管理器 ===' && " +
-                "(which yum 2>/dev/null && echo 'YUM:' && yum repolist all 2>/dev/null) || " +
-                "(which dnf 2>/dev/null && echo 'DNF:' && dnf repolist all 2>/dev/null) || " +
-                "(which apt 2>/dev/null && echo 'APT:' && apt-cache policy 2>/dev/null && echo && cat /etc/apt/sources.list 2>/dev/null && ls /etc/apt/sources.list.d/ 2>/dev/null) || " +
-                "(which zypper 2>/dev/null && echo 'ZYPPER:' && zypper repos 2>/dev/null) || " +
-                "echo '未检测到支持的包管理器'");
+            return ExecuteRemote("if command -v dnf >/dev/null 2>&1; then dnf repolist all; " +
+                "elif command -v yum >/dev/null 2>&1; then yum repolist all; " +
+                "elif command -v apt-cache >/dev/null 2>&1; then apt-cache policy; " +
+                "elif command -v zypper >/dev/null 2>&1; then zypper repos; " +
+                "else printf '%s\\n' 'No supported package manager' >&2; exit 69; fi");
         }
 
-        /// <summary>添加远程仓库</summary>
+        /// <summary>创建独立、可按名称移除的 gdterm 仓库文件；始终保留签名验证。</summary>
         public RemoteCommandResult AddRepo(string name, string url, bool enabled = true)
         {
-            if (!HasRemoteSession)
-                return new RemoteCommandResult { Command = "repo-add", ExitCode = -1, Stderr = L10n.T("未连接远程SSH") };
-            // SEC-01: name 走白名单（yum repo ID 字符集），url 走协议白名单 + 元字符拦截
-            try
-            {
-                ShellArgument.ValidateRepoName(name);
-                ShellArgument.ValidateRepoUrl(url);
-            }
-            catch (ArgumentException ex)
-            {
-                return new RemoteCommandResult { Command = "repo-add", ExitCode = -1, Stderr = ex.Message };
-            }
-
-            var sw = Stopwatch.StartNew();
-            var sb = new StringBuilder();
-            int exitCode = -1;
-
-            try
-            {
-                // 备份现有配置
-                var backupResult = ExecuteRemote(
-                    "mkdir -p /tmp/gdterm_repo_backup && " +
-                    "cp -r /etc/yum.repos.d/ /tmp/gdterm_repo_backup/ 2>/dev/null; " +
-                    "cp /etc/apt/sources.list /tmp/gdterm_repo_backup/ 2>/dev/null; " +
-                    "cp -r /etc/apt/sources.list.d/ /tmp/gdterm_repo_backup/ 2>/dev/null; " +
-                    "echo '备份完成'");
-                sb.AppendLine(L10n.T("备份: ")).AppendLine(backupResult.Stdout);
-
-                // 添加仓库
-                string addCmd;
-                if (url.Contains("yum") || url.Contains("rpm"))
-                {
-                    addCmd = string.Format(
-                        "cat > /etc/yum.repos.d/{0}.repo << 'EOF'\n[{0}]\nname={0}\nbaseurl={1}\nenabled={2}\ngpgcheck=0\nEOF",
-                        name, url, enabled ? "1" : "0");
-                }
-                else if (url.Contains("deb"))
-                {
-                    addCmd = string.Format("echo '{0}' >> /etc/apt/sources.list", url);
-                }
-                else
-                {
-                    addCmd = string.Format(
-                        "cat > /etc/yum.repos.d/{0}.repo << 'EOF'\n[{0}]\nname={0}\nbaseurl={1}\nenabled={2}\ngpgcheck=0\nEOF",
-                        name, url, enabled ? "1" : "0");
-                }
-
-                var addResult = ExecuteRemote(addCmd);
-                exitCode = addResult.ExitCode;
-                sb.AppendLine(L10n.T("添加结果: ")).AppendLine(addResult.Stdout);
-
-                // 刷新缓存
-                var refreshResult = ExecuteRemote("yum clean all 2>/dev/null; dnf clean all 2>/dev/null; apt update 2>/dev/null; zypper refresh 2>/dev/null");
-                sb.AppendLine(L10n.T("刷新缓存: ")).AppendLine(refreshResult.Stdout);
-
-                OnOutput(L10n.T("添加仓库: ") + name);
-            }
-            catch (Exception ex)
-            {
-                sb.AppendLine(L10n.T("异常: ") + ex.Message);
-            }
-
-            sw.Stop();
-            return new RemoteCommandResult { Command = "repo-add", ExitCode = exitCode, Stdout = sb.ToString(), Duration = sw.Elapsed };
+            try { ShellArgument.ValidateRepoName(name); ShellArgument.ValidateRepoUrl(url); }
+            catch (ArgumentException ex) { return new RemoteCommandResult { Command = "repo-add", ExitCode = -1, Stderr = ex.Message }; }
+            // APT sources need a suite. Derive only the host's validated codename,
+            // never infer a package manager by searching words inside its URL.
+            string script = "set -eu; name=" + ShellArgument.ShellQuote(name) + "; url=" + ShellArgument.ShellQuote(url) + "; " +
+                "if command -v apt-get >/dev/null 2>&1; then " +
+                ". /etc/os-release; suite=${VERSION_CODENAME:-}; case \"$suite\" in ''|*[!a-zA-Z0-9_.-]*) echo 'Missing valid VERSION_CODENAME' >&2; exit 65;; esac; " +
+                "dir=/etc/apt/sources.list.d; dest=\"$dir/gdterm-$name.list" + (enabled ? "" : ".disabled") + "\"; " +
+                "other=\"$dir/gdterm-$name.list" + (enabled ? ".disabled" : "") + "\"; " +
+                "content=\"deb $url $suite main\"; kind=apt; " +
+                "elif command -v dnf >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then " +
+                "dir=/etc/yum.repos.d; dest=\"$dir/gdterm-$name.repo\"; kind=rpm; " +
+                "elif command -v zypper >/dev/null 2>&1; then dir=/etc/zypp/repos.d; dest=\"$dir/gdterm-$name.repo\"; kind=suse; " +
+                "else echo 'No supported package manager' >&2; exit 69; fi; " +
+                "[ -d \"$dir\" ] || { echo 'Repository directory missing' >&2; exit 72; }; " +
+                "tmp=$(mktemp \"$dir/.gdterm.XXXXXX\"); trap 'rm -f -- \"$tmp\"' EXIT HUP INT TERM; " +
+                "if [ \"$kind\" = apt ]; then printf '%s\\n' \"$content\" > \"$tmp\"; " +
+                "else printf '%s\\n' \"[$name]\" \"name=$name\" \"baseurl=$url\" 'enabled=" + (enabled ? "1" : "0") + "' 'gpgcheck=1' > \"$tmp\"; fi; " +
+                "if [ -e \"$dest\" ]; then backup=$(mktemp \"$dest.gdterm-backup.XXXXXX\"); cp -p -- \"$dest\" \"$backup\"; printf 'Backup: %s\\n' \"$backup\"; fi; " +
+                "if [ \"$kind\" = apt ] && [ -e \"$other\" ]; then backup=$(mktemp \"$other.gdterm-backup.XXXXXX\"); cp -p -- \"$other\" \"$backup\"; rm -- \"$other\"; fi; " +
+                "chmod 0644 \"$tmp\"; mv -f -- \"$tmp\" \"$dest\"; printf 'Saved: %s\\n' \"$dest\"; " +
+                (enabled ? "" : "exit 0; ") +
+                "if [ \"$kind\" = apt ]; then apt-get update; elif [ \"$kind\" = suse ]; then zypper --non-interactive refresh; " +
+                "elif command -v dnf >/dev/null 2>&1; then dnf makecache; else yum makecache; fi";
+            return ExecuteRemote(Privileged(script));
         }
 
-        /// <summary>删除远程仓库</summary>
+        /// <summary>仅删除该工具创建的精确文件名，绝不 sed 全局 sources.list 或 glob 同名前缀。</summary>
         public RemoteCommandResult RemoveRepo(string name)
         {
-            if (!HasRemoteSession)
-                return new RemoteCommandResult { Command = "repo-remove", ExitCode = -1, Stderr = L10n.T("未连接远程SSH") };
-            // SEC-01: name 白名单后才可拼到 rm/sed/
             try { ShellArgument.ValidateRepoName(name); }
-            catch (ArgumentException ex)
-            {
-                return new RemoteCommandResult { Command = "repo-remove", ExitCode = -1, Stderr = ex.Message };
-            }
+            catch (ArgumentException ex) { return new RemoteCommandResult { Command = "repo-remove", ExitCode = -1, Stderr = ex.Message }; }
+            string script = "set -eu; name=" + ShellArgument.ShellQuote(name) + "; found=0; " +
+                "for path in \"/etc/yum.repos.d/gdterm-$name.repo\" \"/etc/zypp/repos.d/gdterm-$name.repo\" " +
+                "\"/etc/apt/sources.list.d/gdterm-$name.list\" \"/etc/apt/sources.list.d/gdterm-$name.list.disabled\"; do " +
+                "if [ -e \"$path\" ]; then backup=$(mktemp \"$path.gdterm-backup.XXXXXX\"); cp -p -- \"$path\" \"$backup\"; " +
+                "rm -- \"$path\"; printf 'Removed: %s; backup: %s\\n' \"$path\" \"$backup\"; found=1; fi; done; " +
+                "[ \"$found\" -eq 1 ] || { echo 'No gdterm-managed repository with this name' >&2; exit 66; }";
+            return ExecuteRemote(Privileged(script));
+        }
 
-            var result = ExecuteRemote(string.Format(
-                "rm -f /etc/yum.repos.d/{0}.repo 2>/dev/null; " +
-                "sed -i '/{0}/d' /etc/apt/sources.list 2>/dev/null; " +
-                "rm -f /etc/apt/sources.list.d/{0}* 2>/dev/null; " +
-                "yum clean all 2>/dev/null; apt update 2>/dev/null; echo 'done'",
-                name));
-
-            OnOutput(L10n.T("删除仓库: ") + name);
-            return result;
+        private static string Privileged(string script)
+        {
+            string quoted = ShellArgument.ShellQuote(script);
+            return "if [ \"$(id -u)\" -eq 0 ]; then sh -c " + quoted + "; else sudo -n sh -c " + quoted + "; fi";
         }
 
         private RemoteCommandResult ExecuteRemote(string command)
         {
-            if (_session == null)
+            if (!HasRemoteSession)
                 return new RemoteCommandResult { Command = command, ExitCode = -1, Stderr = L10n.T("SSH 未连接") };
             return _session.RunCommand(command);
         }

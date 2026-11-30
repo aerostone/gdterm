@@ -41,24 +41,25 @@ namespace Gdterm.Terminal
             sb.AppendLine(".success { color: #00cc00; }");
             sb.AppendLine("</style></head><body>");
             sb.AppendLine("<div class='header'>");
-            sb.AppendFormat("<p>Host: {0} | Exported: {1}</p>\n", hostName ?? "local", DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
+            sb.AppendFormat("<p>Host: {0} | Exported: {1}</p>\n", System.Net.WebUtility.HtmlEncode(hostName ?? "local"), DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine("</div><pre>");
 
             if (lines != null)
             {
-                foreach (var line in lines)
+                foreach (var source in lines)
                 {
+                    var line = source ?? string.Empty;
                     var cssClass = "";
                     if (line.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         line.IndexOf("fatal", StringComparison.OrdinalIgnoreCase) >= 0 ||
                         line.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0)
-                        cssClass = " class='error'";
+                        cssClass = " error";
                     else if (line.IndexOf("warn", StringComparison.OrdinalIgnoreCase) >= 0)
-                        cssClass = " class='warn'";
+                        cssClass = " warn";
                     else if (line.IndexOf("success", StringComparison.OrdinalIgnoreCase) >= 0)
-                        cssClass = " class='success'";
+                        cssClass = " success";
 
-                    sb.AppendFormat("<div class='line'{0}>{1}</div>\n", cssClass, System.Net.WebUtility.HtmlEncode(line));
+                    sb.AppendFormat("<div class='line{0}'>{1}</div>\n", cssClass, System.Net.WebUtility.HtmlEncode(line));
                 }
             }
 

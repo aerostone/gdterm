@@ -29,6 +29,8 @@ namespace Gdterm.Tools.Modules
     {
         private PortScannerConfig _config;
         private CancellationTokenSource _cts;
+        private readonly object sync = new object();
+        private bool disposed;
 
         public string ToolId { get { return "port-scanner"; } }
         public string DisplayName { get { return L10n.T("端口扫描"); } }
@@ -49,38 +51,50 @@ namespace Gdterm.Tools.Modules
         /// <summary>扫描指定主机的端口范围</summary>
         public async Task<List<PortScanResult>> ScanAsync(string host, int startPort, int endPort, IProgress<int> progress = null)
         {
-            _cts = new CancellationTokenSource();
-            var results = new ConcurrentBag<PortScanResult>();
-            var total = endPort - startPort + 1;
-            var scanned = 0;
-
-            var tasks = new List<Task>();
-            var semaphore = new SemaphoreSlim(_config.MaxConcurrency);
-
-            for (int port = startPort; port <= endPort; port++)
+            if (string.IsNullOrWhiteSpace(host) || startPort < 1 || endPort > 65535 || endPort < startPort)
+                throw new ArgumentException("Invalid host or port range.");
+            CancellationTokenSource current;
+            lock (sync)
             {
-                var p = port;
-                tasks.Add(Task.Run(async () =>
-                {
-                    await semaphore.WaitAsync(_cts.Token);
-                    try
-                    {
-                        var result = await ScanPortAsync(host, p);
-                        results.Add(result);
-                        PortScanned?.Invoke(this, result);
-                        var done = Interlocked.Increment(ref scanned);
-                        progress?.Report(done * 100 / total);
-                    }
-                    catch { }
-                    finally { semaphore.Release(); }
-                }, _cts.Token));
+                if (disposed) throw new ObjectDisposedException(nameof(PortScannerTool));
+                if (_cts != null) throw new InvalidOperationException("A port scan is already running.");
+                _cts = current = new CancellationTokenSource();
             }
-
-            await Task.WhenAll(tasks);
-            var list = new List<PortScanResult>(results);
-            list.Sort((a, b) => a.Port.CompareTo(b.Port));
-            ScanCompleted?.Invoke(this, string.Format(L10n.T("扫描完成: {0}:{1}-{2}, 发现{3}个开放端口"), host, startPort, endPort, FindOpenCount(list)));
-            return list;
+            try
+            {
+                var results = new ConcurrentBag<PortScanResult>();
+                int total = endPort - startPort + 1, scanned = 0;
+                var tasks = new List<Task>();
+                using (var semaphore = new SemaphoreSlim(Math.Max(1, Math.Min(512, _config.MaxConcurrency))))
+                {
+                    for (int port = startPort; port <= endPort; port++)
+                    {
+                        int p = port;
+                        tasks.Add(Task.Run(async () =>
+                        {
+                            await semaphore.WaitAsync(current.Token);
+                            try
+                            {
+                                var result = await ScanPortAsync(host, p, current.Token);
+                                current.Token.ThrowIfCancellationRequested(); results.Add(result);
+                                PortScanned?.Invoke(this, result);
+                                int done = Interlocked.Increment(ref scanned); progress?.Report(done * 100 / total);
+                            }
+                            finally { semaphore.Release(); }
+                        }, current.Token));
+                    }
+                    await Task.WhenAll(tasks);
+                }
+                current.Token.ThrowIfCancellationRequested();
+                var list = new List<PortScanResult>(results); list.Sort((a, b) => a.Port.CompareTo(b.Port));
+                ScanCompleted?.Invoke(this, string.Format(L10n.T("扫描完成: {0}:{1}-{2}, 发现{3}个开放端口"), host, startPort, endPort, FindOpenCount(list)));
+                return list;
+            }
+            finally
+            {
+                lock (sync) { if (_cts == current) _cts = null; }
+                current.Dispose();
+            }
         }
 
         /// <summary>扫描常用端口预设</summary>
@@ -92,18 +106,19 @@ namespace Gdterm.Tools.Modules
         /// <summary>取消扫描</summary>
         public void CancelScan()
         {
-            _cts?.Cancel();
+            lock (sync) _cts?.Cancel();
         }
 
-        private async Task<PortScanResult> ScanPortAsync(string host, int port)
+        private async Task<PortScanResult> ScanPortAsync(string host, int port, CancellationToken token)
         {
             var sw = Stopwatch.StartNew();
             try
             {
                 using (var client = new TcpClient())
                 {
+                    token.ThrowIfCancellationRequested();
                     var task = client.ConnectAsync(host, port);
-                    if (await Task.WhenAny(task, Task.Delay(_config.TimeoutMs)) == task)
+                    if (await Task.WhenAny(task, Task.Delay(Math.Max(100, Math.Min(30000, _config.TimeoutMs)), token)) == task)
                     {
                         await task;
                         sw.Stop();
@@ -111,7 +126,8 @@ namespace Gdterm.Tools.Modules
                     }
                 }
             }
-            catch { }
+            catch { token.ThrowIfCancellationRequested(); }
+            token.ThrowIfCancellationRequested();
             sw.Stop();
             return new PortScanResult { Host = host, Port = port, IsOpen = false, Latency = sw.Elapsed };
         }
@@ -149,7 +165,7 @@ namespace Gdterm.Tools.Modules
             }
         }
 
-        public void Dispose() { _cts?.Cancel(); _cts?.Dispose(); }
+        public void Dispose() { lock (sync) { disposed = true; _cts?.Cancel(); } }
     }
 
     /// <summary>端口扫描配置</summary>

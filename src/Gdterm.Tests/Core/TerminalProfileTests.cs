@@ -16,6 +16,24 @@ namespace Gdterm.Tests.Core
             ScrollbackShorthandAndLimits();
             TermShorthandOverridesJson();
             CursorSettingsRoundTrip();
+            EscapedSettingsAndCulture();
+        }
+
+        private static void EscapedSettingsAndCulture()
+        {
+            var previous = System.Globalization.CultureInfo.CurrentCulture;
+            try
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("fr-FR");
+                var original = new TerminalProfile { NewLineSequence = "\r\n", FontName = "font \"quoted\" \\ fallback", Opacity = 0.75 };
+                var json = original.ToJson();
+                Assert.True(json.Contains("\"opacity\":0.75"), "profile JSON numbers use invariant culture");
+                var loaded = TerminalProfile.FromMetadata(new Dictionary<string, string> { { "terminalProfile", json } });
+                Assert.Equal(original.NewLineSequence, loaded.NewLineSequence, "profile decodes control escapes");
+                Assert.Equal(original.FontName, loaded.FontName, "profile decodes escaped quotes and backslashes");
+                Assert.Equal(0.75, loaded.Opacity, "profile opacity survives decimal comma culture");
+            }
+            finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
         }
 
         private static void CursorSettingsRoundTrip()

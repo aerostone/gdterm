@@ -25,8 +25,9 @@ namespace Gdterm.Tools.Modules
         public event EventHandler<string> OutputReceived;
 
         // ── IP扫描：Ping + 端口 + 主机名 ──
-        public async Task<List<HostScanResult>> ScanSubnetAsync(string cidr, int port = 0, IProgress<int> progress = null)
+        public async Task<List<HostScanResult>> ScanSubnetAsync(string cidr, int port = 0, IProgress<int> progress = null, CancellationToken cancellationToken = default(CancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var ips = ExpandCidr(cidr);
             var results = new ConcurrentBag<HostScanResult>();
             var scanned = 0;
@@ -37,7 +38,7 @@ namespace Gdterm.Tools.Modules
             {
                 tasks.Add(Task.Run(async () =>
                 {
-                    await semaphore.WaitAsync();
+                    await semaphore.WaitAsync(cancellationToken);
                     try
                     {
                         var result = new HostScanResult { IP = ip };
@@ -52,9 +53,11 @@ namespace Gdterm.Tools.Modules
                             catch { }
                         }
 
+                        cancellationToken.ThrowIfCancellationRequested();
                         if (result.IsAlive)
                         {
-                            try { result.HostName = Dns.GetHostEntry(ip).HostName; }
+                            try { result.HostName = (await WithCancellation(Dns.GetHostEntryAsync(ip), cancellationToken)).HostName; }
+                            catch (OperationCanceledException) { throw; }
                             catch { }
 
                             if (port > 0)
@@ -83,7 +86,9 @@ namespace Gdterm.Tools.Modules
                 }));
             }
 
-            await Task.WhenAll(tasks);
+            try { await Task.WhenAll(tasks); }
+            finally { semaphore.Dispose(); }
+            cancellationToken.ThrowIfCancellationRequested();
             var list = new List<HostScanResult>(results);
             list.Sort((a, b) => CompareIP(a.IP, b.IP));
             OnOutput(string.Format(L10n.T("子网扫描完成: {0}, 发现{1}台主机"), cidr, CountAlive(list)));
@@ -116,14 +121,53 @@ namespace Gdterm.Tools.Modules
             return result;
         }
 
+        public async Task<DnsResult> QueryDnsAsync(string hostname, CancellationToken token = default(CancellationToken))
+        {
+            token.ThrowIfCancellationRequested();
+            var result = new DnsResult { HostName = hostname };
+            try
+            {
+                var entry = await WithCancellation(Dns.GetHostEntryAsync(hostname), token);
+                result.IPAddresses = new List<string>();
+                foreach (var address in entry.AddressList)
+                {
+                    result.IPAddresses.Add(address.ToString());
+                    if (address.AddressFamily == AddressFamily.InterNetwork) result.IPv4 = address.ToString();
+                    else if (address.AddressFamily == AddressFamily.InterNetworkV6) result.IPv6 = address.ToString();
+                }
+                result.IsSuccess = result.IPAddresses.Count > 0;
+            }
+            catch (OperationCanceledException) { throw; }
+            catch (Exception ex) { result.Error = ex.Message; }
+            return result;
+        }
+
+        private static async Task<T> WithCancellation<T>(Task<T> task, CancellationToken token)
+        {
+            using (var timeout = CancellationTokenSource.CreateLinkedTokenSource(token))
+            {
+                var delay = Task.Delay(10000, timeout.Token);
+                if (await Task.WhenAny(task, delay) != task)
+                {
+                    // Observe DNS failures even after the caller has stopped waiting.
+                    _ = task.ContinueWith(failed => { var observed = failed.Exception; }, TaskContinuationOptions.OnlyOnFaulted);
+                    token.ThrowIfCancellationRequested();
+                    throw new TimeoutException("DNS lookup exceeded ten seconds.");
+                }
+                timeout.Cancel(); return await task;
+            }
+        }
+
         // ── Traceroute ──
         public async Task<List<TracerouteHop>> TracerouteAsync(string host, int maxHops = 30, CancellationToken ct = default)
         {
             var hops = new List<TracerouteHop>();
-            var ip = Dns.GetHostEntry(host).AddressList[0];
+            ct.ThrowIfCancellationRequested();
+            var ip = (await WithCancellation(Dns.GetHostEntryAsync(host), ct)).AddressList[0];
 
             for (int ttl = 1; ttl <= maxHops; ttl++)
             {
+                ct.ThrowIfCancellationRequested();
                 var hop = new TracerouteHop { Hop = ttl };
                 try
                 {
@@ -145,11 +189,13 @@ namespace Gdterm.Tools.Modules
                         }
                         else if (reply.Status == IPStatus.TtlExpired)
                         {
-                            try { hop.HostName = Dns.GetHostEntry(reply.Address).HostName; }
+                            try { hop.HostName = (await WithCancellation(Dns.GetHostEntryAsync(reply.Address), ct)).HostName; }
+                            catch (OperationCanceledException) { throw; }
                             catch { }
                         }
                     }
                 }
+                catch (OperationCanceledException) { throw; }
                 catch
                 {
                     hop.Address = "*";
@@ -201,17 +247,18 @@ namespace Gdterm.Tools.Modules
             var parts = cidr.Split('/');
             if (parts.Length != 2) return null;
 
-            var ipBytes = IPAddress.Parse(parts[0]).GetAddressBytes();
-            int prefixLen = int.Parse(parts[1]);
-            if (prefixLen < 0 || prefixLen > 32) return null;
+            IPAddress address; int prefixLen;
+            if (!IPAddress.TryParse(parts[0], out address) || address.AddressFamily != AddressFamily.InterNetwork ||
+                !int.TryParse(parts[1], out prefixLen) || prefixLen < 0 || prefixLen > 32) return null;
+            var ipBytes = address.GetAddressBytes();
 
             uint mask = prefixLen == 0 ? 0 : ~((1u << (32 - prefixLen)) - 1);
             uint ip = (uint)((ipBytes[0] << 24) | (ipBytes[1] << 16) | (ipBytes[2] << 8) | ipBytes[3]);
             uint network = ip & mask;
             uint broadcast = network | ~mask;
-            uint firstHost = network + 1;
-            uint lastHost = broadcast - 1;
-            uint hostCount = prefixLen >= 31 ? 0 : lastHost - firstHost + 1;
+            uint firstHost = prefixLen >= 31 ? network : network + 1;
+            uint lastHost = prefixLen >= 31 ? broadcast : broadcast - 1;
+            uint hostCount = lastHost - firstHost + 1;
 
             return new SubnetInfo
             {
@@ -227,8 +274,11 @@ namespace Gdterm.Tools.Modules
         }
 
         // ── WHOIS查询 ──
-        public async Task<string> WhoisQueryAsync(string domain)
+        public async Task<string> WhoisQueryAsync(string domain, CancellationToken token = default(CancellationToken), bool throwOnError = false)
         {
+            token.ThrowIfCancellationRequested();
+            if (string.IsNullOrWhiteSpace(domain) || domain.Length > 253 || domain.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
+                throw new ArgumentException("Invalid WHOIS domain.");
             var tld = domain.Contains(".") ? domain.Substring(domain.LastIndexOf('.') + 1) : "com";
             string server;
             switch (tld.ToLower())
@@ -243,7 +293,10 @@ namespace Gdterm.Tools.Modules
             try
             {
                 using (var tcp = new TcpClient())
+                using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(token))
+                using (deadline.Token.Register(() => { try { tcp.Close(); } catch { } }))
                 {
+                    deadline.CancelAfter(15000);
                     await tcp.ConnectAsync(server, 43);
                     using (var stream = tcp.GetStream())
                     {
@@ -255,7 +308,9 @@ namespace Gdterm.Tools.Modules
                         do
                         {
                             read = await stream.ReadAsync(buffer, 0, buffer.Length);
+                            token.ThrowIfCancellationRequested();
                             sb.Append(Encoding.ASCII.GetString(buffer, 0, read));
+                            if (sb.Length > 250000) throw new InvalidOperationException("WHOIS response exceeds 250000 characters.");
                         } while (read > 0);
                         return sb.ToString();
                     }
@@ -263,6 +318,8 @@ namespace Gdterm.Tools.Modules
             }
             catch (Exception ex)
             {
+                token.ThrowIfCancellationRequested();
+                if (throwOnError) throw;
                 return L10n.T("WHOIS查询失败: ") + ex.Message;
             }
         }
@@ -274,21 +331,12 @@ namespace Gdterm.Tools.Modules
             var parts = cidr.Split('/');
             if (parts.Length != 2) { result.Add(parts[0]); return result; }
 
-            var ipBytes = IPAddress.Parse(parts[0]).GetAddressBytes();
-            int prefixLen = int.Parse(parts[1]);
-            if (prefixLen >= 32) { result.Add(parts[0]); return result; }
-
-            uint ip = (uint)((ipBytes[0] << 24) | (ipBytes[1] << 16) | (ipBytes[2] << 8) | ipBytes[3]);
-            uint mask = prefixLen == 0 ? 0 : ~((1u << (32 - prefixLen)) - 1);
-            uint network = ip & mask;
-            uint broadcast = network | ~mask;
-
-            // 限制扫描范围
-            uint count = Math.Min(broadcast - network - 1, 1024);
-            for (uint i = 1; i <= count; i++)
-            {
-                result.Add(FormatIP(network + i));
-            }
+            var subnet = CalculateSubnet(cidr);
+            if (subnet == null) throw new ArgumentException("Invalid IPv4 CIDR.");
+            var ipBytes = IPAddress.Parse(subnet.FirstHost).GetAddressBytes();
+            uint first = (uint)((ipBytes[0] << 24) | (ipBytes[1] << 16) | (ipBytes[2] << 8) | ipBytes[3]);
+            uint count = Math.Min(subnet.HostCount, 1024);
+            for (uint i = 0; i < count; i++) result.Add(FormatIP(first + i));
             return result;
         }
 

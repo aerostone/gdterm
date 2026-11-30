@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Runtime.Serialization.Json;
+using System.Xml;
 using Gdterm.Core.Models;
 
 namespace Gdterm.Connections
@@ -17,13 +19,23 @@ namespace Gdterm.Connections
 
         public LogonScriptStore(string filePath) { _filePath = filePath; }
 
-        public List<LogonScript> Load()
+        public List<LogonScript> Load(bool strict = false)
         {
             lock (_lock)
             {
                 if (!File.Exists(_filePath)) return new List<LogonScript>();
-                try { return ParseScripts(File.ReadAllText(_filePath, Encoding.UTF8)); }
-                catch { return new List<LogonScript>(); }
+                try
+                {
+                    string json = File.ReadAllText(_filePath, Encoding.UTF8);
+                    if (strict)
+                    {
+                        using (var reader = JsonReaderWriterFactory.CreateJsonReader(Encoding.UTF8.GetBytes(json), XmlDictionaryReaderQuotas.Max))
+                            while (reader.Read()) { }
+                        if (!json.Contains("\"scripts\"")) throw new InvalidDataException("Missing scripts array.");
+                    }
+                    return ParseScripts(json);
+                }
+                catch { if (strict) throw; return new List<LogonScript>(); }
             }
         }
 
@@ -34,7 +46,14 @@ namespace Gdterm.Connections
                 var dir = Path.GetDirectoryName(_filePath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
-                File.WriteAllText(_filePath, Serialize(scripts), Encoding.UTF8);
+                string temporary = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temporary, Serialize(scripts), Encoding.UTF8);
+                    if (File.Exists(_filePath)) File.Replace(temporary, _filePath, null);
+                    else File.Move(temporary, _filePath);
+                }
+                finally { if (File.Exists(temporary)) File.Delete(temporary); }
             }
         }
 

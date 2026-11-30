@@ -4,14 +4,16 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Gdterm.Terminal.Rendering.Vt;
+using Gdterm.Core.Models;
 
 namespace Gdterm.Desktop;
 
 // Rendering only: columns, colors, cursor position and selection text come from the shared engine.
 internal class TerminalCanvas : Control
 {
-    private const double FontPixels = 16;
-    private readonly Typeface face = new("DejaVu Sans Mono, Cascadia Mono, Menlo, monospace");
+    private readonly double fontPixels;
+    private readonly Typeface face;
+    private readonly bool trimWhitespace;
     private readonly IBrush backdrop = new SolidColorBrush(Color.Parse("#000000"));
     public VtTerminalEngine Engine { get; }
     public double CellWidth { get; private set; }
@@ -20,8 +22,13 @@ internal class TerminalCanvas : Control
     protected (int X, int Y)? SelectionStart;
     protected (int X, int Y) SelectionEnd;
 
-    public TerminalCanvas(VtTerminalEngine engine)
+    public TerminalCanvas(VtTerminalEngine engine, TerminalProfile profile = null)
     {
+        string font = string.IsNullOrWhiteSpace(profile?.FontName) || profile.FontName == "Consolas"
+            ? "Cascadia Mono, DejaVu Sans Mono, Menlo, monospace" : profile.FontName + ", monospace";
+        face = new Typeface(font);
+        fontPixels = profile?.FontSize > 0 ? Math.Clamp(profile.FontSize, 6, 48) * 96.0 / 72 : 16;
+        trimWhitespace = profile?.TrimTrailingWhitespace != false;
         Engine = engine; ClipToBounds = true;
         SizeChanged += (_, _) => ResizeGrid();
         var sample = Text("M", Brushes.White, false);
@@ -39,11 +46,11 @@ internal class TerminalCanvas : Control
         (Math.Max(0, Math.Min(Engine.Columns - 1, (int)(p.X / CellWidth))),
          Math.Max(0, Math.Min(Engine.Rows - 1, (int)(p.Y / CellHeight))));
     protected string SelectedText() => SelectionStart is { } start
-        ? TerminalSelection.ComputeText(Engine.SnapshotVisible(), start.X, start.Y, SelectionEnd.X, SelectionEnd.Y) : "";
+        ? TerminalSelection.ComputeText(Engine.SnapshotVisible(), start.X, start.Y, SelectionEnd.X, SelectionEnd.Y, trimWhitespace) : "";
     public Rect CursorRectangle => new(Engine.CursorColumn * CellWidth, Engine.CursorRow * CellHeight, CellWidth, CellHeight);
     private FormattedText Text(string value, IBrush brush, bool bold) =>
         new(value, CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            bold ? new Typeface(face.FontFamily, FontStyle.Normal, FontWeight.Bold) : face, FontPixels, brush);
+            bold ? new Typeface(face.FontFamily, FontStyle.Normal, FontWeight.Bold) : face, fontPixels, brush);
     private static IBrush Brush(System.Drawing.Color c) => new SolidColorBrush(Color.FromArgb(c.A, c.R, c.G, c.B));
 
     public override void Render(DrawingContext context)

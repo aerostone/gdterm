@@ -1,0 +1,36 @@
+{
+  "commit": "3bca5b7",
+  "run": 46459228025,
+  "jobs": [
+    {
+      "id": 141990549551,
+      "name": "ssh-jump",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141990550111,
+      "name": "cross-platform-contracts (windows-latest, win-x64)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141990550112,
+      "name": "cross-platform-contracts (macos-latest, osx-arm64)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141990550206,
+      "name": "cross-platform-contracts (ubuntu-latest, linux-x64)",
+      "status": "completed",
+      "conclusion": "success"
+    },
+    {
+      "id": 141990550317,
+      "name": "verify",
+      "status": "completed",
+      "conclusion": "success"
+    }
+  ]
+}

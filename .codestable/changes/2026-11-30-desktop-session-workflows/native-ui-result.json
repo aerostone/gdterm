@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "suite": "workflows",
+  "build_sha256": "02e3fa58c8ae3f63c2358ad023f89c0ba235554c769f348bce25af71a7fc7719",
+  "build_artifacts_sha256": {
+    "Gdterm.Desktop.dll": "02e3fa58c8ae3f63c2358ad023f89c0ba235554c769f348bce25af71a7fc7719",
+    "Gdterm.Shared.dll": "a75a2a1c285e76f59b0def540f2a4cb83f6c4934a4033a98b81eb827632271b2"
+  },
+  "renderer": null,
+  "workspace": null,
+  "ssh_window": null,
+  "logon_script": null,
+  "secure_workspace": null,
+  "session_workflows": {
+    "settings_saved_and_canceled": true,
+    "script_step_created_and_saved": true,
+    "native_dns_subnet_port_scan": true,
+    "saved_script_executed_over_ssh": true,
+    "terminal_buffer_search_and_text_html_exports": true,
+    "script_edit_toggle_delete_cancel_confirm": true,
+    "system_change_canceled": true,
+    "sensitive_window_closed_on_lock": true,
+    "exit_code": 0
+  },
+  "data_root_isolated": true,
+  "operating_system_ui_input": "X11 keyboard events through libxdo"
+}

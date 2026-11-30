@@ -14,6 +14,7 @@ internal static class Program
         if (Gdterm.Tests.Tools.NetworkDiagnosticsExecutionTests.RunFixture(args)) return 0;
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         if (args.Length > 0 && args[0] == "--vault-interop") return Gdterm.Tests.ApplicationServices.VaultInteropFixture.Run(args);
+        if (args.Length > 0 && args[0] == "--tools-integration") return ToolSessionIntegration.Run(args);
         if (args[0] == "ssh") return SshRoundtrip.Run(args);
         Gdterm.Tests.Security.SshKeyAuthenticationTests.Run();
         Gdterm.Tests.ApplicationServices.VaultPersistenceTests.Run();
@@ -21,11 +22,13 @@ internal static class Program
         Gdterm.Tests.ApplicationServices.PlatformCredentialTests.Run();
         Gdterm.Tests.Tools.NetworkDiagnosticsExecutionTests.Run();
         Gdterm.Tests.Tools.NetworkDiagnosticsToolTests.Run();
+        Gdterm.Tests.Tools.ToolWorkflowTests.Run();
         Gdterm.Tests.ApplicationServices.CredentialResolverTests.Run();
         Gdterm.Tests.ApplicationServices.SessionLockWorkflowTests.Run();
         Gdterm.Tests.ApplicationServices.LogonScriptWorkflowTests.Run();
         Gdterm.Tests.Connections.JsonRoundTripTests.Run();
         Gdterm.Tests.Connections.ConnectionWorkspaceTests.Run();
+        Gdterm.Tests.Connections.LogonScriptStoreTests.Run();
         Gdterm.Tests.Connections.ConnectionHostProtectionTests.Run();
         Gdterm.Tests.Connections.ConnectionStoreJsonTests.Run();
         Gdterm.Tests.Connections.ExternalFormatImporterTests.Run();
@@ -35,6 +38,7 @@ internal static class Program
         Gdterm.Tests.Terminal.VtTerminalEngineTests.Run();
         Gdterm.Tests.Terminal.ReverseVideoTests.Run();
         Gdterm.Tests.Terminal.TerminalSelectionTests.Run();
+        Gdterm.Tests.Terminal.TerminalSearchEngineTests.Run();
         Gdterm.Tests.Terminal.TerminalPasteContentTests.Run();
         Gdterm.Tests.Core.TerminalProfileTests.Run();
         Gdterm.Tests.Security.CommandGateTests.Run();

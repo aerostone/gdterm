@@ -2,13 +2,13 @@
 doc_type: change
 kind: feature
 slug: 2026-11-30-desktop-secure-workspace
-status: in-progress
+status: accepted
 mode: standard
 summary: 现代客户端复用密码库、安全工作流和 SFTP 业务服务
 tags: [desktop, vault, security, sftp, cross-platform]
 risk: {level: high, reasons: [credentials, shared_storage, cross_module, lifecycle]}
 contract:
-  include: [desktop/**, src/Gdterm.Application/**, src/Gdterm.Security/**, src/Gdterm.KeePass/**, src/Gdterm.Sftp/**, src/Gdterm.Connections/**, src/Gdterm.Tunnel/**, src/Gdterm.UI/Program.cs, src/Gdterm.Tests/**, src/Gdterm.Core/L10n/L10n.cs, tools/**, licenses/**, docs/CROSS-PLATFORM.md, docs/LICENSING.md, THIRD-PARTY-NOTICES.md, .github/workflows/ci.yml, .codestable/architecture/**, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-11-30-desktop-secure-workspace/**]
+  include: [.gitignore, desktop/**, src/Gdterm.Application/**, src/Gdterm.Security/**, src/Gdterm.KeePass/**, src/Gdterm.Sftp/**, src/Gdterm.Connections/**, src/Gdterm.Tunnel/**, src/Gdterm.UI/Program.cs, src/Gdterm.Tests/**, src/Gdterm.Core/L10n/L10n.cs, tools/**, licenses/**, docs/CROSS-PLATFORM.md, docs/LICENSING.md, THIRD-PARTY-NOTICES.md, .github/workflows/ci.yml, .codestable/architecture/**, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-11-30-desktop-secure-workspace/**]
   exclude: []
   preexisting_changes: [.codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/cross-platform-items.yaml, .codestable/roadmap/cross-platform/cross-platform-roadmap.md, .github/workflows/ci.yml, desktop/Gdterm.Desktop/Workspace/SshPane.cs, desktop/Gdterm.Desktop/Workspace/WorkspaceWindow.cs, desktop/Gdterm.Shared/Gdterm.Shared.csproj, docs/CROSS-PLATFORM.md, gdterm.sln, src/Gdterm.KeePass/Gdterm.KeePass.csproj, src/Gdterm.KeePass/IKeePassService.cs, src/Gdterm.KeePass/KeePassService.cs, src/Gdterm.Terminal/LogonScriptEngine.cs, src/Gdterm.Tests/Gdterm.Tests.csproj, src/Gdterm.Tests/Program.cs, src/Gdterm.Tests/Security/SshKeyAuthenticationTests.cs, src/Gdterm.Tests/Ui/FakeKeePassService.cs, src/Gdterm.Tests/Ui/UiPageCatalog.cs, src/Gdterm.Tools/Gdterm.Tools.csproj, src/Gdterm.Tools/IToolModule.cs, src/Gdterm.Tools/Modules/CertificateInstallerTool.cs, src/Gdterm.Tools/Modules/NetworkDiagnosticsTool.cs, src/Gdterm.Tools/Modules/NetworkScannerTool.cs, src/Gdterm.Tools/Modules/PortScannerTool.cs, src/Gdterm.Tools/Modules/RepoConfigTool.cs, src/Gdterm.Tools/Modules/TimeSyncTool.cs, src/Gdterm.UI/Controls/LockOverlayControl.cs, src/Gdterm.UI/Controls/TabContainerControl.cs, src/Gdterm.UI/Controls/ToolboxPanel.cs, src/Gdterm.UI/Forms/MainForm.cs, src/Gdterm.UI/Gdterm.UI.csproj, src/Gdterm.UI/Program.cs, src/Gdterm.UI/Services/AppShutdownCoordinator.cs, src/Gdterm.UI/Services/LockStateCoordinator.cs, src/Gdterm.UI/Services/ProtocolTabOpener.cs, src/Gdterm.UI/Services/TabCloseService.cs, src/Gdterm.UI/Services/TabSessionLifecycle.cs, src/Gdterm.UI/Services/ToolsDialogsLauncher.cs, src/Gdterm.UI/Services/UiDependencies.cs, tools/check-encoding.py, tools/cross-platform-smoke/run.py, tools/zmodem-smoke/Program.cs, tools/zmodem-smoke/ZmodemSmoke.csproj, .codestable/changes/2026-11-30-shared-application-boundaries/change.md, .codestable/changes/2026-11-30-shared-application-boundaries/native-ui-result.json, .codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md, .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md, src/Gdterm.Application/AutoTypeSequence.cs, src/Gdterm.Application/CredentialResolver.cs, src/Gdterm.Application/Gdterm.Application.csproj, src/Gdterm.Application/IRdpCredentialStore.cs, src/Gdterm.Application/LogonScriptWorkflow.cs, src/Gdterm.Application/SessionLockWorkflow.cs, src/Gdterm.Tests/Application/CredentialResolverTests.cs, src/Gdterm.Tests/Application/LogonScriptWorkflowTests.cs, src/Gdterm.Tests/Application/PlatformCredentialTests.cs, src/Gdterm.Tests/Application/SessionLockWorkflowTests.cs, src/Gdterm.Tests/Tools/NetworkDiagnosticsExecutionTests.cs, src/Gdterm.UI/Platform/WindowsAutoType.cs, src/Gdterm.UI/Platform/WindowsRdpCredentialStore.cs, src/Gdterm.UI/Tools/CertificateInstallerToolPanel.cs, src/Gdterm.UI/Tools/NetworkDiagnosticsToolPanel.cs, src/Gdterm.UI/Tools/NetworkScannerToolPanel.cs, src/Gdterm.UI/Tools/PortScannerToolPanel.cs, src/Gdterm.UI/Tools/RepoConfigToolPanel.cs, src/Gdterm.UI/Tools/TimeSyncToolPanel.cs, src/Gdterm.UI/Tools/ToolPanelFactory.cs, src/Gdterm.UI/Tools/ToolPanelHelper.cs, tools/check-layer-boundaries.py]
   architecture_impact: update
@@ -136,10 +136,10 @@ flowchart LR
 
 ## 执行计划
 
-- [ ] S1：真实密码库现代运行时兼容、错误落盘、密码修改与 KDBX3 互通验证，许可和源码随包。
+- [x] S1：真实密码库现代运行时兼容、错误落盘、密码修改与 KDBX3 互通验证，许可和源码随包。
 - [x] S2：共享主密码配置读写，现代首次设置/解锁/锁屏/凭据表单与引用继承接线，密码/私钥真实 SSH 验证。
 - [x] S3：现代 SFTP 工作流及生命周期，真实 sshd 文件往返、冲突/取消/锁定验证。
-- [ ] S4：原生界面回归、共享契约/经典编译/发布门，按实际更新架构和路线图。
+- [x] S4：原生界面回归、共享契约/经典编译/发布门，按实际更新架构和路线图。
 
 ## 验收契约
 
@@ -152,7 +152,7 @@ flowchart LR
 
 ## 执行证据
 
-- S1：真实 KDBX 创建/锁定/重开/改密、坏文件拒绝、落盘失败回滚、显式清除秘密已有回归；新库固定 KDBX3.1。对应源代码 ZIP 及许可已入包。Windows 旧库与现代库双向读写 fixture 已接 CI，尚待远端结果，S1 暂不勾选。
+- S1：真实 KDBX 创建/锁定/重开/改密、坏文件拒绝、落盘失败回滚、显式清除秘密已有回归；新库固定 KDBX3.1。对应源代码 ZIP 及许可已入包。Windows 旧库与现代库双向读写 fixture 已接 CI，已在 Windows CI run 46459228025 六条互读操作全部通过。
 - S2/S3：Linux ARM64/X11 真窗口实测全部通过，结果见 native-ui-result.json；包含凭据私钥真实认证、锁定输入拦截、SSH 会话恢复、SFTP 上传下载字节一致、权限/改名/建目录/删除取消与确认、锁定关闭清理。
 - `/tmp/gdterm-secure-native-final/result.json`：all suite 退出 0；后续小修重跑 secure suite 退出 0，证据见 secure-ui-result.json。
 - 共享 net8/net10 最终各 684 条断言退出 0，包含显式清除秘密落盘断言。net462 逐个工程编译 14 个通过；此环境不是 Windows 原生 MSBuild。
@@ -172,3 +172,15 @@ Run 46446891545：三平台 contracts/publish、ssh-jump 均成功；Windows vau
 ### CI 生成物编码范围修正（2026-12-01）
 
 Run 46453580807：全部运行测试和像素门已通过；静态编码门把未忽略的 targeting packs、dist 许可副本和 UI 证据当源码扫描，报 747 项 BOM。保留源码检查规则，在 .gitignore 明确忽略根目录构建证据/打包暂存/引用包/日志，仍检查所有未跟踪源码。
+
+### 最终远端结果（2026-12-01）
+
+提交 3bca5b7，run 46459228025 全部 5 jobs success：经典 Windows verify、ssh-jump、三系统现代 contracts/publish。Windows 1305 条断言、UI smoke 10/0、127 控件树及截图、6×77=462 矩阵全过。双向密码库互读六步全过。原始工作清单保持全程完成记录，汇总见 ci-result.json。此结论只覆盖本包，不代表后续现代工作区迁移或真机验收已完成。
+
+## 验收结果
+
+accepted：本包契约在提交 3bca5b7 的独立工作树复核通过；accept --check 与 --converge 退出 0。远端五任务全部成功，Windows 双向互读、经典界面矩阵、现代三系统构建和 Linux 原生操作均有本包证据。
+
+## 遗留事项
+
+各平台真机及完整现代工作区仍由后续路线推进；本包 accepted 不等于产品全部迁移完成。

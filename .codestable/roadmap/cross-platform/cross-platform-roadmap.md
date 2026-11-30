@@ -18,7 +18,7 @@ related_architecture: [ARCHITECTURE]
 
 1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
 2. **shared-application-boundaries**：共享凭据/锁定/登录脚本流程，工具执行与面板分离，Windows 凭据/输入适配隔离。本切片已完成，本地编译/共享契约/原生 SSH 回归通过。
-3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读待 Windows CI；工具/设置等仍需迁移。
+3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读已通过 Windows CI；现代终端设置、脚本编辑、六工具与缓冲界面已接入，正在完成原生回归。高级连接/完整传输表单、宏和日志等工作区仍需迁移。
 4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。尚未开始。
 5. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
 

@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Text;
 using System.Threading.Tasks;
+using System.Threading;
+using System.IO;
 using Gdterm.Core;
 using Gdterm.Core.Security;
 using Gdterm.Tools.Models;
@@ -35,7 +37,7 @@ namespace Gdterm.Tools.Modules
         public void SaveConfig() { _config.SaveToFile(); }
 
         /// <summary>同步本地时间</summary>
-        public RemoteCommandResult SyncLocalTime(string ntpServer)
+        public RemoteCommandResult SyncLocalTime(string ntpServer, CancellationToken cancellationToken = default(CancellationToken))
         {
             // SEC-01: NTP 服务器白名单
             try
@@ -47,14 +49,28 @@ namespace Gdterm.Tools.Modules
                 return new RemoteCommandResult { Command = "w32tm", ExitCode = -1, Stderr = ex.Message };
             }
             OnOutput(L10n.T("本地同步: ") + ntpServer);
-            // Windows: w32tm /resync /computer:NTP
-            return ExecuteLocal("w32tm", "/resync /computer:" + ntpServer);
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                var configure = LocalToolProcess.Run("w32tm", new[] { "/config", "/manualpeerlist:" + ntpServer, "/syncfromflags:manual", "/update" }, cancellationToken);
+                if (!configure.IsSuccess) return configure;
+                return LocalToolProcess.Run("w32tm", new[] { "/resync" }, cancellationToken);
+            }
+            if (File.Exists("/System/Library/CoreServices/SystemVersion.plist"))
+                return LocalToolProcess.Run("sntp", new[] { "-sS", ntpServer }, cancellationToken);
+            if (NetworkDiagnosticsTool.CommandExists("ntpdate"))
+                return LocalToolProcess.Run("ntpdate", new[] { ntpServer }, cancellationToken);
+            if (NetworkDiagnosticsTool.CommandExists("chronyd"))
+                return LocalToolProcess.Run("chronyd", new[] { "-q", "server " + ntpServer + " iburst" }, cancellationToken);
+            return new RemoteCommandResult { Command = "local-time-sync", ExitCode = -1,
+                Stderr = L10n.T("需要 ntpdate 或 chronyd，且同步时间需要系统权限。") };
         }
 
         /// <summary>查询本地时间状态</summary>
-        public RemoteCommandResult QueryLocalTime()
+        public RemoteCommandResult QueryLocalTime(CancellationToken cancellationToken = default(CancellationToken))
         {
-            return ExecuteLocal("w32tm", "/query /status");
+            return Environment.OSVersion.Platform == PlatformID.Win32NT
+                ? LocalToolProcess.Run("w32tm", new[] { "/query", "/status" }, cancellationToken)
+                : LocalToolProcess.Run("date", new[] { "+%Y-%m-%d %H:%M:%S %Z" }, cancellationToken);
         }
 
         /// <summary>同步远程时间</summary>
@@ -65,7 +81,7 @@ namespace Gdterm.Tools.Modules
             // SEC-01: NTP 服务器白名单 + shell 引号
             try
             {
-                ntpServer = ShellArgument.ShellQuote(ShellArgument.ValidateNtpServer(ntpServer));
+                ntpServer = ShellArgument.ValidateNtpServer(ntpServer);
             }
             catch (ArgumentException ex)
             {
@@ -84,10 +100,11 @@ namespace Gdterm.Tools.Modules
 
                 // 检测并执行时间同步——ntpServer 已用 ShellQuote 包裹为 POSIX 安全单引号
                 var syncResult = ExecuteRemote(
-                    "(chronyc -a 'burst 3/4' && chronyc -a makestep 2>/dev/null) || " +
-                    "(ntpd -gq -p " + ntpServer + " 2>/dev/null && systemctl restart ntpd 2>/dev/null) || " +
-                    "(ntpdate " + ntpServer + " 2>/dev/null) || " +
-                    "(timedatectl set-ntp true 2>/dev/null)");
+                    "if command -v ntpdate >/dev/null 2>&1; then ntpdate " + ShellArgument.ShellQuote(ntpServer) +
+                    "; elif command -v chronyd >/dev/null 2>&1; then chronyd -q " + ShellArgument.ShellQuote("server " + ntpServer + " iburst") +
+                    "; elif command -v sntp >/dev/null 2>&1; then sntp -sS " + ShellArgument.ShellQuote(ntpServer) +
+                    "; else printf '%s\\n' 'ntpdate/chronyd/sntp required' >&2; exit 69; fi");
+                sb.AppendLine(syncResult.Stdout).AppendLine(syncResult.Stderr);
                 exitCode = syncResult.ExitCode;
 
                 // 获取同步后时间
@@ -97,8 +114,10 @@ namespace Gdterm.Tools.Modules
 
                 OnOutput(L10n.T("远程时间同步") + (syncResult.ExitCode == 0 ? L10n.T("成功") : L10n.T("尝试完成")));
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
+                exitCode = -1;
                 sb.AppendLine(L10n.T("异常: ") + ex.Message);
             }
 
@@ -112,32 +131,10 @@ namespace Gdterm.Tools.Modules
             if (!HasRemoteSession)
                 return new RemoteCommandResult { Command = "remote-time-query", ExitCode = -1, Stderr = L10n.T("未连接远程SSH") };
 
-            return ExecuteRemote("echo '=== 系统时间 ===' && date '+%Y-%m-%d %H:%M:%S %Z' && echo && echo '=== timedatectl ===' && timedatectl status 2>/dev/null && echo && echo '=== chrony ===' && chronyc tracking 2>/dev/null && echo && echo '=== ntpstat ===' && ntpstat 2>/dev/null");
-        }
-
-        private RemoteCommandResult ExecuteLocal(string fileName, string arguments)
-        {
-            var sw = Stopwatch.StartNew();
-            try
-            {
-                var psi = new ProcessStartInfo(fileName, arguments)
-                {
-                    UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true
-                };
-                using (var p = Process.Start(psi))
-                {
-                    var stdout = p.StandardOutput.ReadToEnd();
-                    var stderr = p.StandardError.ReadToEnd();
-                    p.WaitForExit();
-                    sw.Stop();
-                    return new RemoteCommandResult { Command = fileName + " " + arguments, ExitCode = p.ExitCode, Stdout = stdout, Stderr = stderr, Duration = sw.Elapsed };
-                }
-            }
-            catch (Exception ex)
-            {
-                sw.Stop();
-                return new RemoteCommandResult { Command = fileName, ExitCode = -1, Stderr = ex.Message, Duration = sw.Elapsed };
-            }
+            return ExecuteRemote("date '+%Y-%m-%d %H:%M:%S %Z' || exit; " +
+                "if command -v timedatectl >/dev/null 2>&1; then timedatectl status 2>&1 || true; fi; " +
+                "if command -v chronyc >/dev/null 2>&1; then chronyc tracking 2>&1 || true; fi; " +
+                "if command -v ntpstat >/dev/null 2>&1; then ntpstat 2>&1 || true; fi; true");
         }
 
         private RemoteCommandResult ExecuteRemote(string command)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
+using System.Diagnostics;
 
 namespace Gdterm.Terminal
 {
@@ -28,6 +29,7 @@ namespace Gdterm.Terminal
         public int CurrentIndex => _currentIndex;
         public int TotalMatches => _results.Count;
         public bool HasResults => _results.Count > 0;
+        public string LastError { get; private set; }
 
         /// <summary>当前搜索匹配变更时触发</summary>
         public event Action<SearchResult> CurrentMatchChanged;
@@ -42,6 +44,7 @@ namespace Gdterm.Terminal
         {
             _results.Clear();
             _currentIndex = -1;
+            LastError = null;
 
             if (string.IsNullOrEmpty(pattern) || _buffer == null || _buffer.Count == 0)
                 return 0;
@@ -58,10 +61,12 @@ namespace Gdterm.Terminal
                 RegexOptions opts = RegexOptions.Compiled | RegexOptions.CultureInvariant;
                 if (!caseSensitive) opts |= RegexOptions.IgnoreCase;
 
-                var regex = new Regex(searchPattern, opts);
+                var regex = new Regex(searchPattern, opts, TimeSpan.FromMilliseconds(100));
+                var clock = Stopwatch.StartNew();
 
                 for (int i = 0; i < _buffer.Count; i++)
                 {
+                    if (clock.ElapsedMilliseconds > 2000) throw new TimeoutException("Search exceeded two seconds.");
                     var line = _buffer[i];
                     if (string.IsNullOrEmpty(line)) continue;
 
@@ -75,6 +80,7 @@ namespace Gdterm.Terminal
                             Length = m.Length,
                             LineText = line
                         });
+                        if (_results.Count > 100000) throw new InvalidOperationException("Too many search matches; narrow the query.");
                     }
                 }
 
@@ -86,8 +92,11 @@ namespace Gdterm.Terminal
 
                 return _results.Count;
             }
-            catch
+            catch (Exception ex) when (ex is ArgumentException || ex is RegexMatchTimeoutException || ex is TimeoutException || ex is InvalidOperationException)
             {
+                _results.Clear();
+                _currentIndex = -1;
+                LastError = ex.Message;
                 return 0;
             }
         }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Gdterm.Core.Models
 {
@@ -229,7 +230,7 @@ namespace Gdterm.Core.Models
                 $"\"hideMousePointerWhileTyping\":{(HideMousePointerWhileTyping ? "true" : "false")}," +
                 $"\"trimTrailingWhitespace\":{(TrimTrailingWhitespace ? "true" : "false")}," +
                 $"\"copyOnSelect\":{(CopyOnSelect ? "true" : "false")}," +
-                $"\"opacity\":{Opacity:F2}," +
+                $"\"opacity\":{Opacity.ToString("F2", CultureInfo.InvariantCulture)}," +
                 $"\"autoLog\":{(AutoLog ? "true" : "false")}," +
                 $"\"renderer\":\"{Escape(Renderer)}\"," +
                 $"\"locale\":\"{Escape(Locale)}\"" +
@@ -238,13 +239,7 @@ namespace Gdterm.Core.Models
 
         private static string ExtractValue(string json, string key, string def)
         {
-            var pattern = $"\"{key}\":\"";
-            int idx = json.IndexOf(pattern);
-            if (idx < 0) return def;
-            int start = idx + pattern.Length;
-            int end = json.IndexOf('"', start);
-            if (end < 0) return def;
-            return json.Substring(start, end - start);
+            return Gdterm.Core.JsonText.ExtractString(json, key) ?? def;
         }
 
         private static int ExtractInt(string json, string key, int def)
@@ -279,12 +274,12 @@ namespace Gdterm.Core.Models
             int end = start;
             while (end < json.Length && (char.IsDigit(json[end]) || json[end] == '.' || json[end] == '-')) end++;
             if (end == start) return def;
-            return double.TryParse(json.Substring(start, end - start), out double val) ? val : def;
+            return double.TryParse(json.Substring(start, end - start), NumberStyles.Float, CultureInfo.InvariantCulture, out double val) ? val : def;
         }
 
         private static string Escape(string s)
         {
-            return s?.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") ?? "";
+            return Gdterm.Core.JsonText.Escape(s);
         }
     }
 }

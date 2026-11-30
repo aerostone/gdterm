@@ -44,6 +44,16 @@ namespace Gdterm.Tests.Connections
                 workspace.SaveSsh(new ConnectionConfig { Id = saved.Id, Name = edited.Name, Host = edited.Host, Port = edited.Port,
                     Username = edited.Username, GroupPath = edited.GroupPath, CredentialRefId = null }, true);
                 Assert.True(string.IsNullOrEmpty(store.GetById(saved.Id).CredentialRefId), "explicit automatic selection removes old reference");
+                workspace.SaveTerminalProfile(saved.Id, new TerminalProfile { FontSize = 18, FontName = "monospace", CursorStyle = "Bar", TerminalType = "screen-256color" });
+                var configured = store.GetById(saved.Id);
+                Assert.Equal(18, TerminalProfile.FromMetadata(configured.Metadata).FontSize, "terminal settings persisted through shared workspace");
+                Assert.Equal("screen-256color", TerminalProfile.FromMetadata(configured.Metadata).TerminalType, "profile shorthand and JSON agree");
+                Assert.Equal("jump.test", configured.JumpChain.Hops[0].Host, "terminal settings preserve jump chain");
+                Assert.Equal("Bar", configured.Metadata["cursorStyle"], "terminal settings preserve unrelated metadata");
+                bool badProfile = false;
+                try { workspace.SaveTerminalProfile(saved.Id, new TerminalProfile { FontSize = -1 }); } catch (ArgumentException) { badProfile = true; }
+                Assert.True(badProfile, "invalid terminal settings rejected before persistence");
+                Assert.Equal(18, TerminalProfile.FromMetadata(store.GetById(saved.Id).Metadata).FontSize, "invalid settings leave previous configuration intact");
                 var withProxy = store.GetById(saved.Id);
                 withProxy.Proxy = new ProxyConfig { Kind = ProxyKind.Socks5, Host = "proxy.test", Port = 1080, Username = "proxy-user", Password = "PrivateProxySecret123!" };
                 store.Update(withProxy);

@@ -28,9 +28,10 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private readonly Func<bool> canInteract;
     private bool disposed, waiting, selecting, reporting;
     private int reportButton;
+    public event Action FindRequested;
 
     public TerminalView(TerminalSession session, Func<string, InputSource, Task<bool>> confirm,
-        Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines))
+        Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines), profile)
     {
         this.session = session; this.confirm = confirm; this.status = status; this.recordCommand = recordCommand;
         this.profile = profile;
@@ -54,19 +55,23 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
             Preedit = "";
             foreach (var ch in e.Text) if (char.IsControl(ch)) { e.Handled = true; return; }
             line.Append(e.Text);
+            HidePointer();
             Send(e.Text); e.Handled = true;
         };
         PointerPressed += async (_, e) => {
             try { await Press(e); } catch (Exception ex) { status(ex.Message); }
         };
         PointerMoved += (_, e) => {
+            Cursor = new Cursor(StandardCursorType.Ibeam);
             var p = Cell(e.GetPosition(this));
             if (reporting) Engine.MouseMove(p.X, p.Y, reportButton, Ctrl(e), Shift(e));
             if (selecting) { SelectionEnd = p; InvalidateVisual(); }
         };
         PointerReleased += (_, e) => {
             if (reporting) { var p = Cell(e.GetPosition(this)); Engine.MouseRelease(p.X, p.Y, Ctrl(e), Shift(e)); }
+            bool copy = selecting && profile.CopyOnSelect;
             reporting = selecting = false; e.Pointer.Capture(null);
+            if (copy) _ = CopySafely();
         };
         PointerCaptureLost += (_, _) => { reporting = selecting = false; };
         PointerWheelChanged += (_, e) => {
@@ -103,9 +108,11 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private async Task HandleKey(KeyEventArgs e)
     {
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift), ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control), alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (ctrl && shift && e.Key == Key.B) { e.Handled = true; if (canInteract()) FindRequested?.Invoke(); return; }
         if (ctrl && shift && e.Key == Key.C) { e.Handled = true; await Copy(); return; }
         if (ctrl && shift && e.Key == Key.V) { e.Handled = true; await Paste(); return; }
         if (!Available) { e.Handled = true; return; }
+        HidePointer();
         if (!string.IsNullOrEmpty(Preedit)) return;
         if (shift && e.Key is Key.PageUp or Key.PageDown) {
             Engine.ScrollViewport((e.Key == Key.PageUp ? -1 : 1) * Engine.Rows); InvalidateVisual(); e.Handled = true; return;
@@ -150,9 +157,11 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     }
     private async Task Copy()
     {
+        if (disposed || !canInteract()) return;
         var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
         if (clipboard != null && SelectionStart != null) await clipboard.SetTextAsync(SelectedText());
     }
+    private async Task CopySafely() { try { if (canInteract()) await Copy(); } catch (Exception ex) { status(ex.Message); } }
     private async Task Paste()
     {
         if (!Available) return;
@@ -174,6 +183,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     }
     private async Task Press(PointerPressedEventArgs e)
     {
+        if (disposed || !canInteract()) { e.Handled = true; return; }
         Focus(); var p = Cell(e.GetPosition(this)); var props = e.GetCurrentPoint(this).Properties;
         if (props.IsRightButtonPressed && profile.ShouldPasteOnRightClick(Shift(e), Available)) { await Paste(); }
         else if (props.IsRightButtonPressed ? profile.ShouldForwardRightClick(Shift(e), Engine.IsMouseTrackingEnabled, Available)
@@ -194,5 +204,6 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         }
         e.Handled = true; InvalidateVisual(); await Task.CompletedTask;
     }
+    private void HidePointer() { if (profile.HideMousePointerWhileTyping) Cursor = new Cursor(StandardCursorType.None); }
     public void Dispose() { disposed = true; timer.Stop(); session.OutputReceived -= Output; Engine.Dispose(); }
 }

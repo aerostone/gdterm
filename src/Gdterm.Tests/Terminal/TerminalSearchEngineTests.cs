@@ -10,6 +10,21 @@ namespace Gdterm.Tests.Terminal
         {
             SearchesEverySuppliedHistoryLine();
             NavigationWrapsInBothDirections();
+            UntrustedSearchAndExport();
+        }
+
+        private static void UntrustedSearchAndExport()
+        {
+            var engine = new TerminalSearchEngine(new List<string> { "hit", new string('a', 10000) + "!" });
+            Assert.Equal(0, engine.Search("hit|^(a+)+$", useRegex: true), "pathological regex stops without partial results");
+            Assert.True(engine.LastError != null && engine.Current == null, "timeout is visible and clears stale selection");
+            Assert.Equal(0, engine.Search("[", useRegex: true), "invalid regex does not crash caller");
+            Assert.True(engine.LastError != null, "invalid expression reports an error");
+            Assert.Equal(1, engine.Search("hit"), "valid search recovers after a failed expression");
+            Assert.True(engine.LastError == null, "successful search clears the old error");
+            string html = TerminalBufferExport.ExportAsHtml(new List<string> { "<script>attack</script>", null }, "<img src=x onerror=attack()>");
+            Assert.True(!html.Contains("<img") && !html.Contains("<script>"), "export escapes remote hostname and output");
+            Assert.True(html.Contains("&lt;img") && html.Contains("&lt;script&gt;"), "escaped export preserves literal text");
         }
 
         private static void SearchesEverySuppliedHistoryLine()

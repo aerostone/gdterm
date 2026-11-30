@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Threading;
 using Gdterm.Tools.Models;
 using Renci.SshNet;
 using Gdterm.Core;
@@ -12,10 +13,12 @@ namespace Gdterm.Tools
     public sealed class SshNetRemoteSession : ISshRemoteSession
     {
         private readonly SshClient _client;
+        private readonly CancellationToken cancellationToken;
 
-        public SshNetRemoteSession(SshClient client)
+        public SshNetRemoteSession(SshClient client, CancellationToken cancellationToken = default(CancellationToken))
         {
             _client = client;
+            this.cancellationToken = cancellationToken;
         }
 
         /// <summary>从已有 SshClient 包装；client 为 null 时返回 null。</summary>
@@ -33,6 +36,10 @@ namespace Gdterm.Tools
         {
             return Wrap(client as SshClient);
         }
+        public static ISshRemoteSession FromClientObject(object client, CancellationToken cancellationToken)
+        {
+            return client is SshClient ssh ? new SshNetRemoteSession(ssh, cancellationToken) : null;
+        }
 
         public bool IsConnected
         {
@@ -46,6 +53,7 @@ namespace Gdterm.Tools
 
         public RemoteCommandResult RunCommand(string command, int timeoutSeconds)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             var sw = Stopwatch.StartNew();
             if (_client == null || !_client.IsConnected)
             {
@@ -61,9 +69,10 @@ namespace Gdterm.Tools
 
             try
             {
-                if (timeoutSeconds <= 0)
+                if (timeoutSeconds <= 0 && !cancellationToken.CanBeCanceled)
                 {
-                    var cmd = _client.RunCommand(command ?? "");
+                    using (var cmd = _client.RunCommand(command ?? ""))
+                    {
                     sw.Stop();
                     return new RemoteCommandResult
                     {
@@ -74,6 +83,7 @@ namespace Gdterm.Tools
                         Stderr = cmd.Error,
                         Duration = sw.Elapsed
                     };
+                    }
                 }
 
                 // 带超时执行：SSH.NET 同步 Execute 不响应 CommandTimeout，
@@ -82,9 +92,12 @@ namespace Gdterm.Tools
                 try
                 {
                     var asyncResult = scoped.BeginExecute();
-                    if (!asyncResult.AsyncWaitHandle.WaitOne(TimeSpan.FromSeconds(timeoutSeconds)))
+                    int timeout = timeoutSeconds > 0 ? checked(timeoutSeconds * 1000) : Timeout.Infinite;
+                    int completed = WaitHandle.WaitAny(new[] { asyncResult.AsyncWaitHandle, cancellationToken.WaitHandle }, timeout);
+                    if (completed != 0)
                     {
                         try { scoped.CancelAsync(); } catch { /* 中断失败不掩盖超时本身 */ }
+                        cancellationToken.ThrowIfCancellationRequested();
                         sw.Stop();
                         return new RemoteCommandResult
                         {
@@ -110,6 +123,7 @@ namespace Gdterm.Tools
                     try { scoped.Dispose(); } catch { /* 释放失败不影响返回 */ }
                 }
             }
+            catch (OperationCanceledException) { throw; }
             catch (Exception ex)
             {
                 sw.Stop();
@@ -126,7 +140,8 @@ namespace Gdterm.Tools
         public IRemoteFileTransfer CreateFileTransfer()
         {
             if (_client == null) throw new InvalidOperationException(L10n.T("SSH 客户端为空"));
-            return new SshRemoteFileTransfer(_client);
+            cancellationToken.ThrowIfCancellationRequested();
+            return new SshRemoteFileTransfer(_client, cancellationToken);
         }
 
         /// <summary>供仍需 SshClient 的遗留桥接（端口转发）。调用方不得 Dispose。</summary>

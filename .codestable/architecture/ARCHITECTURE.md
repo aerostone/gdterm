@@ -348,7 +348,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
   `LockStateCoordinator` 保管遮罩、重复提交与线程调度。成功前不恢复启动会话，关闭时使待完成请求失效。
 - `LogonScriptWorkflow` 执行匹配连接的启用脚本，批量预审与执行共用同一快照；
   `TabSessionLifecycle` 与 `SshPane` 分别提供确认 UI 和宿主授权回调。`LogonScriptEngine` 每步检查连接/授权，
-  锁屏、关闭或断线后不继续发送剩余步骤。现代脚本从 `config/logon-scripts.json` 读取，尚无编辑页面。
+  锁屏、关闭或断线后不继续发送剩余步骤。现代脚本从 `config/logon-scripts.json` 读取，由 `Workspace/Scripts` 编辑，持久化及执行仍用同源服务。
 - `IToolModule` 仅保管业务配置和生命周期；六个面板与 `ToolPanelHelper` 归 `Gdterm.UI/Tools`，
   `ToolboxPanel` 使用 `ToolPanelFactory`。`NetworkDiagnosticsTool.RunAsync` 管单任务子进程、输出和取消。
 - `KeePassService` 不再引用 Forms 或 advapi32。`Program` 创建单一 `WindowsRdpCredentialStore`，
@@ -367,4 +367,14 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 
 经典端仍使用 KeePassLib 2.30；现代 Gdterm.Shared 编译同一 KeePassService，运行时依赖为 KeePassLib.Standard 2.57.1，固定导出 KDBX 3.1。CRUD 落盘失败恢复内存，库读写与锁定串行。该第三方库自定义图标支持间接带入 System.Drawing.Common，直接业务边界检查不能推导传递依赖图没有 Drawing。源码/许可钉住并随包提供。Windows CI 用两个独立运行时进程执行新旧库双向读取和更新，本地格式/往返断言不代替该证据。
 
-`Workspace/Files/SftpWindow.cs` 适配原 SftpService、同步规划器和路径检查；SSH/SFTP 使用原 TunnelManager 解析已有自动跳板，凭据仍由共享 resolver 提供。SFTP 连接配置目标，终端手动多跳文件操作走原当前会话协议，两种远端落点不混同。Unix PTY、RDP 与工具/设置等尚未迁移能力继续沿平台路线实施。
+`Workspace/Files/SftpWindow.cs` 适配原 SftpService、同步规划器和路径检查；SSH/SFTP 使用原 TunnelManager 解析已有自动跳板，凭据仍由共享 resolver 提供。SFTP 连接配置目标，终端手动多跳文件操作走原当前会话协议，两种远端落点不混同。现代 `Workspace/Tools`、`Workspace/Settings` 和 `TerminalBufferWindow` 已接同源工具、配置及搜索/导出服务。Unix PTY、RDP 等能力继续沿平台路线实施。
+
+
+### 现代会话工作流（2026-12-01）
+
+- `ConnectionWorkspace.SaveTerminalProfile` 统一校验及保留其他连接字段；TerminalProfile 的 JSON 字符串和数值按不变区域读写。
+- `LogonScriptStore` 严格加载可阻止损坏库覆盖，同目录临时文件原子替换；Avalonia 脚本/步骤窗口使用独立草稿。
+- `ToolsWindow` 使用六个 `IToolModule`；`ToolRemoteSession` 固定实际 SSH 对象并在命令执行前经过 CommandGate 和锁定检查。`SshHostKeyGuard.CreateSftpClientFor` 为独立文件通道继承原目标身份，避免将隧道 localhost 端点当作主机。
+- `LocalToolProcess` 并发读取双管道、30秒上限和取消；时间、证书、软件源按目标能力探测，权限失败向上返回。工具临时 SFTP 取消不销毁原终端连接。
+- `TerminalBufferWindow` 取得同源 VT 历史快照，使用 TerminalSearchEngine/TerminalBufferExport；正则搜索有时间及结果数限制。
+- `Platform/X11ClipboardBootstrap` 在框架初始化前创建标准 atoms，补偿 Avalonia 11.3.10 仅缓存现有 atoms 的行为；此适配不进入共享业务层。

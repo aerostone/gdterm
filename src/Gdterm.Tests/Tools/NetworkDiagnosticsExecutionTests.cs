@@ -66,6 +66,10 @@ namespace Gdterm.Tests.Tools
         public static bool RunFixture(string[] args)
         {
             if (args.Length == 0 || !args[0].StartsWith("--diagnostic-fixture", StringComparison.Ordinal)) return false;
+            if (args[0] == "--diagnostic-fixture-large")
+            {
+                Console.Out.Write(new string('o', 100000)); Console.Error.Write(new string('e', 100000));
+            }
             Console.WriteLine("diagnostic marker");
             if (args[0] == "--diagnostic-fixture-wait") Thread.Sleep(10000);
             return true;

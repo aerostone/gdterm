@@ -32,6 +32,9 @@ namespace Gdterm.Tunnel
         /// </summary>
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BaseClient, string> Rejections =
             new System.Runtime.CompilerServices.ConditionalWeakTable<BaseClient, string>();
+        private sealed class HostIdentity { internal string Host; internal int Port; }
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BaseClient, HostIdentity> Identities =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<BaseClient, HostIdentity>();
 
         private static volatile string _lastRejectionGlobal;
 
@@ -86,10 +89,22 @@ namespace Gdterm.Tunnel
             return client;
         }
 
+        /// <summary>Derived SFTP channels keep the terminal target identity even through a localhost tunnel.</summary>
+        public static SftpClient CreateSftpClientFor(SshClient source)
+        {
+            if (source == null) throw new ArgumentNullException(nameof(source));
+            HostIdentity identity;
+            if (!Identities.TryGetValue(source, out identity))
+                throw new InvalidOperationException("The source SSH client has no verified target identity.");
+            return CreateSftpClient(source.ConnectionInfo, identity.Host, identity.Port);
+        }
+
         /// <summary>挂校验处理器（少数必须复用外部 client 的场合使用）。</summary>
         public static void Attach(BaseClient client, string hostKeyHost, int hostKeyPort)
         {
             if (client == null) throw new ArgumentNullException(nameof(client));
+            Identities.Remove(client);
+            Identities.Add(client, new HostIdentity { Host = hostKeyHost, Port = hostKeyPort });
             client.HostKeyReceived += (sender, e) =>
             {
                 HostKeyVerdict verdict;

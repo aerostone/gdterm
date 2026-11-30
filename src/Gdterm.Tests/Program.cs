@@ -109,6 +109,7 @@ namespace Gdterm.Tests
             RunTest("VaultPersistence", ApplicationServices.VaultPersistenceTests.Run);
             RunTest("MasterPasswordStore", ApplicationServices.MasterPasswordStoreTests.Run);
             RunTest("ConnectionWorkspace", ConnectionWorkspaceTests.Run);
+            RunTest("LogonScriptStore", LogonScriptStoreTests.Run);
             RunTest("ConnectionHostProtection", ConnectionHostProtectionTests.Run);
             RunTest("ConnectionStoreJson", ConnectionStoreJsonTests.Run);
             RunTest("JsonRoundTrip", JsonRoundTripTests.Run);
@@ -138,6 +139,7 @@ namespace Gdterm.Tests
             RunTest("TerminalOutputTail", TerminalOutputTailTests.Run);
             RunTest("ReverseVideo", ReverseVideoTests.Run);
             RunTest("TerminalSelection", TerminalSelectionTests.Run);
+            RunTest("ToolWorkflow", Gdterm.Tests.Tools.ToolWorkflowTests.Run);
             RunTest("TerminalSearchEngine", TerminalSearchEngineTests.Run);
             RunTest("TerminalPasteContent", TerminalPasteContentTests.Run);
             RunTest("MouseWheelDeltaAccumulator", MouseWheelDeltaAccumulatorTests.Run);

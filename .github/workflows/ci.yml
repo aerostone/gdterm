@@ -82,6 +82,10 @@ jobs:
         run: |
           set -o pipefail
           xvfb-run -a -e cross-platform-xvfb.log dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir cross-platform-smoke-evidence 2>&1 | tee cross-platform-smoke.log
+      - name: Remote tool workflow integration regression
+        run: |
+          set -o pipefail
+          python3 tools/tool-session-smoke/run.py 2>&1 | tee tool-session-smoke.log
       - name: SSH jump integration regression
         run: |
           set -o pipefail
@@ -111,6 +115,7 @@ jobs:
           path: |
             ssh-jump.log
             sftp-smoke.log
+            tool-session-smoke.log
             port-forward-smoke.log
             multi-session-smoke.log
             zmodem-smoke.log

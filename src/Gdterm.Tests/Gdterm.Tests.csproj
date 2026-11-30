@@ -34,6 +34,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Application\VaultInteropFixture.cs" />
+    <Compile Include="Connections\LogonScriptStoreTests.cs" />
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
@@ -129,6 +130,7 @@
     <Compile Include="Connections\ExternalFormatImporterTests.cs" />
     <Compile Include="Tunnel\SshConnectionInfoFactoryTests.cs" />
     <Compile Include="Tools\NetworkDiagnosticsToolTests.cs" />
+    <Compile Include="Tools\ToolWorkflowTests.cs" />
     <Compile Include="Tools\NetworkDiagnosticsExecutionTests.cs" />
     <Compile Include="Connections\JsonRoundTripTests.cs" />
     <Compile Include="Core\ConnectionConfigCopyTests.cs" />
