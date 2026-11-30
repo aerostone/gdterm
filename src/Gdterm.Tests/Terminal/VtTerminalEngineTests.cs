@@ -16,6 +16,8 @@ namespace Gdterm.Tests.Terminal
         {
             Console.WriteLine("-- VtTerminalEngine (Phase 0) --");
             PlainTextAndCursor();
+            HistorySnapshotBeforeRender();
+            ShellIntegrationOscDoesNotSwallowOutput();
             WideCharacterCursorColumns();
             TrueColorRgb();
             Color256();
@@ -31,6 +33,39 @@ namespace Gdterm.Tests.Terminal
             AnswerCursorPositionReports();
             CursorStyleAndBlinkProfile();
             XtGetTcapReplyFraming();
+        }
+
+        private static void ShellIntegrationOscDoesNotSwallowOutput()
+        {
+            foreach (string terminator in new[] { "\u0007", "\u001b\\" })
+            foreach (int code in new[] { 133, 633, 1337, 3008 })
+            {
+                string marker = "\u001b]" + code + ";start=fixture;type=shell;user=runner;cwd=/home/runner" + terminator;
+                foreach (int split in new[] { 1, marker.Length - 1, marker.Length })
+                using (var eng = new VtTerminalEngine(58, 19, 20000))
+                {
+                    eng.Feed(marker.Substring(0, split)); eng.Feed(marker.Substring(split));
+                    eng.Feed("\u001b[?2004hrunner@host:~$ printf marker\r\nworkflow-marker\r\n");
+                    eng.Feed("\u001b]" + code + ";end=fixture;exit=success" + terminator);
+                    eng.Feed("prompt> ");
+                    Assert.True(eng.GetHistoryLines().Any(l => l.Contains("workflow-marker")), "shell integration OSC " + code + " keeps command output, split=" + split);
+                    Assert.True(eng.GetScreenText().Contains("prompt> "), "shell integration OSC " + code + " keeps subsequent prompt");
+                }
+            }
+        }
+
+        private static void HistorySnapshotBeforeRender()
+        {
+            using (var eng = new VtTerminalEngine(80, 24, 20000))
+            {
+                eng.Resize(58, 18);
+                eng.Feed("prompt> printf marker\r\nworkflow-marker\r\nprompt> ");
+                Assert.True(eng.GetHistoryLines().Any(l => l.Contains("workflow-marker")), "history export includes live rows before first render");
+                eng.Resize(58, 18);
+                Assert.True(eng.GetHistoryLines().Any(l => l.Contains("workflow-marker")), "resize preserves exported history");
+                eng.SnapshotVisible();
+                Assert.True(eng.GetHistoryLines().Any(l => l.Contains("workflow-marker")), "render preserves exported history");
+            }
         }
 
         private static void WideCharacterCursorColumns()

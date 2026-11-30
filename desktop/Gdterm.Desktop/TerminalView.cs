@@ -29,9 +29,6 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private bool disposed, waiting, selecting, reporting;
     private int reportButton;
     private bool receivedOutput;
-#if DEBUG
-    private int traceRemaining = 8;
-#endif
     public event Action FindRequested;
 
     public TerminalView(TerminalSession session, Func<string, InputSource, Task<bool>> confirm,
@@ -93,10 +90,6 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private void Output(object sender, Gdterm.Terminal.Models.TerminalOutputEventArgs e)
     {
         if (disposed) return;
-#if DEBUG
-        if (Environment.GetEnvironmentVariable("GDTERM_TEST_TERMINAL_TRACE") == "1" && traceRemaining-- > 0)
-            Console.Error.WriteLine("terminal-test-payload:" + Convert.ToBase64String(Encoding.UTF8.GetBytes(e.Text)));
-#endif
         Engine.Feed(e.Text);
         if (!receivedOutput)
         {

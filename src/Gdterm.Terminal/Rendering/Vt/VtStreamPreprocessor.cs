@@ -605,12 +605,12 @@ namespace Gdterm.Terminal.Rendering.Vt
         /// <summary>返回 true 表示该 OSC 已被消费（不再透传给库）。</summary>
         private bool HandleOsc(string payload)
         {
-            if (string.IsNullOrEmpty(payload)) return false;
+            if (string.IsNullOrEmpty(payload)) return true;
             int semi = payload.IndexOf(';');
             string head = semi < 0 ? payload : payload.Substring(0, semi);
 
             int code;
-            if (!int.TryParse(head, out code)) return false;
+            if (!int.TryParse(head, out code)) return true;
 
             // 颜色类 OSC（4/5/10~19 设色、104/105/110~119 重置）一律自己吞掉，不透传给库：
             // ① 我们的调色板是固定的，设色对渲染没有意义；
@@ -627,11 +627,11 @@ namespace Gdterm.Terminal.Rendering.Vt
                     return true;
                 case 52:
                     {
-                        if (semi < 0) return false;
+                        if (semi < 0) return true;
                         // 52;<sel>;<data>；data 为 "?" 表示读剪贴板（拒绝，防信息外泄）
                         var rest = payload.Substring(semi + 1);
                         int sc = rest.IndexOf(';');
-                        if (sc < 0) return false;
+                        if (sc < 0) return true;
                         string data = rest.Substring(sc + 1);
                         if (data == "?") return true;                    // 静默拒绝
                         if (data.Length == 0) return true;               // 清空剪贴板：忽略
@@ -640,7 +640,12 @@ namespace Gdterm.Terminal.Rendering.Vt
                         return true;                                     // 吞掉，不让库去猜
                     }
                 default:
-                    return false;
+                    // Unsupported OSC is metadata, never printable text. VtNetCore
+                    // can stay inside its OSC parser for shell integration markers
+                    // (133/633/1337/3008) and swallow all following shell output.
+                    // Recognized title/color/clipboard/cwd/notification semantics
+                    // are already handled above; safely consume other markers.
+                    return true;
             }
         }
 

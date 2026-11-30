@@ -11,9 +11,7 @@ def check(api, evidence, fixture, home):
     data = home / 'workflow-data'; data.mkdir()
     config = {'connections': [{'id':'workflow-ssh','name':'workflow-ssh','protocol':'SSH','host':'127.0.0.1','port':fixture[0],'username':pwd.getpwuid(os.getuid()).pw_name,'groupPath':''}]}
     (data/'connections.json').write_text(json.dumps(config))
-    os.environ['GDTERM_TEST_TERMINAL_TRACE']='1'
-    try:process, log = api.launch_app(data, home, evidence/'workflows.log')
-    finally:os.environ.pop('GDTERM_TEST_TERMINAL_TRACE',None)
+    process, log = api.launch_app(data, home, evidence/'workflows.log')
     x = api.Xdo()
     def capture(name):
         subprocess.run(['import','-window','root',str(evidence/name)],check=True,timeout=10)
