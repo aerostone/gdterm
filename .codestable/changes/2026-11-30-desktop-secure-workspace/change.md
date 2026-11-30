@@ -164,3 +164,7 @@ flowchart LR
 ### 远端 CI 首次失败与修正
 
 run 46443177693：三个现代平台的构建、共享契约及发布均通过。经典互读步骤误用 Debug 路径，而任务环境 CONFIGURATION=Release；修正为显式构建和读取同一配置。多跳入口通过 dotnet DLL 启动测试宿主，网络诊断自启动夹具误把 dotnet 当测试程序；改为按入口程序集定位 apphost，并继承实际运行时目录。本地以 `dotnet ZmodemSmoke.dll --contracts` 精确复现该启动方式，修复后退出 0。失败不是密码库格式或多跳协议本身的证据，互读仍待重跑实测。
+
+### CI 截图核验（2026-11-30）
+
+Run 46446891545：三平台 contracts/publish、ssh-jump 均成功；Windows vault interop 两库各 write/read-update/read-update 六条通过，经典测试 1305/0、UI smoke 10/0、127 控件树和矩阵 6×77=462 全过。唯一红项为 L3 三图：人工查看 ci-evidence 的 mainform（启动锁屏）、tool-action/tool-network（同源工具视图迁移后使用统一主题 token），布局正常，差异符合前次实现；仅更新这三项及新 editor-master-password 两字号基线，未放宽阈值。
