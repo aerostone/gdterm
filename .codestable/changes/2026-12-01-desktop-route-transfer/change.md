@@ -8,7 +8,7 @@ summary: 现代端高级 SSH 路由和当前会话完整传输表单
 tags: [desktop, ssh, transfer]
 risk: {level: high, reasons: [credentials, remote_commands, cross_module]}
 contract:
-  include: [src/Gdterm.UI/Program.cs, src/Gdterm.UI/Forms/KeePassUnlockForm.cs, src/Gdterm.KeePass/**, src/Gdterm.Terminal/**, desktop/**, src/Gdterm.Connections/**, src/Gdterm.Tests/**, src/Gdterm.Core/L10n/L10n.cs, src/Gdterm.Application/**, src/Gdterm.Security/**, tools/**, docs/CROSS-PLATFORM.md, .codestable/architecture/**, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-01-desktop-route-transfer/**, .codestable/changes/2026-11-30-desktop-session-workflows/**]
+  include: [.github/workflows/ci.yml, src/Gdterm.UI/Program.cs, src/Gdterm.UI/Forms/KeePassUnlockForm.cs, src/Gdterm.KeePass/**, src/Gdterm.Terminal/**, desktop/**, src/Gdterm.Connections/**, src/Gdterm.Tests/**, src/Gdterm.Core/L10n/L10n.cs, src/Gdterm.Application/**, src/Gdterm.Security/**, tools/**, docs/CROSS-PLATFORM.md, .codestable/architecture/**, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-01-desktop-route-transfer/**, .codestable/changes/2026-11-30-desktop-session-workflows/**]
   exclude: []
   architecture_impact: update
   architecture_reason: 现代高级连接与传输表单使用同源连接模型和当前会话传输；恢复配置区分旧库验证和新密码创建
@@ -79,3 +79,5 @@ contract:
 代理密码仍沿旧 gdh1 混淆字段，不能视为安全加密；独立后续修复需确保两宿主和密码更改兼容。Win7 VM、Windows/macOS 真机、Wayland 与真实 IME 未在本机运行。平台 PTY/RDP 和未迁移工作区沿路线图继续，不由本切片代替。
 
 最终回归：`dotnet build` 退出 0；`/tmp/gdterm-route-all3/result.json` 的 all suite 退出 0，含真实目录选择提交和全部旧场景。仓内证据见 `native-ui-result.json`。最终 i18n/分层/编码/L0/sec-gate 和 impl compliance 退出 0，等待提交后 CI 验收。
+
+CI 修正：c7db335 / run 46533167478 的原生恢复场景因 ssh-jump 任务只构建桌面、未构建 net10 测试夹具而失败；Windows/Linux/macOS 现代矩阵已成功。增加原生测试前显式构建 ZmodemSmoke net10 夹具，并同步本机命令；待新 CI 结果，不将旧失败记为通过。

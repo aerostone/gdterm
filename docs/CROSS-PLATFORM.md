@@ -62,6 +62,7 @@ dotnet run --project tools/zmodem-smoke -f net10.0 -- --contracts
 
 # Linux 原生窗口：需要 Xvfb、Openbox、libxdo3、ImageMagick、
 # x11-utils、xsel、Pillow、openssh-server、ssh-keygen、dbus-x11、xdg-desktop-portal-gtk、等宽字体与中文字体
+dotnet build tools/zmodem-smoke/ZmodemSmoke.csproj -f net10.0
 xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir /tmp/gdterm-native-evidence
 
 # 完整多跳传输：还需 sz、tmux、screen；可通过 GDT_SZ / GDT_SCREEN 指定路径

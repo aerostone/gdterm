@@ -78,6 +78,8 @@ jobs:
           sudo mkdir -p /run/sshd
       - name: Build cross-platform desktop on Linux
         run: dotnet build desktop/Gdterm.Desktop/Gdterm.Desktop.csproj --nologo -v:minimal
+      - name: Build native test vault fixture
+        run: dotnet build tools/zmodem-smoke/ZmodemSmoke.csproj -f net10.0 --nologo -v:minimal
       - name: Native terminal renderer and SSH window smoke
         run: |
           set -o pipefail
