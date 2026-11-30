@@ -41,7 +41,8 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         Engine.SendToHost += (_, bytes) => { if (!disposed && session.IsConnected) session.SendBytes(bytes); };
         session.OutputReceived += Output;
         timer.Tick += (_, _) => { if (!disposed) { ime.UpdateCursor(); InvalidateVisual(); } };
-        timer.Start();
+        AttachedToVisualTree += (_, _) => { if (!disposed) timer.Start(); };
+        DetachedFromVisualTree += (_, _) => timer.Stop();
         GotFocus += (_, _) => { Engine.ReportFocus(true); InvalidateVisual(); };
         LostFocus += (_, _) => { Engine.ReportFocus(false); InvalidateVisual(); };
         SizeChanged += (_, _) => { ResizeGrid(); if (session.IsConnected) session.Resize(Engine.Columns, Engine.Rows); };

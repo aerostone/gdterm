@@ -34,6 +34,8 @@ class Xdo:
         self.lib.xdo_activate_window.restype = ctypes.c_int
         self.lib.xdo_get_focused_window.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_ulong)]
         self.lib.xdo_get_focused_window.restype = ctypes.c_int
+        self.lib.xdo_set_window_size.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+        self.lib.xdo_set_window_size.restype = ctypes.c_int
         self.lib.xdo_enter_text_window.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_char_p, ctypes.c_uint]
         self.lib.xdo_enter_text_window.restype = ctypes.c_int
         self.lib.xdo_send_keysequence_window.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_char_p, ctypes.c_uint]
@@ -53,7 +55,9 @@ class Xdo:
         current = ctypes.c_ulong()
         while time.monotonic() < deadline:
             self._check(self.lib.xdo_get_focused_window(self.handle, ctypes.byref(current)), "read focus")
-            if current.value == window:
+            # GTK file pickers can focus an internal X11 child instead of the top-level.
+            descendants = subprocess.run(["xwininfo", "-id", hex(window), "-tree"], text=True, capture_output=True).stdout
+            if current.value == window or re.search(r"^\s+" + re.escape(hex(current.value)) + r"\s", descendants, re.MULTILINE):
                 # Mapping/activation precedes Avalonia's first layout and control focus.
                 time.sleep(.6)
                 return
@@ -69,6 +73,10 @@ class Xdo:
     def close_window(self, window):
         self.focus(window)
         self.key(window, "Alt_L+F4")
+
+    def resize(self, window, width, height):
+        self._check(self.lib.xdo_set_window_size(self.handle, window, width, height, 0), "resize window")
+        time.sleep(.4)
 
     @staticmethod
     def _check(result, action):
@@ -248,6 +256,204 @@ LogLevel VERBOSE
     return port, process, server_log
 
 
+def check_workspace(evidence, home):
+    data = home / "workspace-data"
+    process, log = launch_app(data, home, evidence / "workspace.log")
+    xdo = Xdo()
+    config = data / "connections.json"
+    try:
+        main, _ = wait_window("gdterm", 15)
+        xdo.focus(main)
+        xdo.key(main, "ctrl+shift+n")
+        editor, _ = wait_window("New Connection")
+        xdo.focus(editor)
+        xdo.key(editor, "Return")
+        time.sleep(.2)
+        wait_window("New Connection")
+        if config.exists():
+            raise AssertionError("invalid empty form wrote connection data")
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-validation.png")], check=True, timeout=10)
+        for value in ("workspace-test", "127.0.0.1", "2222", "workspace-user", "team/lab"):
+            xdo.key(editor, "ctrl+a")
+            xdo.type(editor, value)
+            if value != "team/lab":
+                xdo.key(editor, "Tab")
+        xdo.key(editor, "Return")
+        wait_gone("New Connection")
+        rows = json.loads(config.read_text(encoding="utf-8-sig"))["connections"]
+        if len(rows) != 1 or rows[0]["name"] != "workspace-test" or rows[0]["groupPath"] != "team/lab" or rows[0]["port"] != 2222:
+            raise AssertionError("native editor did not persist its actual fields")
+        # Use the actual native file picker, then cancel the import preview.
+        candidate = data / "candidate.json"
+        candidate_rows = json.loads(config.read_text(encoding="utf-8-sig"))
+        candidate_rows["connections"][0]["id"] = "import-candidate-id"
+        candidate_name = "import-candidate-" + "long-label-" * 12
+        candidate_rows["connections"][0]["name"] = candidate_name
+        candidate.write_text(json.dumps(candidate_rows))
+        before_import = config.read_bytes()
+        xdo.key(main, "ctrl+shift+i")
+        picker, _ = wait_window("Import connections")
+        xdo.focus(picker)
+        xdo.key(picker, "ctrl+l")
+        time.sleep(.2)
+        xdo.type(picker, str(candidate))
+        time.sleep(.4)
+        xdo.key(picker, "alt+o")
+        time.sleep(.6)
+        preview, _ = wait_window("Confirm connection import")
+        xdo.focus(preview)
+        xdo.key(preview, "Escape")
+        wait_gone("Confirm connection import")
+        if config.read_bytes() != before_import:
+            raise AssertionError("cancelling import preview modified connection data")
+        xdo.key(main, "ctrl+shift+i")
+        picker, _ = wait_window("Import connections")
+        xdo.focus(picker)
+        xdo.key(picker, "ctrl+l")
+        time.sleep(.2)
+        xdo.type(picker, str(candidate))
+        time.sleep(.4)
+        xdo.key(picker, "alt+o")
+        time.sleep(.6)
+        preview, _ = wait_window("Confirm connection import")
+        xdo.focus(preview)
+        xdo.key(preview, "Tab")
+        xdo.key(preview, "Return")
+        wait_gone("Confirm connection import")
+        after_import = json.loads(config.read_text(encoding="utf-8-sig"))["connections"]
+        if len(after_import) != 2 or not any(row["name"] == candidate_name for row in after_import):
+            raise AssertionError("confirming import preview did not merge its actual rows")
+        before = config.read_bytes()
+        xdo.key(main, "F2")
+        editor, _ = wait_window("Edit Connection")
+        xdo.focus(editor)
+        xdo.key(editor, "ctrl+a")
+        xdo.type(editor, "cancelled-change")
+        xdo.key(editor, "Escape")
+        wait_gone("Edit Connection")
+        if config.read_bytes() != before:
+            raise AssertionError("cancelling connection edit changed disk data")
+        xdo.key(main, "F2")
+        editor, _ = wait_window("Edit Connection")
+        xdo.focus(editor)
+        xdo.key(editor, "ctrl+a")
+        xdo.type(editor, "workspace-edited")
+        xdo.key(editor, "Return")
+        wait_gone("Edit Connection")
+        rows = json.loads(config.read_text(encoding="utf-8-sig"))["connections"]
+        if rows[0]["name"] != "workspace-edited" or rows[0]["id"] == "":
+            raise AssertionError("edit submit did not preserve connection identity")
+        before_export = config.read_bytes()
+        xdo.key(main, "ctrl+shift+e")
+        picker, _ = wait_window("Export connections")
+        xdo.focus(picker)
+        xdo.key(picker, "Escape")
+        wait_gone("Export connections")
+        if config.read_bytes() != before_export:
+            raise AssertionError("cancelling export changed the connection store")
+        exported = data / "exported-connections.json"
+        xdo.key(main, "ctrl+shift+e")
+        picker, _ = wait_window("Export connections")
+        xdo.focus(picker)
+        xdo.key(picker, "alt+n")
+        xdo.key(picker, "ctrl+a")
+        time.sleep(.2)
+        xdo.type(picker, str(exported))
+        time.sleep(.4)
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-export-picker.png")], check=True, timeout=10)
+        xdo.key(picker, "alt+s")
+        wait_gone("Export connections")
+        deadline = time.monotonic() + 5
+        while not exported.exists() and time.monotonic() < deadline:
+            time.sleep(.1)
+        exported_rows = json.loads(exported.read_text(encoding="utf-8-sig"))["connections"]
+        if len(exported_rows) != 2 or '"password"' in exported.read_text(encoding="utf-8-sig") or config.read_bytes() != before_export:
+            raise AssertionError("native export lost rows, included a password or changed the store")
+        xdo.focus(main)
+        xdo.key(main, "Return")
+        wait_window("SSH · 2")
+        xdo.key(main, "ctrl+shift+t")
+        wait_window("SSH · 3")
+        xdo.key(main, "ctrl+shift+w")
+        wait_window("SSH · 2")
+        xdo.key(main, "ctrl+shift+f")
+        xdo.type(main, "no-match-unique")
+        time.sleep(.3)
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-empty-search.png")], check=True, timeout=10)
+        xdo.key(main, "ctrl+a")
+        xdo.key(main, "BackSpace")
+        time.sleep(.3)
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-populated.png")], check=True, timeout=10)
+        xdo.resize(main, 780, 460)
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-minimum.png")], check=True, timeout=10)
+        xdo.key(main, "ctrl+shift+Page_Up")
+        xdo.key(main, "ctrl+shift+Page_Down")
+        time.sleep(.3)
+        for _ in range(6):
+            xdo.key(main, "Tab")
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-minimum-actions.png")], check=True, timeout=10)
+        xdo.close_window(main)
+        process.wait(timeout=10)
+        if process.returncode != 0:
+            raise AssertionError("workspace did not close normally")
+        process, log2 = launch_app(data, home, evidence / "workspace-reopened.log")
+        log.close()
+        log = log2
+        main, _ = wait_window("gdterm", 15)
+        xdo.focus(main)
+        xdo.key(main, "ctrl+shift+f")
+        xdo.type(main, "workspace-edited")
+        time.sleep(.3)
+        # Reach the real TreeView through the normal focus order, select the group and its child.
+        for _ in range(4):
+            xdo.key(main, "Tab")
+        xdo.key(main, "Home")
+        xdo.key(main, "Right")
+        xdo.key(main, "Down")
+        xdo.key(main, "Right")
+        xdo.key(main, "Down")
+        xdo.key(main, "F2")
+        editor, _ = wait_window("Edit Connection")
+        xdo.focus(editor)
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-reopened-editor.png")], check=True, timeout=10)
+        xdo.key(editor, "Escape")
+        wait_gone("Edit Connection")
+        before_delete = config.read_bytes()
+        xdo.key(main, "Delete")
+        prompt, _ = wait_window("Delete connection")
+        xdo.focus(prompt)
+        xdo.key(prompt, "Escape")
+        wait_gone("Delete connection")
+        if config.read_bytes() != before_delete:
+            raise AssertionError("cancelling delete changed connection data")
+        xdo.key(main, "Delete")
+        prompt, _ = wait_window("Delete connection")
+        xdo.focus(prompt)
+        xdo.key(prompt, "Tab")
+        xdo.key(prompt, "Return")
+        wait_gone("Delete connection")
+        remaining = json.loads(config.read_text(encoding="utf-8-sig"))["connections"]
+        if len(remaining) != 1 or remaining[0]["name"] != candidate_name:
+            raise AssertionError("confirmed delete did not remove only the selected row")
+        xdo.close_window(main)
+        process.wait(timeout=10)
+        if process.returncode != 0:
+            raise AssertionError("reopened workspace did not close normally")
+        return {"invalid_form_not_saved": True, "create_persisted": True, "cancel_unchanged": True, "import_preview_cancel_unchanged": True, "import_preview_confirm_merged": True, "edit_persisted": True,
+                "saved_connection_opened_tab": True, "three_tabs_then_close": True,
+                "reopened_editor_from_tree": True, "export_cancel_unchanged": True, "export_readback": True,
+                "delete_cancel_unchanged": True, "delete_confirm_removed_only_selected": True, "app_exit_code": process.returncode}
+    except Exception:
+        subprocess.run(["import", "-window", "root", str(evidence / "workspace-failure.png")], timeout=10, check=False)
+        raise
+    finally:
+        xdo.close()
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout=5)
+        log.close()
+
+
 def connect_through_window(evidence, fixture, home):
     data = home / "ssh-data"
     log_path = evidence / "ssh-window.log"
@@ -328,16 +534,80 @@ def connect_through_window(evidence, fixture, home):
             time.sleep(.1)
         if blocked.exists() or marker.read_text().strip() != "resumed":
             raise AssertionError("cancelled command executed or terminal input did not resume")
+        # Connect a second independent SSH tab, then close it and prove the first remains usable.
+        second = marker.with_suffix(".second")
+        xdo.key(main, "ctrl+shift+t")
+        wait_window("SSH · 2")
+        time.sleep(.4)
+        for index, value in enumerate(("127.0.0.1", str(port), pwd.getpwuid(os.getuid()).pw_name, str(ssh_folder / "client_key"))):
+            xdo.key(main, "ctrl+a")
+            xdo.type(main, value)
+            xdo.key(main, "Tab")
+        xdo.key(main, "Tab")
+        xdo.key(main, "Tab")
+        xdo.key(main, "Return")
+        deadline = time.monotonic() + 18
+        while time.monotonic() < deadline and not second.exists():
+            time.sleep(.5)
+            xdo.type(main, "touch " + str(second))
+            xdo.key(main, "Return")
+        if not second.exists():
+            raise AssertionError("second SSH tab could not execute an independent command")
+        xdo.key(main, "ctrl+shift+Page_Up")
+        time.sleep(.3)
+        xdo.type(main, "echo first-still-open > " + str(marker))
+        xdo.key(main, "Return")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and marker.read_text().strip() != "first-still-open":
+            time.sleep(.1)
+        if marker.read_text().strip() != "first-still-open":
+            raise AssertionError("switching SSH tabs lost the first connection")
+        xdo.key(main, "ctrl+shift+Page_Down")
+        xdo.key(main, "ctrl+shift+w")
+        close_prompt, _ = wait_window("Close active sessions")
+        xdo.focus(close_prompt)
+        xdo.key(close_prompt, "Escape")
+        wait_gone("Close active sessions")
+        wait_window("SSH · 2")
+        xdo.key(main, "ctrl+shift+w")
+        close_prompt, _ = wait_window("Close active sessions")
+        xdo.focus(close_prompt)
+        xdo.key(close_prompt, "Tab")
+        xdo.key(close_prompt, "Return")
+        wait_gone("Close active sessions")
+        wait_window("SSH · 1")
+        time.sleep(.3)
+        xdo.type(main, "echo survived-tab-close > " + str(marker))
+        xdo.key(main, "Return")
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline and marker.read_text().strip() != "survived-tab-close":
+            time.sleep(.1)
+        if marker.read_text().strip() != "survived-tab-close":
+            raise AssertionError("closing the second tab also disconnected the first")
+        second.unlink()
         subprocess.run(["import", "-window", "root", str(evidence / "ssh-connected.png")], check=True, timeout=10)
         main, _ = wait_window("gdterm")
+        # A real active session must ask before closing the whole workspace.
         xdo.close_window(main)
+        close_prompt, _ = wait_window("Close active sessions")
+        xdo.focus(close_prompt)
+        xdo.key(close_prompt, "Escape")
+        wait_gone("Close active sessions")
+        if process.poll() is not None:
+            raise AssertionError("cancelling workspace close terminated the active session")
+        xdo.close_window(main)
+        close_prompt, _ = wait_window("Close active sessions")
+        xdo.focus(close_prompt)
+        xdo.key(close_prompt, "Tab")
+        xdo.key(close_prompt, "Return")
         process.wait(timeout=10)
         if process.returncode != 0:
             raise RuntimeError("SSH desktop exited with " + str(process.returncode))
         return {"window": title, "host_key_rejected_then_saved": True,
                 "private_key_authentication": True, "remote_command_marker": str(marker),
                 "remote_command_executed": marker.exists(), "known_hosts_written": True,
-                "critical_command_cancelled": True, "input_resumed_after_cancel": True,
+                "critical_command_cancelled": True, "input_resumed_after_cancel": True, "two_independent_ssh_tabs": True,
+                "cancel_tab_close_preserved_session": True, "first_session_survived_second_close": True,
                 "app_exit_code": process.returncode}
     except Exception:
         subprocess.run(["import", "-window", "root", str(evidence / "ssh-failure.png")], timeout=10, check=False)
@@ -345,6 +615,7 @@ def connect_through_window(evidence, fixture, home):
     finally:
         marker.unlink(missing_ok=True)
         blocked.unlink(missing_ok=True)
+        marker.with_suffix(".second").unlink(missing_ok=True)
         xdo.close()
         if process.poll() is None:
             process.terminate()
@@ -367,7 +638,7 @@ def main():
         raise RuntimeError("Usage: run.py [--evidence-dir PATH]")
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "result.json").unlink(missing_ok=True)
-    for command in ("openbox", "xwininfo", "import", "ssh-keygen"):
+    for command in ("openbox", "xwininfo", "import", "ssh-keygen", "dbus-send"):
         if not shutil.which(command):
             raise RuntimeError("required command not found: " + command)
     wm_log = (evidence / "openbox.log").open("wb")
@@ -376,11 +647,19 @@ def main():
         time.sleep(.6)
         if window_manager.poll() is not None:
             raise RuntimeError("Openbox did not start; inspect " + str(evidence / "openbox.log"))
+        # The isolated bus must inherit DISPLAY. Wait for the real portal to finish
+        # cold activation before applying the shorter per-window interaction deadlines.
+        with (evidence / "portal.log").open("wb") as portal_log:
+            subprocess.run(["dbus-send", "--session", "--print-reply", "--reply-timeout=45000",
+                            "--dest=org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+                            "org.freedesktop.DBus.Introspectable.Introspect"],
+                           check=True, timeout=50, stdout=portal_log, stderr=subprocess.STDOUT)
         with tempfile.TemporaryDirectory(prefix="gdterm-cross-platform-") as temp:
             folder = pathlib.Path(temp)
             home = folder / "home"
             (home / ".ssh").mkdir(parents=True)
             render = capture_renderer(evidence, home)
+            workspace = check_workspace(evidence, home)
             ssh_folder = folder / "sshd"
             ssh_folder.mkdir()
             port, server, server_log = start_sshd(ssh_folder)
@@ -403,7 +682,9 @@ def main():
                 server_log.close()
             dll = ROOT / "desktop/Gdterm.Desktop/bin/Debug/net10.0/Gdterm.Desktop.dll"
             result = {"passed": True, "build_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
-                      "renderer": render, "ssh_window": ssh, "data_root_isolated": True,
+                      "build_artifacts_sha256": {name: hashlib.sha256((dll.parent / name).read_bytes()).hexdigest()
+                                                 for name in ("Gdterm.Desktop.dll", "Gdterm.Shared.dll")},
+                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "data_root_isolated": True,
                       "operating_system_ui_input": "X11 keyboard events through libxdo"}
             (evidence / "result.json").write_text(json.dumps(result, indent=2) + "\n")
             print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)

@@ -100,6 +100,8 @@ namespace Gdterm.Tests
 
             RunTest("DefaultPorts", DefaultPortsTests.Run);
             RunTest("LogSanitizer", LogSanitizerTests.Run);
+            RunTest("ConnectionWorkspace", ConnectionWorkspaceTests.Run);
+            RunTest("ConnectionHostProtection", ConnectionHostProtectionTests.Run);
             RunTest("ConnectionStoreJson", ConnectionStoreJsonTests.Run);
             RunTest("JsonRoundTrip", JsonRoundTripTests.Run);
             RunTest("ConnectionConfigCopy", ConnectionConfigCopyTests.Run);

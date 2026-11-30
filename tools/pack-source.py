@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 TREES = {'src', 'desktop', 'tools', 'licenses', 'lib', 'vendor', 'third_party', 'config'}
 ROOT_FILES = {'gdterm.sln', 'LICENSE', 'NOTICE', 'THIRD-PARTY-NOTICES.md',
-              'appveyor.yml', '.gitignore'}
+              'appveyor.yml', '.gitignore', '.gitattributes'}
 EXTRA = {'docs/BUILD.md', 'docs/LICENSING.md', 'docs/CROSS-PLATFORM.md',
          '.github/workflows/ci.yml', '.codestable/tools/ui-coverage-registry.txt',
          '.codestable/tools/ui-ux-lint-baseline.txt'}

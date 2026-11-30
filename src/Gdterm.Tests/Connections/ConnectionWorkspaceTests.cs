@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Gdterm.Connections;
+using Gdterm.Core.Enums;
+using Gdterm.Core.Models;
+namespace Gdterm.Tests.Connections
+{
+    public static class ConnectionWorkspaceTests
+    {
+        public static void Run()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "gdterm-workspace-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var store = new ConnectionStoreJson(Path.Combine(root, "connections.json"));
+                var workspace = new ConnectionWorkspace(store);
+                var saved = workspace.SaveSsh(new ConnectionConfig { Name = "test", Host = "example.test", Port = 22,
+                    Username = "root", GroupPath = "team/lab" });
+                Assert.True(!string.IsNullOrEmpty(saved.Id), "workspace assigns stable connection id");
+                saved.Metadata = new Dictionary<string, string> { { "cursorStyle", "Bar" }, { "autoLog", "false" } };
+                saved.CredentialRefId = "vault-ref";
+                saved.JumpChain = new JumpChainConfig { Hops = new List<JumpHop> { new JumpHop { Host = "jump.test", Port = 22 } } };
+                store.Update(saved);
+                workspace.SaveSsh(new ConnectionConfig { Id = saved.Id, Name = "edited", Host = saved.Host, Port = 2200,
+                    Username = "user", GroupPath = saved.GroupPath });
+                var edited = store.GetById(saved.Id);
+                Assert.Equal("vault-ref", edited.CredentialRefId, "edit preserves credential reference");
+                Assert.Equal("Bar", edited.Metadata["cursorStyle"], "edit preserves terminal metadata");
+                Assert.Equal("jump.test", edited.JumpChain.Hops[0].Host, "edit preserves jump chain");
+                Assert.Equal("team", store.GetGroupTree()[0].Name, "same group tree model");
+                int count = workspace.Merge(new[] { edited, new ConnectionConfig { Id = saved.Id, Name = "collision", Host = "other.test", Port = 22, Protocol = ProtocolType.SSH } });
+                Assert.Equal(0, count, "import never overwrites same id");
+                var duplicate = store.GetById(saved.Id); duplicate.Id = Guid.NewGuid().ToString();
+                duplicate.Metadata = new Dictionary<string, string> { { "autoLog", "false" }, { "cursorStyle", "Bar" } };
+                Assert.Equal(0, workspace.Merge(new[] { duplicate }), "import deduplicates semantically identical rows");
+                duplicate.Metadata["cursorStyle"] = "Underline";
+                Assert.Equal(1, workspace.Merge(new[] { duplicate }), "different advanced options must not be lost as duplicates");
+                workspace.Delete(duplicate.Id);
+                var withProxy = store.GetById(saved.Id);
+                withProxy.Proxy = new ProxyConfig { Kind = ProxyKind.Socks5, Host = "proxy.test", Port = 1080, Username = "proxy-user", Password = "PrivateProxySecret123!" };
+                store.Update(withProxy);
+                string exported = Path.Combine(root, "export.json");
+                workspace.Export(exported);
+                Assert.True(!File.ReadAllText(exported).Contains("\"password\""), "export has no password field");
+                Assert.Equal("PrivateProxySecret123!", store.GetById(saved.Id).Proxy.Password, "export leaves original proxy secret unchanged");
+                var imported = workspace.ReadImport(exported, ConnectionImportFormat.Native);
+                Assert.Equal(1, imported.Count, "native export readback");
+                Assert.Equal(2200, imported[0].Port, "native export preserves edited port");
+                File.WriteAllText(exported, "old export");
+                workspace.Export(exported);
+                Assert.Equal(1, workspace.ReadImport(exported, ConnectionImportFormat.Native).Count, "existing export is safely replaced");
+                bool sameFileRejected = false;
+                try { workspace.Export(Path.Combine(root, "connections.json")); } catch (IOException) { sameFileRejected = true; }
+                Assert.True(sameFileRejected, "export must not strip credentials from the live store");
+#if NET8_0_OR_GREATER
+                if (!OperatingSystem.IsWindows())
+                {
+                    string alias = Path.Combine(root, "store-alias.json");
+                    File.CreateSymbolicLink(alias, Path.Combine(root, "connections.json"));
+                    bool aliasRejected = false;
+                    try { workspace.Export(alias); } catch (IOException) { aliasRejected = true; }
+                    Assert.True(aliasRejected, "export rejects symbolic aliases of the live store");
+                    Directory.CreateSymbolicLink(Path.Combine(root, "linked-root"), root);
+                    aliasRejected = false;
+                    try { workspace.Export(Path.Combine(root, "linked-root", "connections.json")); } catch (IOException) { aliasRejected = true; }
+                    Assert.True(aliasRejected, "export rejects directory aliases of the live store");
+                }
+#endif
+                Assert.Equal("PrivateProxySecret123!", store.GetById(saved.Id).Proxy.Password, "export aliases never change the live secret");
+                bool rejected = false;
+                try { workspace.Merge(new[] { new ConnectionConfig { Name = "valid", Host = "valid.test", Port = 22, Protocol = ProtocolType.SSH },
+                    new ConnectionConfig { Name = "invalid", Host = "gdh2:locked", Port = 22, Protocol = ProtocolType.SSH } }); }
+                catch (ArgumentException) { rejected = true; }
+                Assert.True(rejected, "locked or malformed host rejected");
+                Assert.Equal(1, store.LoadAll().Count, "invalid batch leaves store unchanged");
+                var ungrouped = workspace.SaveSsh(new ConnectionConfig { Name = "ungrouped", Host = "root.test", Port = 22 });
+                Assert.True(workspace.GetGroupTree().Count == 2 && workspace.GetGroupTree()[1].Connections.Count == 1,
+                    "workspace includes ungrouped rows without changing classic tree contract");
+                workspace.Delete(ungrouped.Id);
+                workspace.Delete(saved.Id);
+                Assert.Equal(0, store.LoadAll().Count, "workspace delete persists");
+            }
+            finally { Directory.Delete(root, true); }
+        }
+    }
+}

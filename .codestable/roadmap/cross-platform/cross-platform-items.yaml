@@ -10,8 +10,8 @@ items:
   - slug: desktop-workspace
     description: 连接树、凭据、SFTP 与锁屏的完整工作流
     depends_on: [shared-ssh-desktop]
-    status: planned
-    feature: null
+    status: in-progress
+    feature: 2026-11-30-desktop-connections
   - slug: platform-adapters
     description: 本地 PTY、RDP、系统集成和平台打包
     depends_on: [desktop-workspace]

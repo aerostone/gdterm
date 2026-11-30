@@ -17,7 +17,7 @@ related_architecture: [ARCHITECTURE]
 ## 范围和验收
 
 1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
-2. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。尚未开始。
+2. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；首批连接管理和多标签已实现，凭据/锁定/SFTP 尚待接入。
 3. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。尚未开始。
 4. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
 

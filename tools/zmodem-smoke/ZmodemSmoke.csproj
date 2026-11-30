@@ -20,6 +20,11 @@
     <Compile Include="../../src/Gdterm.Tests/Core/L10nDictionaryTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Security/HostKeyVerificationTests.cs" />
     <Compile Include="../../src/Gdterm.Terminal/TerminalBufferExport.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Connections/ConnectionHostProtectionTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Connections/ConnectionStoreJsonTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Connections/ExternalFormatImporterTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Connections/ConnectionWorkspaceTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Connections/JsonRoundTripTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="SshRoundtrip.cs" />
     <Compile Include="SessionOperations.cs" />

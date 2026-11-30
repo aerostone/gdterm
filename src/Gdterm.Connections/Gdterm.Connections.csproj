@@ -46,6 +46,8 @@
     <Compile Include="ExternalFormatImporter.cs" />
     <Compile Include="IConnectionStore.cs" />
     <Compile Include="ConnectionStoreJson.cs" />
+    <Compile Include="ConnectionHostProtection.cs" />
+    <Compile Include="ConnectionWorkspace.cs" />
     <Compile Include="IFolderCredentialStore.cs" />
     <Compile Include="SessionStateStore.cs" />
     <Compile Include="QuickCommandStore.cs" />

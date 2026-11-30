@@ -11,7 +11,13 @@ internal static class Program
 {
     private static async Task<int> Main(string[] args)
     {
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         if (args[0] == "ssh") return SshRoundtrip.Run(args);
+        Gdterm.Tests.Connections.JsonRoundTripTests.Run();
+        Gdterm.Tests.Connections.ConnectionWorkspaceTests.Run();
+        Gdterm.Tests.Connections.ConnectionHostProtectionTests.Run();
+        Gdterm.Tests.Connections.ConnectionStoreJsonTests.Run();
+        Gdterm.Tests.Connections.ExternalFormatImporterTests.Run();
         Gdterm.Tests.Terminal.ZmodemReceiverTests.Run();
         Gdterm.Tests.Terminal.PortableDownloadTests.Run();
         Gdterm.Tests.Terminal.SessionTransferTests.Run();

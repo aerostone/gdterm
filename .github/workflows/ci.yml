@@ -72,14 +72,14 @@ jobs:
       - name: Install isolated SSH test prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-server lrzsz tmux screen xvfb openbox fonts-noto-cjk fonts-dejavu-core imagemagick libxdo3 python3-pil x11-utils
+          sudo apt-get install -y openssh-server lrzsz tmux screen xvfb openbox fonts-noto-cjk fonts-dejavu-core imagemagick libxdo3 python3-pil x11-utils dbus-x11 xdg-desktop-portal-gtk
           sudo mkdir -p /run/sshd
       - name: Build cross-platform desktop on Linux
         run: dotnet build desktop/Gdterm.Desktop/Gdterm.Desktop.csproj --nologo -v:minimal
       - name: Native terminal renderer and SSH window smoke
         run: |
           set -o pipefail
-          xvfb-run -a python3 tools/cross-platform-smoke/run.py --evidence-dir cross-platform-smoke-evidence 2>&1 | tee cross-platform-smoke.log
+          xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir cross-platform-smoke-evidence 2>&1 | tee cross-platform-smoke.log
       - name: SSH jump integration regression
         run: |
           set -o pipefail

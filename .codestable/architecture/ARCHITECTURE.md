@@ -324,3 +324,16 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 远端上传部分文件按目标路径定位并以 flock 互斥，下载部分文件绑定实际主机、uid 和源路径；断线保留，重试校验双方已有前缀后续传，主动取消删除当前未提交文件。命令模式关闭 stdin，合并 stdout/stderr 并返回退出码；取消检查包括已缓存协议输入，必须回收进程组后报告结束。sudo 通过用户主动 `sudo -v` 和逐条 `sudo -n` 系统文件命令实现，不提升 Python 或通用 shell；sudo 目录下载拒绝链接并为单个文件创建临时快照。
 
 `SessionTransferDialog` 管操作表单，`TerminalControl.Transfer.cs` 管命令闸门、实际远端身份/落点确认、进度与传输中心记录。另有 `ZmodemSender` 处理远端 rz 的 CRC16/32 位偏移兼容上传，收到 ZRINIT 后仅发送用户选择的文件。两类模式不允许键鼠协议、普通输入或另一种传输混入。真实集成测试在 `tools/zmodem-smoke/SessionOperations.cs`，Windows 表单提交/取消和布局测试在 `DialogsSmoke` 及 `UiPageCatalog`。
+
+## 现代连接工作区（2026-11-30）
+
+现代入口 `WorkspaceWindow` 组合连接树和 `SshPane` 标签，每个页面只持有自己的终端/传输/CommandGate；
+窗口持有一个 DangerousCommandDetector 和 AuditLogger，避免规则或审计文件在标签间复制。
+关闭活动标签/窗口有确认，连接握手期由原连接完成后释放，避免与 Connect 竞争 Dispose。
+隐藏终端仍处理 VT 输出，绘制定时器随视觉树挂载/摘除启停。
+
+两个 UI 同源使用 Connections 模块：`ConnectionHostProtection` 承接经典 gdh1 和旧 gdh2 解码，
+`ConnectionWorkspace` 编排原存储/导入器的编辑保留与合并去重；数据事实源仍是 ConnectionStoreJson。
+编辑只修改名称/地址/端口/用户/分组，保留已有高级配置。导入先完整验证后合并，冲突 ID 不覆盖；
+去重使用同一个序列化器的完整非 ID 数据并排序元数据键，避免不同跳板/终端设置被误删。导出先写独立副本再替换目标，现代端解析文件和目录链接，拒绝覆盖当前连接库。工作区补显示无分组条目，
+经典 GetGroupTree 原行为保持不变。自动跳板、KeePass、锁定与 SFTP UI 尚未迁移，不归入本批完成状态。

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Gdterm.Core;
+using Gdterm.Connections;
 using Gdterm.Core.Models;
 using Gdterm.Core.Security;
 using Gdterm.Logging;
@@ -19,7 +20,7 @@ using Gdterm.UI.Services;
 
 namespace Gdterm.Desktop;
 
-internal sealed class SshWindow : Window, IHostKeyPrompt
+internal sealed class SshPane : UserControl, IDisposable
 {
     private readonly TextBox host = new(), port = new() { Text = "22" }, user = new();
     private readonly TextBox password = new() { PasswordChar = '●' }, key = new();
@@ -36,13 +37,17 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
     private SessionFileTransfer transfer;
     private bool closed, connecting, choosingZmodem;
 
-    public SshWindow(string root)
+    private readonly ConnectionConfig savedConfig;
+    private Window Owner => (Window)TopLevel.GetTopLevel(this);
+    private IStorageProvider StorageProvider => TopLevel.GetTopLevel(this).StorageProvider;
+    public bool HasSession => session != null || connecting;
+
+    public SshPane(DangerousCommandDetector detector, AuditLogger audit, ConnectionConfig config = null)
     {
-        Title = "gdterm · SSH"; Width = 900; Height = 620; MinWidth = 470; MinHeight = 350;
-        string config = Path.Combine(root, "config");
-        Directory.CreateDirectory(config);
-        gate = new CommandGate(new DangerousCommandDetector(Path.Combine(config, "dangerous-commands.json")));
-        audit = new AuditLogger(Path.Combine(root, "logs"));
+        savedConfig = config;
+        if (config != null) { host.Text = config.Host; port.Text = config.Port.ToString(); user.Text = config.Username; }
+        gate = new CommandGate(detector);
+        this.audit = audit;
         login.Children.Add(new TextBlock { Text = "SSH", FontSize = 22 });
         Field(L10n.T("主机"), host); Field(L10n.T("端口"), port); Field(L10n.T("用户名"), user);
         Field(L10n.T("私钥文件（可选）"), key);
@@ -70,8 +75,7 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
         DockPanel.SetDock(actions, Dock.Top); DockPanel.SetDock(status, Dock.Bottom);
         layout.Children.Add(actions); layout.Children.Add(status); layout.Children.Add(body);
         Content = layout; body.Content = form;
-        Opened += (_, _) => host.Focus();
-        Closed += (_, _) => { closed = true; Disconnect(); audit.Dispose(); };
+        AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => { if (session == null) host.Focus(); else terminal?.Focus(); });
     }
 
     private void Field(string label, TextBox editor)
@@ -95,7 +99,12 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
         if (string.IsNullOrWhiteSpace(host.Text) || string.IsNullOrWhiteSpace(user.Text) ||
             !int.TryParse(port.Text, out int n) || n < 1 || n > 65535)
         { status.Text = L10n.T("请填写主机、端口和用户名。"); return; }
-        var config = new ConnectionConfig { Id = Guid.NewGuid().ToString(), Host = host.Text.Trim(), Port = n, Username = user.Text.Trim() };
+        if (ConnectionWorkspace.IsOpaque(host.Text) || ConnectionWorkspace.IsOpaque(user.Text))
+        { status.Text = L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。"); return; }
+        if (savedConfig?.RequiresTunnel == true)
+        { status.Text = L10n.T("现代端尚未接入自动跳板，请使用经典端或在终端手动跳转。"); return; }
+        var config = savedConfig ?? new ConnectionConfig { Id = Guid.NewGuid().ToString(), Protocol = Gdterm.Core.Enums.ProtocolType.SSH };
+        config.Host = host.Text.Trim(); config.Port = n; config.Username = user.Text.Trim();
         var credential = new CredentialPayload { Username = config.Username };
         string privateKey = key.Text?.Trim();
         string secret = password.Text;
@@ -116,7 +125,7 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
         var ssh = SshSessionFactory.Create(new TerminalEndpoint { Host = config.Host, Port = n });
         var view = new TerminalView(ssh, Confirm, msg => status.Text = msg,
             command => audit.LogCommand(config.Id, command), TerminalProfile.FromMetadata(config.Metadata));
-        session = ssh; terminal = view; connecting = true;
+        session = ssh; terminal = view; connecting = true; login.IsEnabled = false;
         ssh.ZmodemReceiveRequested += (_, _) => Dispatcher.UIThread.Post(() => PickTransferFiles(ssh, false));
         ssh.ZmodemSendRequested += (_, _) => Dispatcher.UIThread.Post(() => PickTransferFiles(ssh, true));
         ssh.Disconnected += (_, _) => Dispatcher.UIThread.Post(() => { if (session == ssh && !connecting) Disconnect(); });
@@ -134,7 +143,7 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
         }
         finally
         {
-            connecting = false;
+            connecting = false; login.IsEnabled = true;
             credential.ClearSecrets();
             if (!connected)
             {
@@ -155,26 +164,17 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
         if (!closed) { actions.IsVisible = false; body.Content = form; status.Text = L10n.T("已断开"); host.Focus(); }
     }
 
-    public HostKeyDecision Ask(HostKeyPromptInfo info)
+    public void Dispose()
     {
-        async Task<HostKeyDecision> Show()
-        {
-            var target = session;
-            if (closed || target == null) return HostKeyDecision.Reject;
-            string previous = info.Situation == HostKeySituation.Changed ? "\n" + L10n.T("原指纹：") + info.PreviousSha256Fingerprint : "";
-            int choice = await Dialogs.Choose(this, info.Situation == HostKeySituation.Changed ? L10n.T("主机密钥已更改") : L10n.T("确认主机密钥"),
-                info.Target + "\n" + info.KeyType + "  " + info.Sha256Fingerprint + previous, L10n.T("仅本次信任"), L10n.T("信任并保存"));
-            if (closed || session != target) return HostKeyDecision.Reject;
-            return choice == 2 ? HostKeyDecision.AcceptAndSave : choice == 1 ? HostKeyDecision.AcceptOnce : HostKeyDecision.Reject;
-        }
-        return Dispatcher.UIThread.InvokeAsync(Show).GetAwaiter().GetResult();
+        if (closed) return;
+        closed = true; Disconnect(); password.Text = "";
     }
 
     private async Task<bool> Confirm(string text, InputSource source)
     {
         var target = session;
         if (closed || target?.IsConnected != true) return false;
-        bool allowed = await DangerousCommandPrompt.ConfirmAsync(decision => Dialogs.ConfirmCommand(this, decision),
+        bool allowed = await DangerousCommandPrompt.ConfirmAsync(decision => Dialogs.ConfirmCommand(Owner, decision),
             message => status.Text = message, null, gate, text, source, audit, session?.Hostname);
         return allowed && !closed && session == target && target.IsConnected;
     }
@@ -211,7 +211,7 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
         selecting = true;
         try
         {
-            string path = await Dialogs.Path(this, L10n.T("下载远端文件（免安装）"), "");
+            string path = await Dialogs.Path(Owner, L10n.T("下载远端文件（免安装）"), "");
             if (string.IsNullOrWhiteSpace(path) || session != ssh || !ssh.IsConnected) return;
             string command = PortableDownloadCommand.Build(path);
             if (!await Confirm(command, InputSource.Programmatic) || session != ssh || !ssh.IsConnected) return;
@@ -245,7 +245,7 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
                 request.LocalDirectory = folders[0].TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。"));
             }
             if (closed || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
-            request.RemotePath = await Dialogs.Path(this, op == SessionTransferOperation.Upload ? L10n.T("远端目录") : L10n.T("远端文件路径"), op == SessionTransferOperation.Upload ? "." : "");
+            request.RemotePath = await Dialogs.Path(Owner, op == SessionTransferOperation.Upload ? L10n.T("远端目录") : L10n.T("远端文件路径"), op == SessionTransferOperation.Upload ? "." : "");
             if (string.IsNullOrWhiteSpace(request.RemotePath) || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
             current = ssh.PrepareFileTransfer(); transfer = current;
             string launch = current.LaunchCommand(false);
@@ -253,7 +253,7 @@ internal sealed class SshWindow : Window, IHostKeyPrompt
             ssh.SendInput(launch);
             current.Progress += (_, p) => Dispatcher.UIThread.Post(() => { if (transfer == current) status.Text = p.Path + "  " + p.Bytes + "/" + p.Total; });
             var result = await current.RunAsync(request, context => Dispatcher.UIThread.InvokeAsync(async () =>
-                session == ssh && !closed && await Dialogs.Choose(this, L10n.T("确认当前远端位置"),
+                session == ssh && !closed && await Dialogs.Choose(Owner, L10n.T("确认当前远端位置"),
                     context + "\n" + (op == SessionTransferOperation.Upload ? string.Join("\n", request.LocalPaths) + " → " + request.RemotePath : request.RemotePath + " → " + request.LocalDirectory),
                     L10n.T("确定")) == 1 && session == ssh && !closed && ssh.IsConnected).GetAwaiter().GetResult());
             if (session == ssh) status.Text = L10n.T("传输完成") + "  " + string.Join(", ", result.SavedPaths);

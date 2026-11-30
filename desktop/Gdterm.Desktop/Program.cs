@@ -23,6 +23,7 @@ internal sealed class App : Application
             Console.Error.WriteLine(error);
             return 2;
         }
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
 
@@ -45,7 +46,7 @@ internal sealed class App : Application
                 window = new TerminalShowcaseWindow();
             else
             {
-                var sshWindow = new SshWindow(root);
+                var sshWindow = new WorkspaceWindow(root);
                 SshHostKeyGuard.Configure(new KnownHostsStore(Path.Combine(root, "config", "known_hosts"),
                     Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "known_hosts")), sshWindow);
                 window = sshWindow;

@@ -71,11 +71,38 @@ namespace Gdterm.Connections
         }
 
         /// <inheritdoc/>
-        public void SaveAll(IList<ConnectionConfig> connections)
+        public void SaveAll(IList<ConnectionConfig> connections) { SaveAll(connections, true); }
+
+        internal bool UsesPath(string path)
+        {
+            // A conservative case comparison also protects the usual case-insensitive
+            // macOS volumes. Resolve directory links as well as a final file link.
+            return string.Equals(CanonicalPath(path), CanonicalPath(_filePath), StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string CanonicalPath(string path)
+        {
+            string full = Path.GetFullPath(path);
+#if NET8_0_OR_GREATER
+            string root = Path.GetPathRoot(full), current = root;
+            foreach (string part in full.Substring(root.Length).Split(new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                current = Path.Combine(current, part);
+                FileSystemInfo entry = Directory.Exists(current) ? (FileSystemInfo)new DirectoryInfo(current) : new FileInfo(current);
+                if (entry.Exists && (entry.Attributes & FileAttributes.ReparsePoint) != 0)
+                    current = entry.ResolveLinkTarget(true)?.FullName ?? throw new IOException("Cannot resolve export path.");
+            }
+            return current;
+#else
+            return full;
+#endif
+        }
+
+        internal void SaveAll(IList<ConnectionConfig> connections, bool includeSecrets)
         {
             lock (_fileLock)
             {
-                var json = SerializeConnections(connections);
+                var json = SerializeConnections(connections, true, includeSecrets);
                 var dir = Path.GetDirectoryName(_filePath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
@@ -177,7 +204,7 @@ namespace Gdterm.Connections
 
         // ---- JSON 序列化（手动实现，不依赖外部库） ----
 
-        private string SerializeConnections(IList<ConnectionConfig> connections)
+        internal static string SerializeConnections(IList<ConnectionConfig> connections, bool includeIdentity = true, bool includeSecrets = true)
         {
             var sb = new StringBuilder();
             sb.AppendLine("{");
@@ -188,7 +215,7 @@ namespace Gdterm.Connections
             {
                 var c = connections[i];
                 sb.Append("    {");
-                sb.Append($"\"id\": \"{Escape(c.Id)}\", ");
+                sb.Append($"\"id\": \"{Escape(includeIdentity ? c.Id : "")}\", ");
                 sb.Append($"\"name\": \"{Escape(c.Name)}\", ");
                 sb.Append($"\"protocol\": \"{c.Protocol}\", ");
                 sb.Append($"\"host\": \"{Escape(ProtectField(c.Host))}\", ");
@@ -213,7 +240,7 @@ namespace Gdterm.Connections
                 if (c.Proxy != null && c.Proxy.Kind != Gdterm.Core.Models.ProxyKind.None)
                 {
                     sb.Append(", \"proxy\": ");
-                    SerializeProxy(sb, c.Proxy);
+                    SerializeProxy(sb, c.Proxy, includeSecrets);
                 }
 
                 if (c.Serial != null)
@@ -226,7 +253,7 @@ namespace Gdterm.Connections
                 {
                     sb.Append(", \"metadata\": {");
                     var first = true;
-                    foreach (var kv in c.Metadata)
+                    foreach (var kv in c.Metadata.OrderBy(kv => kv.Key, StringComparer.Ordinal))
                     {
                         if (!first) sb.Append(", ");
                         sb.Append($"\"{Escape(kv.Key)}\": \"{Escape(kv.Value)}\"");
@@ -244,7 +271,7 @@ namespace Gdterm.Connections
             return sb.ToString();
         }
 
-        private void SerializeJumpChain(StringBuilder sb, JumpChainConfig chain)
+        private static void SerializeJumpChain(StringBuilder sb, JumpChainConfig chain)
         {
             sb.Append("{\"hops\": [");
             if (chain.Hops != null)
@@ -259,23 +286,23 @@ namespace Gdterm.Connections
             sb.Append("]}");
         }
 
-        private void SerializeProxy(StringBuilder sb, Gdterm.Core.Models.ProxyConfig proxy)
+        private static void SerializeProxy(StringBuilder sb, Gdterm.Core.Models.ProxyConfig proxy, bool includeSecrets)
         {
             sb.Append("{");
             sb.Append("\"kind\": \"" + proxy.Kind + "\", ");
             sb.Append("\"host\": \"" + Escape(ProtectField(proxy.Host)) + "\", ");
             sb.Append("\"port\": " + proxy.Port + ", ");
-            sb.Append("\"username\": \"" + Escape(ProtectField(proxy.Username)) + "\", ");
-            sb.Append("\"password\": \"" + Escape(ProtectField(proxy.Password)) + "\"");
+            sb.Append("\"username\": \"" + Escape(ProtectField(proxy.Username)) + "\"");
+            if (includeSecrets) sb.Append(", \"password\": \"" + Escape(ProtectField(proxy.Password)) + "\"");
             sb.Append("}");
         }
 
-        private void SerializeTunnel(StringBuilder sb, TunnelConfig tunnel)
+        private static void SerializeTunnel(StringBuilder sb, TunnelConfig tunnel)
         {
             sb.Append($"{{\"type\": \"{tunnel.Type}\", \"localPort\": {tunnel.LocalPort}, \"remoteHost\": \"{Escape(tunnel.RemoteHost)}\", \"remotePort\": {tunnel.RemotePort}}}");
         }
 
-        private void SerializeSerial(StringBuilder sb, SerialConfig serial)
+        private static void SerializeSerial(StringBuilder sb, SerialConfig serial)
         {
             sb.Append("{");
             sb.Append($"\"portName\": \"{Escape(serial.PortName)}\", ");
@@ -287,7 +314,7 @@ namespace Gdterm.Connections
             sb.Append("}");
         }
 
-        private string Escape(string value)
+        private static string Escape(string value)
         {
             if (value == null) return "";
             // 审计 F1：统一转义契约（含 \n \r \t 与其余控制符），不再只转 \\ 和 "

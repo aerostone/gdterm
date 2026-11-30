@@ -5,6 +5,7 @@
     <ProductSource>$(MSBuildThisFileDirectory)../../src</ProductSource>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="$(ProductSource)/Gdterm.Connections/*.cs" />
     <InternalsVisibleTo Include="ZmodemSmoke" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalEndpoint.cs;$(ProductSource)/Gdterm.Terminal/SshSessionFactory.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Security/CommandGate.cs;$(ProductSource)/Gdterm.Security/InputSource.cs;$(ProductSource)/Gdterm.Security/DangerousCommandDetector.cs" />

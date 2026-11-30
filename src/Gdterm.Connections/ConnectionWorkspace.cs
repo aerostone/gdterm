@@ -1,0 +1,118 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.IO;
+using Gdterm.Core;
+using Gdterm.Core.Enums;
+using Gdterm.Core.Models;
+
+namespace Gdterm.Connections
+{
+    public enum ConnectionImportFormat { Native, Xshell, MobaXterm, WindTerm }
+
+    /// <summary>Connection editing and import rules, independent of either desktop toolkit.</summary>
+    public sealed class ConnectionWorkspace
+    {
+        private readonly IConnectionStore _store;
+        public ConnectionWorkspace(IConnectionStore store) { _store = store ?? throw new ArgumentNullException(nameof(store)); }
+        public IList<ConnectionConfig> LoadAll() { return _store.LoadAll(); }
+        public IList<GroupNode> GetGroupTree()
+        {
+            var groups = _store.GetGroupTree().ToList();
+            var ungrouped = _store.LoadAll().Where(c => string.IsNullOrWhiteSpace(c.GroupPath) || c.GroupPath.Trim('/').Length == 0).ToList();
+            if (ungrouped.Count > 0) groups.Add(new GroupNode { Name = "", FullPath = "", Connections = ungrouped });
+            return groups;
+        }
+        public void Delete(string id) { _store.Delete(id); }
+
+        public ConnectionConfig SaveSsh(ConnectionConfig draft)
+        {
+            if (draft == null) throw new ArgumentNullException(nameof(draft));
+            var saved = string.IsNullOrEmpty(draft.Id) ? new ConnectionConfig { Protocol = ProtocolType.SSH } : _store.GetById(draft.Id);
+            if (saved == null) throw new KeyNotFoundException(L10n.T("连接已不存在，请刷新后重试。"));
+            if (saved.Protocol != ProtocolType.SSH) throw new ArgumentException(L10n.T("此编辑器仅支持 SSH；其他协议的导入配置会保留。"));
+            // Read a separate object from the store, preserving fields outside this editor.
+            saved.Name = draft.Name?.Trim(); saved.Host = draft.Host?.Trim(); saved.Port = draft.Port;
+            saved.Username = draft.Username?.Trim(); saved.GroupPath = draft.GroupPath?.Trim().Trim('/');
+            Validate(saved);
+            if (string.IsNullOrEmpty(saved.Id)) return _store.Add(saved);
+            _store.Update(saved);
+            return saved;
+        }
+
+        public IList<ConnectionConfig> ReadImport(string path, ConnectionImportFormat format)
+        {
+            IList<ConnectionConfig> rows;
+            switch (format)
+            {
+                case ConnectionImportFormat.Native: rows = new ConnectionStoreJson(path).LoadAll(); break;
+                case ConnectionImportFormat.Xshell: rows = ExternalFormatImporter.ImportXshell(path); break;
+                case ConnectionImportFormat.MobaXterm: rows = ExternalFormatImporter.ImportMobaXterm(path); break;
+                case ConnectionImportFormat.WindTerm: rows = ExternalFormatImporter.ImportWindTerm(path); break;
+                default: throw new ArgumentOutOfRangeException(nameof(format));
+            }
+            foreach (var row in rows) Validate(row);
+            return rows;
+        }
+
+        public int Merge(IList<ConnectionConfig> imported)
+        {
+            if (imported == null) throw new ArgumentNullException(nameof(imported));
+            // Validate the complete batch before any write or modification.
+            foreach (var row in imported) Validate(row);
+            var all = _store.LoadAll().ToList();
+            var ids = new HashSet<string>(all.Where(c => !string.IsNullOrEmpty(c.Id)).Select(c => c.Id), StringComparer.Ordinal);
+            var content = new HashSet<string>(all.Select(Signature), StringComparer.Ordinal);
+            int added = 0;
+            foreach (var row in imported)
+            {
+                if ((!string.IsNullOrEmpty(row.Id) && ids.Contains(row.Id)) || !content.Add(Signature(row))) continue;
+                if (string.IsNullOrEmpty(row.Id)) row.Id = Guid.NewGuid().ToString();
+                ids.Add(row.Id); all.Add(row); added++;
+            }
+            if (added > 0) _store.SaveAll(all);
+            return added;
+        }
+
+        public void Export(string path)
+        {
+            path = Path.GetFullPath(path);
+            if (_store is ConnectionStoreJson store && store.UsesPath(path))
+                throw new IOException(L10n.T("请导出到其他文件，不能覆盖当前连接库。"));
+            string directory = Path.GetDirectoryName(path);
+            Directory.CreateDirectory(directory);
+            string temporary = Path.Combine(directory, ".gdterm-export-" + Guid.NewGuid().ToString("N") + ".tmp");
+            try
+            {
+                new ConnectionStoreJson(temporary).SaveAll(_store.LoadAll(), false);
+                // Replace the directory entry, rather than truncating a possible
+                // hard link to the live store. Failed exports leave the old file intact.
+                if (File.Exists(path)) File.Replace(temporary, path, null);
+                else File.Move(temporary, path);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        }
+
+        public static bool IsOpaque(string value)
+        {
+            return value != null && (value.StartsWith("gdh1:", StringComparison.Ordinal) || value.StartsWith("gdh2:", StringComparison.Ordinal));
+        }
+
+        private static void Validate(ConnectionConfig row)
+        {
+            if (row == null || !Enum.IsDefined(typeof(ProtocolType), row.Protocol)) throw new ArgumentException(L10n.T("连接配置无效。"));
+            if (string.IsNullOrWhiteSpace(row.Name) || HasControl(row.Name) || HasControl(row.GroupPath))
+                throw new ArgumentException(L10n.T("请填写有效的连接名称和分组。"));
+            if (row.Protocol == ProtocolType.Serial) return;
+            if (string.IsNullOrWhiteSpace(row.Host) || HasControl(row.Host) || HasControl(row.Username) || row.Port < 1 || row.Port > 65535)
+                throw new ArgumentException(L10n.T("请填写主机、端口和用户名。"));
+            if (IsOpaque(row.Host) || IsOpaque(row.Username))
+                throw new ArgumentException(L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。"));
+        }
+        private static bool HasControl(string text) { return text != null && text.Any(char.IsControl); }
+        private static string Signature(ConnectionConfig row)
+        {
+            return ConnectionStoreJson.SerializeConnections(new[] { row }, false);
+        }
+    }
+}
