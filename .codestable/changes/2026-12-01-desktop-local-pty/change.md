@@ -74,6 +74,7 @@ contract:
 - 上包路由/完整传输恢复的最终e430f16 CI五项success，已在独立工作树验收和归档检查退出0，不用本包结果替代。
 - 最终完整原生回归 `/tmp/gdterm-pty-all3/result.json` 的 all suite 退出0：SSH、私钥、两跳、SFTP、完整传输、旧库恢复、本地PTY和原生选择器锁定全部通过；仓内证据见 `native-ui-result.json`。人工查看本地页与最小窗口截图，普通换行、光标位置和操作栏留白正常。
 - 最终真实PTY契约 `/tmp/gdterm-pty-final-platform.log` 退出0。实现门禁与共享/现代构建已通过；接下来以本包提交运行三OS CI，不能用上一包结果替代。
+- f3521dd / run 46538745983：Linux矩阵成功；macOS的Ctrl+C夹具以分号命令列表是否中止判断中断，错误耦合不同shell的列表语义，改用 `sleep 20 && ...` 的成功标记并等待前台启动。Windows全部PTY断言已通过，但退出后的目录删除遇到异步作业进程清理；加入5秒上限的目录释放检查，超限仍失败，不能把断言全过视为命令成功。Linux同夹具 `/tmp/gdterm-pty-cross-shell.log` 退出0，下一提交再次核验两平台。
 
 ## 遗留事项
 
