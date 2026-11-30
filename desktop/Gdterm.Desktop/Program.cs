@@ -24,6 +24,8 @@ internal sealed class App : Application
             return 2;
         }
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        Gdterm.Terminal.Diagnostics.TerminalLog.Initialize((source, message) =>
+            Console.Error.WriteLine(source + ": " + message));
         using var clipboardBootstrap = X11ClipboardBootstrap.Open();
         return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
     }
