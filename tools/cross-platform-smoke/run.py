@@ -164,14 +164,14 @@ def accept_file_picker(xdo, window, title):
                 raise
 
 
-def launch_app(data_dir, home, log_path, *arguments):
+def launch_app(data_dir, home, log_path, *arguments, password="DesktopSmoke!43859", auto_unlock=True):
     command = [DOTNET, str(ROOT / "desktop/Gdterm.Desktop/bin/Debug/net10.0/Gdterm.Desktop.dll"),
                "--data-dir", str(data_dir), "--language", "en", *arguments]
     log = log_path.open("wb")
     process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
-    if "--ui-smoke" not in arguments:
+    if "--ui-smoke" not in arguments and auto_unlock:
         try:
-            unlock_workspace(data_dir, log_path.parent)
+            unlock_workspace(data_dir, log_path.parent, password)
         except Exception:
             process.terminate()
             process.wait(timeout=10)
@@ -180,17 +180,17 @@ def launch_app(data_dir, home, log_path, *arguments):
     return process, log
 
 
-def unlock_workspace(data, evidence):
+def unlock_workspace(data, evidence, password="DesktopSmoke!43859"):
     window, _ = wait_window("gdterm", 20)
     xdo = Xdo()
     xdo.focus(window)
     time.sleep(.6)
-    first = not (data / "master-password.ini").exists()
+    first = not (data / "master-password.ini").exists() and not (data / "gdterm.kdbx").exists()
     subprocess.run(["import", "-window", "root", str(evidence / (data.name + "-locked.png"))], check=True, timeout=10)
-    xdo.type(window, "DesktopSmoke!43859")
+    xdo.type(window, password)
     if first:
         xdo.key(window, "Tab")
-        xdo.type(window, "DesktopSmoke!43859")
+        xdo.type(window, password)
     xdo.key(window, "Return")
     deadline = time.monotonic() + 12
     while time.monotonic() < deadline:
@@ -766,7 +766,7 @@ def main():
         raise RuntimeError("DISPLAY is required; run under xvfb-run")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-dir", type=pathlib.Path, default=ROOT / "cross-platform-smoke-evidence")
-    parser.add_argument("--suite", choices=("all", "secure", "workflows"), default="all")
+    parser.add_argument("--suite", choices=("all", "secure", "workflows", "routes", "recovery"), default="all")
     options = parser.parse_args()
     evidence = options.evidence_dir.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -801,8 +801,12 @@ def main():
                 ssh = connect_through_window(evidence, fixture, home) if options.suite == "all" else None
                 logon = check_logon_script(evidence, fixture, home) if options.suite == "all" else None
                 import secure
-                secure_result = secure.check(sys.modules[__name__], evidence, fixture, home) if options.suite != "workflows" else None
+                secure_result = secure.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "secure") else None
                 import workflows
+                import recovery
+                recovery_result = recovery.check(sys.modules[__name__], evidence, home) if options.suite in ("all", "recovery") else None
+                import routes
+                route_result = routes.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "routes") else None
                 workflows_result = workflows.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "workflows") else None
             except Exception:
                 server_log.flush()
@@ -822,7 +826,7 @@ def main():
             result = {"passed": True, "suite": options.suite, "build_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                       "build_artifacts_sha256": {name: hashlib.sha256((dll.parent / name).read_bytes()).hexdigest()
                                                  for name in ("Gdterm.Desktop.dll", "Gdterm.Shared.dll")},
-                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "data_root_isolated": True,
+                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "route_transfer": route_result, "legacy_recovery": recovery_result, "data_root_isolated": True,
                       "operating_system_ui_input": "X11 keyboard events through libxdo"}
             (evidence / "result.json").write_text(json.dumps(result, indent=2) + "\n")
             print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)

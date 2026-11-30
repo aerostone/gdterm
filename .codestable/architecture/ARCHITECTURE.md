@@ -378,3 +378,11 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 - `LocalToolProcess` 并发读取双管道、30秒上限和取消；时间、证书、软件源按目标能力探测，权限失败向上返回。工具临时 SFTP 取消不销毁原终端连接。
 - `TerminalBufferWindow` 取得同源 VT 历史快照，使用 TerminalSearchEngine/TerminalBufferExport；正则搜索有时间及结果数限制。
 - `Platform/X11ClipboardBootstrap` 在框架初始化前创建标准 atoms，补偿 Avalonia 11.3.10 仅缓存现有 atoms 的行为；此适配不进入共享业务层。
+
+
+### 现代高级路由与传输（2026-12-01）
+
+`ConnectionWorkspace.SaveSsh` 通过显式 updateRoute 验证和克隆高级路由，默认保持未显示字段。`RouteEditor`/跳板子窗口只编辑草稿；外层连接保存才持久化。临时目标凭据也调用共享 CredentialResolver.PopulateHopCredentials，避免覆盖独立的跳板认证。
+`SessionTransferEditor` 只收集本机/远端位置、命令和单次 sudo；SshPane 仍沿唯一 PrepareFileTransfer/LaunchCommand/RunAsync/FinishFileTransfer，实际远端确认后执行。UI 显示命令退出码，文件取消/暂停遵循共享清理/续传规则。本机路径可输入绝对路径，原生选择器取消不改变草稿。
+`MasterPasswordRecovery` 用 KeePassService.OpenExistingAsync 验证旧库后生成共享哈希配置。两个宿主的启动界面分别适配，不能用新密码接管已有库。恢复用 existing-only KeePassService，不因文件消失自动创建；现代宿主通过 revision 拒绝重锁或关闭前的旧结果。
+VT 不支持的 OSC metadata 在预处理层消费，避免第三方库解析状态吞掉正常输出；诊断仅记录长度/网格，不记录终端正文。

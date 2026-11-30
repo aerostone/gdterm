@@ -54,6 +54,16 @@ namespace Gdterm.Core
         public static readonly Dictionary<string, string> En =
             new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["跳板配置无效，请检查主机、端口和凭据。"] = "Invalid jump host configuration; check the host, port and credential.",
+            ["代理配置无效，请检查地址、端口和认证信息。"] = "Invalid proxy configuration; check its address, port and credentials.",
+            ["SSH 路由"] = "SSH routing",
+            ["本机文件或目录（每行一个路径）："] = "Local files or directories (one path per line):",
+            ["本机文件或目录不存在。"] = "The local file or directory does not exist.",
+            ["请填写本机绝对路径。"] = "Enter an absolute local path.",
+            ["请输入已有密码库的主密码以恢复配置。"] = "Enter the existing vault's master password to restore its configuration.",
+            ["跳板按顺序连接；凭据请先在凭据管理中保存。"] = "Jump hosts connect in order. Save their credentials in Credentials first.",
+            ["暂停传输"] = "Pause transfer",
+            ["代理"] = "Proxy",
             ["Linux 系统证书安装仅支持信任根证书；个人证书请配置到对应应用。"] = "Linux system installation supports trusted root certificates. Configure personal certificates in the application that uses them.",
             ["未找到系统证书信任更新工具。"] = "No system certificate trust update tool was found.",
             ["需要 ntpdate 或 chronyd，且同步时间需要系统权限。"] = "ntpdate or chronyd is required. Updating system time requires system privileges.",

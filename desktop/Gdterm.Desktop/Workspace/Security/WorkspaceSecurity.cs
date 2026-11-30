@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
+using System.Threading;
 using Avalonia.Threading;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -17,15 +18,17 @@ namespace Gdterm.Desktop;
 internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
 {
     private readonly string root;
-    private readonly SecurityManager manager;
+    private SecurityManager manager;
     private readonly SessionLockWorkflow workflow;
     private readonly Action clear;
     private bool disposed, unlocking;
+    private int revision;
     public KeePassService Vault { get; }
     public CredentialResolver Credentials { get; }
     public FolderCredentialStoreJson Folders { get; }
     public bool IsLocked => disposed || manager.IsLocked || workflow.IsLocked;
     public bool IsFirstUse { get; private set; }
+    public bool IsRecoveringExistingVault { get; private set; }
     public string ConfigurationError { get; }
     public event Action Changed;
 
@@ -36,23 +39,31 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
         try { config = MasterPasswordStore.Load(root); }
         catch (Exception ex) { ConfigurationError = ex.Message; }
         IsFirstUse = config == null;
-        manager = new SecurityManager(TimeSpan.FromMinutes(10), config);
-        Vault = new KeePassService(Path.Combine(root, "gdterm.kdbx"));
+        IsRecoveringExistingVault = IsFirstUse && File.Exists(Path.Combine(root, "gdterm.kdbx"));
+        manager = CreateManager(config);
+        Vault = new KeePassService(Path.Combine(root, "gdterm.kdbx"), !IsRecoveringExistingVault);
         Folders = new FolderCredentialStoreJson(Path.Combine(root, "folder-credentials.json"));
         Credentials = new CredentialResolver(Vault, Folders);
         workflow = new SessionLockWorkflow(Vault, this, audit);
-        manager.LockStateChanged += (_, e) => {
+    }
+
+    private SecurityManager CreateManager(Gdterm.Security.Models.MasterPasswordConfig config)
+    {
+        var result = new SecurityManager(TimeSpan.FromMinutes(10), config);
+        result.LockStateChanged += (_, e) => {
             if (e.IsLocked)
             {
+                Interlocked.Increment(ref revision);
                 workflow.Lock(e.Reason);
                 Dispatcher.UIThread.Post(() => { if (!disposed) Changed?.Invoke(); });
             }
         };
+        return result;
     }
 
     public string MasterPassword => manager.GetMasterPassword();
     public void Activity() { if (!disposed) manager.ResetIdleTimer(); }
-    public void Lock() { if (!disposed) manager.LockNow(); }
+    public void Lock() { if (!disposed) { Interlocked.Increment(ref revision); workflow.Lock("manual"); manager.LockNow(); Changed?.Invoke(); } }
     public void Track(Window window)
     {
         window.AddHandler(InputElement.KeyDownEvent, (_, e) => {
@@ -67,9 +78,17 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
     {
         if (disposed || unlocking || ConfigurationError != null) return false;
         unlocking = true;
+        int ticket = Volatile.Read(ref revision);
         try
         {
-            if (IsFirstUse)
+            if (IsRecoveringExistingVault)
+            {
+                var restored = await Task.Run(() => MasterPasswordRecovery.VerifyExistingVaultAsync(Path.Combine(root, "gdterm.kdbx"), password));
+                if (disposed || ticket != Volatile.Read(ref revision) || restored == null) return false;
+                var replacement = CreateManager(restored);
+                manager.Dispose(); manager = replacement;
+            }
+            else if (IsFirstUse)
             {
                 var violations = SecurityManager.ValidatePasswordStrength(password);
                 if (violations.Count > 0) throw new ArgumentException(string.Join("\n", violations));
@@ -77,11 +96,11 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
             // Validate the hash before attempting to create a missing database.
             if (!IsFirstUse && !manager.VerifyMasterPassword(password)) return false;
             bool opened = await Task.Run(() => workflow.UnlockAsync(password, "desktop"));
-            if (disposed || !opened) return false;
+            if (disposed || ticket != Volatile.Read(ref revision) || !opened) { workflow.Lock("stale-unlock"); return false; }
             if (!manager.Unlock(password)) { workflow.Lock("rejected"); return false; }
             try { MasterPasswordStore.Save(root, manager.GetPasswordConfig()); }
             catch { manager.LockNow(); throw; }
-            IsFirstUse = false; Activity(); Changed?.Invoke(); return true;
+            IsFirstUse = IsRecoveringExistingVault = false; Activity(); Changed?.Invoke(); return true;
         }
         catch { workflow.Lock("unlock-failed"); manager.LockNow(); throw; }
         finally { password = null; unlocking = false; }
@@ -96,6 +115,6 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
     public void Dispose()
     {
         if (disposed) return;
-        disposed = true; workflow.Lock("shutdown"); manager.Dispose(); Vault.Dispose();
+        disposed = true; Interlocked.Increment(ref revision); workflow.Lock("shutdown"); manager.Dispose(); Vault.Dispose();
     }
 }

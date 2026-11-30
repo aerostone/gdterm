@@ -5,6 +5,8 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
@@ -39,6 +41,7 @@ internal sealed class SshPane : UserControl, IDisposable
     private TerminalSession session;
     private TerminalView terminal;
     private SessionFileTransfer transfer;
+    private SessionTransferOperation transferOperation;
     private TunnelManager tunnel;
     private bool closed, connecting, choosingZmodem;
 
@@ -89,6 +92,8 @@ internal sealed class SshPane : UserControl, IDisposable
         Add(login, L10n.T("连接到主机"), Connect);
         Add(actions, L10n.T("上传"), () => Transfer(SessionTransferOperation.Upload));
         Add(actions, L10n.T("下载"), () => Transfer(SessionTransferOperation.Download));
+        Add(actions, L10n.T("保存命令完整输出"), () => Transfer(SessionTransferOperation.Command));
+        Add(actions, L10n.T("暂停传输"), () => { if (transfer != null && transferOperation != SessionTransferOperation.Command) transfer.Cancel(true); return Task.CompletedTask; });
         Add(actions, L10n.T("免安装下载"), DownloadRemote);
         Add(actions, L10n.T("搜索/导出缓冲"), ShowBuffer);
         Add(actions, L10n.T("取消传输"), () => {
@@ -102,6 +107,14 @@ internal sealed class SshPane : UserControl, IDisposable
         DockPanel.SetDock(actions, Dock.Top); DockPanel.SetDock(status, Dock.Bottom);
         layout.Children.Add(actions); layout.Children.Add(status); layout.Children.Add(body);
         Content = layout; body.Content = form;
+        AddHandler(InputElement.KeyDownEvent, async (_, e) => {
+            if (!Allowed || e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Alt)) return;
+            SessionTransferOperation? operation = e.Key == Key.U ? SessionTransferOperation.Upload :
+                e.Key == Key.D ? SessionTransferOperation.Download : e.Key == Key.E ? SessionTransferOperation.Command : null;
+            if (operation == null) return;
+            e.Handled = true;
+            try { await Transfer(operation.Value); } catch (Exception ex) { status.Text = ex.Message; }
+        }, RoutingStrategies.Tunnel);
         AttachedToVisualTree += (_, _) => Dispatcher.UIThread.Post(() => { if (session == null) host.Focus(); else terminal?.Focus(); });
     }
 
@@ -134,7 +147,11 @@ internal sealed class SshPane : UserControl, IDisposable
         password.Text = "";
         CredentialPayload credential;
         try { credential = string.IsNullOrEmpty(secret) && string.IsNullOrWhiteSpace(key.Text) ? security?.Credentials.Resolve(config) : null;
-            credential ??= CredentialResolver.CreateRuntimeCredential(config.Username, secret, key.Text); }
+            if (credential == null)
+            {
+                credential = CredentialResolver.CreateRuntimeCredential(config.Username, secret, key.Text);
+                security?.Credentials.PopulateHopCredentials(config, credential);
+            } }
         finally { secret = null; }
         if (string.IsNullOrWhiteSpace(credential.Username))
         { credential.ClearSecrets(); status.Text = L10n.T("请填写主机、端口和用户名。"); return; }
@@ -241,7 +258,10 @@ internal sealed class SshPane : UserControl, IDisposable
             }
             else
             {
-                var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L10n.T("选择下载目录") });
+                var start = await StorageProvider.TryGetFolderFromPathAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+                if (!Allowed || session != ssh || !ssh.IsZmodemReceivePending) return;
+                var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions {
+                    Title = L10n.T("选择下载目录"), SuggestedStartLocation = start });
                 if (!Allowed || session != ssh || !ssh.IsZmodemReceivePending) return;
                 if (folders.Count > 0 && folders[0].TryGetLocalPath() is string dir) { ssh.StartZmodemReceive(dir); return; }
             }
@@ -278,34 +298,29 @@ internal sealed class SshPane : UserControl, IDisposable
         SessionFileTransfer current = null;
         try
         {
-            var request = new SessionTransferRequest { Operation = op };
-            if (op == SessionTransferOperation.Upload)
+            var choice = await SessionTransferEditor.Show(Owner, op, security);
+            if (!Allowed || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving || choice == null) return;
+            if (choice.AuthenticateSudo)
             {
-                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = L10n.T("上传") });
-                if (files.Count == 0) return;
-                request.LocalPaths = files.Select(f => f.TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。"))).ToArray();
+                if (await Confirm("sudo -v\r", InputSource.Programmatic) && Allowed && session == ssh && ssh.IsConnected) ssh.SendInput("sudo -v\r");
+                return;
             }
-            else
-            {
-                var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L10n.T("选择下载目录") });
-                if (folders.Count == 0) return;
-                request.LocalDirectory = folders[0].TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。"));
-            }
-            if (!Allowed || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
-            request.RemotePath = await Dialogs.Path(Owner, op == SessionTransferOperation.Upload ? L10n.T("远端目录") : L10n.T("远端文件路径"), op == SessionTransferOperation.Upload ? "." : "");
-            if (string.IsNullOrWhiteSpace(request.RemotePath) || !Allowed || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
-            current = ssh.PrepareFileTransfer(); transfer = current;
-            string launch = current.LaunchCommand(false);
+            var request = choice.Request; if (request == null) return;
+            if (op == SessionTransferOperation.Command && (!await Confirm(request.Command, InputSource.Programmatic) || !Allowed || session != ssh || !ssh.IsConnected)) return;
+            current = ssh.PrepareFileTransfer(); transfer = current; transferOperation = op;
+            string launch = current.LaunchCommand(request.UseSudo);
             if (!await Confirm(launch, InputSource.Programmatic) || !Allowed || session != ssh || !ssh.IsConnected) return;
             ssh.SendInput(launch);
             current.Progress += (_, p) => Dispatcher.UIThread.Post(() => { if (transfer == current) status.Text = p.Path + "  " + p.Bytes + "/" + p.Total; });
             var result = await current.RunAsync(request, context => Dispatcher.UIThread.InvokeAsync(async () =>
                 session == ssh && Allowed && await Dialogs.Choose(Owner, L10n.T("确认当前远端位置"),
-                    context + "\n" + (op == SessionTransferOperation.Upload ? string.Join("\n", request.LocalPaths) + " → " + request.RemotePath : request.RemotePath + " → " + request.LocalDirectory),
+                    context + "\n" + (op == SessionTransferOperation.Upload ? string.Join("\n", request.LocalPaths) + " → " + request.RemotePath : (op == SessionTransferOperation.Command ? request.Command : request.RemotePath) + " → " + request.LocalDirectory) + (request.UseSudo ? "\n" + L10n.T("使用 sudo 权限（仅本次操作）") : ""),
                     L10n.T("确定")) == 1 && session == ssh && Allowed && ssh.IsConnected).GetAwaiter().GetResult());
-            if (session == ssh) status.Text = L10n.T("传输完成") + "  " + string.Join(", ", result.SavedPaths);
+            if (Allowed && session == ssh) status.Text = (op == SessionTransferOperation.Command
+                ? L10n.Tf("命令退出码：{0}", result.CommandExitCode) : L10n.T("传输完成")) + "  " + string.Join(", ", result.SavedPaths);
         }
-        catch (OperationCanceledException) { if (session == ssh) status.Text = L10n.T("已取消"); }
+        catch (OperationCanceledException) { if (Allowed && session == ssh) status.Text = current?.KeepsPartialOnCancel == true && op != SessionTransferOperation.Command
+                ? L10n.T("已暂停；部分文件已保留，可在相同主机和目录重试续传。") : L10n.T("已取消；未完成文件已清理。已完成文件保留。"); }
         finally
         {
             if (current != null) ssh.FinishFileTransfer(current);

@@ -84,9 +84,9 @@ namespace Gdterm.ApplicationServices
             }
         }
 
-        private void PopulateHopCredentials(ConnectionConfig config, CredentialPayload credential)
+        public void PopulateHopCredentials(ConnectionConfig config, CredentialPayload credential)
         {
-            if (credential == null || config?.JumpChain?.Hops == null) return;
+            if (credential == null || config?.JumpChain?.Hops == null || _keepass?.IsUnlocked != true) return;
             Dictionary<string, string> pwdMap = null;
             Dictionary<string, byte[]> keyMap = null;
             Dictionary<string, string> ppMap = null;

@@ -13,12 +13,12 @@ namespace Gdterm.Tests.ApplicationServices
         public static int Run(string[] args)
         {
             if (args.Length != 3) return 2;
-            const string password = "InteropFixture!372648";
+            string password = args[1] == "write-weak" ? "old" : "InteropFixture!372648";
             string path = Path.GetFullPath(args[2]);
             var attachment = Encoding.UTF8.GetBytes("跨运行时私钥附件\r\ninterop attachment");
             using (var vault = new KeePassService(path))
             {
-                if (args[1] == "write")
+                if (args[1] == "write" || args[1] == "write-weak")
                 {
                     if (File.Exists(path)) throw new IOException("Fixture refuses to overwrite an existing vault.");
                     if (!vault.EnsureDatabaseAsync(password).GetAwaiter().GetResult()) return 1;

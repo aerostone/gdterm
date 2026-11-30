@@ -3,7 +3,7 @@ doc_type: roadmap
 slug: cross-platform
 status: active
 created: 2026-11-30
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-01
 tags: [desktop, compatibility, shared-core]
 related_requirements: []
 related_architecture: [ARCHITECTURE]
@@ -18,7 +18,7 @@ related_architecture: [ARCHITECTURE]
 
 1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
 2. **shared-application-boundaries**：共享凭据/锁定/登录脚本流程，工具执行与面板分离，Windows 凭据/输入适配隔离。本切片已完成，本地编译/共享契约/原生 SSH 回归通过。
-3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读已通过 Windows CI；现代终端设置、脚本编辑、六工具与缓冲界面已接入，正在完成原生回归。高级连接/完整传输表单、宏和日志等工作区仍需迁移。
+3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读已通过 Windows CI；现代终端设置、脚本编辑、六工具与缓冲界面已通过完整原生回归及远端 CI。高级连接/完整传输表单和旧库恢复已实现并通过本机回归，等待本切片 CI；宏和日志等工作区仍需迁移。
 4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。尚未开始。
 5. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
 
@@ -46,3 +46,5 @@ related_architecture: [ARCHITECTURE]
 三 OS CI 矩阵已配置但未远端运行；Win7/macOS 真机和完整工作区按后续项验收。
 
 2026-11-30：共享应用层切片完成；两运行时各 604 条断言、14 工程 net462 编译检查、Linux 真实 SSH 登录脚本与工作区回归通过。完整工作区和平台真机验收保持未完成。
+
+2026-12-01：会话辅助工作流与 OSC shell 标记修复通过 8b63868 的全部五个 CI 任务；高级路由/完整传输及旧库恢复本地验证通过，后续平台适配与全部工作区保持未完成。

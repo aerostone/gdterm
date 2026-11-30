@@ -22,6 +22,7 @@ namespace Gdterm.KeePass
     public class KeePassService : IKeePassService
     {
         private readonly string _databasePath;
+        private readonly bool _createIfMissing;
         private readonly PasswordStrengthValidator _validator;
         private PwDatabase _database;
         private bool _disposed;
@@ -37,16 +38,28 @@ namespace Gdterm.KeePass
 
         public bool IsUnlocked { get { lock (_sync) return _database?.IsOpen == true; } }
 
-        public KeePassService(string databasePath)
+        public KeePassService(string databasePath, bool createIfMissing = true)
         {
             if (string.IsNullOrEmpty(databasePath))
                 throw new ArgumentNullException(nameof(databasePath));
 
             _databasePath = databasePath;
+            _createIfMissing = createIfMissing;
             _validator = new PasswordStrengthValidator();
         }
 
         public Task<bool> UnlockAsync(string masterPassword)
+        {
+            return OpenAsync(masterPassword, _createIfMissing);
+        }
+
+        /// <summary>Verify an existing vault without creating a missing database.</summary>
+        public Task<bool> OpenExistingAsync(string masterPassword)
+        {
+            return OpenAsync(masterPassword, false);
+        }
+
+        private Task<bool> OpenAsync(string masterPassword, bool allowCreate)
         {
             lock (_sync)
             {
@@ -68,7 +81,7 @@ namespace Gdterm.KeePass
                     {
                         _database.Open(ioConnInfo, compositeKey, logger);
                     }
-                    catch (Exception) when (!File.Exists(_databasePath))
+                    catch (Exception) when (allowCreate && !File.Exists(_databasePath))
                     {
                         _database.New(ioConnInfo, compositeKey);
                         SaveDatabase();

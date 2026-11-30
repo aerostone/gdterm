@@ -99,6 +99,24 @@ namespace Gdterm.Tests.Connections
                 var ungrouped = workspace.SaveSsh(new ConnectionConfig { Name = "ungrouped", Host = "root.test", Port = 22 });
                 Assert.True(workspace.GetGroupTree().Count == 2 && workspace.GetGroupTree()[1].Connections.Count == 1,
                     "workspace includes ungrouped rows without changing classic tree contract");
+                var route = store.GetById(saved.Id);
+                route.JumpChain = new JumpChainConfig { Hops = new List<JumpHop> {
+                    new JumpHop { Host = "first.test", Port = 2201, Username = "first", CredentialRefId = "first-key" },
+                    new JumpHop { Host = "second.test", Port = 2202, Username = "second", CredentialRefId = "second-key" } } };
+                route.Proxy = new ProxyConfig { Kind = ProxyKind.Http, Host = "proxy.test", Port = 8080, Username = "proxy", Password = "route-secret" };
+                workspace.SaveSsh(route, true, true);
+                var routeSaved = store.GetById(saved.Id);
+                Assert.Equal("second.test", routeSaved.JumpChain.Hops[1].Host, "shared route editing preserves ordered hops");
+                Assert.Equal("route-secret", routeSaved.Proxy.Password, "shared proxy authentication round trips");
+                route.JumpChain.Hops[0].Host = "changed-draft.test"; route.Proxy.Password = "changed-draft";
+                Assert.Equal("first.test", store.GetById(saved.Id).JumpChain.Hops[0].Host, "mutating route draft does not mutate saved configuration");
+                route.JumpChain.Hops.Clear(); bool invalidRoute = false;
+                string beforeInvalidRoute = File.ReadAllText(Path.Combine(root, "connections.json"));
+                try { workspace.SaveSsh(route, true, true); } catch (ArgumentException) { invalidRoute = true; }
+                Assert.True(invalidRoute && beforeInvalidRoute == File.ReadAllText(Path.Combine(root, "connections.json")), "invalid enabled route is rejected without a write");
+                route.JumpChain = null; route.Proxy = null; workspace.SaveSsh(route, true, true);
+                Assert.True(store.GetById(saved.Id).JumpChain == null && store.GetById(saved.Id).Proxy == null, "explicit direct route clears old jump and proxy");
+                Assert.Equal(18, TerminalProfile.FromMetadata(store.GetById(saved.Id).Metadata).FontSize, "advanced editing preserves terminal profile");
                 workspace.Delete(ungrouped.Id);
                 workspace.Delete(saved.Id);
                 Assert.Equal(0, store.LoadAll().Count, "workspace delete persists");

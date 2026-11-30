@@ -195,7 +195,10 @@ internal sealed class SftpWindow : Window
     {
         RequireConnected(ct);
         string remote = !upload && Selected is { IsDirectory: true, IsSymbolicLink: false } selected ? selected.FullPath : path.Text;
-        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = upload ? L10n.T("同步上传目录") : L10n.T("选择下载目录") });
+        var start = await StorageProvider.TryGetFolderFromPathAsync(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+        RequireConnected(ct);
+        var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions {
+            Title = upload ? L10n.T("同步上传目录") : L10n.T("选择下载目录"), SuggestedStartLocation = start });
         if (folders.Count == 0) return;
         RequireConnected(ct);
         string local = folders[0].TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。"));

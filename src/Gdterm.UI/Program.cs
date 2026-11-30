@@ -209,7 +209,31 @@ namespace Gdterm.UI
                 idleTimeout: TimeSpan.FromMinutes(10),
                 passwordConfig: savedPasswordConfig);
 
-            if (isFirstRun)
+            if (isFirstRun && File.Exists(keepassPath))
+            {
+                KeePassUnlockForm recovery = null;
+                try
+                {
+                    recovery = new KeePassUnlockForm(null, async password =>
+                    {
+                        var restored = await System.Threading.Tasks.Task.Run(() =>
+                            Gdterm.ApplicationServices.MasterPasswordRecovery.VerifyExistingVaultAsync(keepassPath, password));
+                        if (recovery.IsDisposed || recovery.Disposing || restored == null) return false;
+                        var replacement = new SecurityManager(TimeSpan.FromMinutes(10), restored);
+                        try
+                        {
+                            if (!replacement.Unlock(password)) return false;
+                            MasterPasswordStore.Save(dataDir, restored);
+                            securityManager.Dispose(); securityManager = replacement; replacement = null;
+                            return true;
+                        }
+                        finally { replacement?.Dispose(); }
+                    });
+                    if (recovery.ShowDialog() != DialogResult.OK) { securityManager.Dispose(); return; }
+                }
+                finally { recovery?.Dispose(); }
+            }
+            else if (isFirstRun)
             {
                 using (var wizard = new SetupWizardForm(securityManager))
                 {

@@ -2,13 +2,13 @@
 doc_type: change
 kind: feature
 slug: 2026-11-30-desktop-session-workflows
-status: in-progress
+status: accepted
 mode: standard
 summary: 现代端登录脚本、终端配置和运维工具界面接入同源服务
 tags: [desktop, workflow, tools]
 risk: {level: high, reasons: [cross_module, configuration, remote_commands]}
 contract:
-  include: [.gitignore, .github/workflows/ci.yml, .codestable/changes/2026-11-30-desktop-secure-workspace/**, desktop/**, src/Gdterm.Connections/**, src/Gdterm.Core/Models/TerminalProfile.cs, src/Gdterm.Core/L10n/L10n.cs, src/Gdterm.Terminal/TerminalBufferExport.cs, src/Gdterm.Terminal/TerminalSearchEngine.cs, src/Gdterm.Tools/**, src/Gdterm.Tunnel/SshHostKeyGuard.cs, src/Gdterm.Tests/**, tools/**, docs/CROSS-PLATFORM.md, .codestable/architecture/**, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-11-30-desktop-session-workflows/**]
+  include: [.gitignore, .github/workflows/ci.yml, .codestable/changes/2026-11-30-desktop-secure-workspace/**, desktop/**, src/Gdterm.Connections/**, src/Gdterm.Core/Models/TerminalProfile.cs, src/Gdterm.Core/L10n/L10n.cs, src/Gdterm.Terminal/Rendering/Vt/**, src/Gdterm.Terminal/TerminalBufferExport.cs, src/Gdterm.Terminal/TerminalSearchEngine.cs, src/Gdterm.Tools/**, src/Gdterm.Tunnel/SshHostKeyGuard.cs, src/Gdterm.Tests/**, tools/**, docs/CROSS-PLATFORM.md, .codestable/architecture/**, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-11-30-desktop-session-workflows/**]
   exclude: []
   preexisting_changes: [.codestable/compound/2026-11-29-explore-multihop-upload-gaps.md, .codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md]
   baseline:
@@ -74,4 +74,16 @@ contract:
 
 基线说明：原包创建时 snapshot 仅打印、未写入 frontmatter；继续执行发现此问题后，按已确认的两项原有未跟踪文件记录摘要，以仅含 CI 收尾的 3809507 为任务提交基点。其余当前代码均为本包进行中的改动，不列作 preexisting。
 
-提交 9c5c140 已推送，CI run 46469865331 等待远端结果；不提前标 accepted。
+提交 9c5c140 后的原生导出 CI 发现第三方 VT 解析器对未知 OSC shell 标记吞掉后续输出。已在共享预处理器消费未知 OSC；新增 133/633/1337/3008 的 BEL/ST/拆包回归，删除临时测试内容跟踪，最终共享断言 797 条。修复提交 8b63868 / run 46482107108 的全部五个 CI 任务 success，包括原生工作流、经典 verify、三平台现代构建/契约/发布。
+
+## 验收结果
+
+会话辅助工作流的接口、行为、挂载点和持久化经本地与远端最终测试通过。架构已回写；需求未改变；路线图保留完整工作区未完成。平台真机缺口不被本切片结果替代。
+
+命中项：跨界面复用配置/脚本/工具、安全生命周期与未知 OSC 边界。
+留痕位置：`.codestable/architecture/ARCHITECTURE.md` 与 `docs/CROSS-PLATFORM.md`。
+判定：非平凡变更，已记录共享职责和运行时边界；基线模式 off，无正式文档入队。
+
+## 遗留事项
+
+Win7 VM、Windows/macOS 真机与真实 IME 未验；高级路由/传输和旧库恢复由后续包继续，完整工作区尚未完成。

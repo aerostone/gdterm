@@ -86,6 +86,12 @@ namespace Gdterm.Tests.Security
                     new JumpHop { Host = "hop.test", CredentialRefId = password.Id },
                     new JumpHop { Host = "key.test", CredentialRefId = keyId, Username = "override" } } } };
             var p = resolver.Resolve(cfg);
+            var temporary = CredentialResolver.CreateRuntimeCredential("temporary-user", "temporary-secret", null);
+            resolver.PopulateHopCredentials(cfg, temporary);
+            Assert.True(temporary.Username == "temporary-user" && temporary.Password == "temporary-secret" &&
+                CredentialPayload.ResolveHopPrivateKey(cfg.JumpChain.Hops[1], temporary) != null,
+                "temporary target credential retains independently saved jump credentials");
+            temporary.ClearSecrets();
             Assert.True(p != null && p.Password == null && p.SshPrivateKey == null, "target with no credential still resolves hop credentials");
             Assert.Equal("JumpPassword!5839", CredentialPayload.ResolveHopPassword(cfg.JumpChain.Hops[0], p), "hop password independent from target");
             Assert.Equal("jump-user", CredentialPayload.ResolveHopUsername(cfg.JumpChain.Hops[0], p), "hop inherits credential username");

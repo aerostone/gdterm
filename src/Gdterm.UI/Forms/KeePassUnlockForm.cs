@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Threading.Tasks;
 using Gdterm.KeePass;
 using Gdterm.UI.Services;
 using GdtermColorTable = Gdterm.UI.Diagnostics.GdtermColorTable;
@@ -18,6 +19,7 @@ namespace Gdterm.UI.Forms
     public class KeePassUnlockForm : AntdUI.Window
     {
         private readonly IKeePassService _keepassService;
+        private readonly Func<string, Task<bool>> _unlock;
         private AntdUI.Input _passwordBox;
         private AntdUI.Label _statusLabel;
         /// <summary>上一次解锁失败的文案（常驻到用户重新输入为止）。
@@ -33,9 +35,10 @@ namespace Gdterm.UI.Forms
         /// <summary>解锁是否成功。</summary>
         public bool IsUnlocked { get; private set; }
 
-        public KeePassUnlockForm(IKeePassService keepassService)
+        public KeePassUnlockForm(IKeePassService keepassService, Func<string, Task<bool>> unlock = null)
         {
             _keepassService = keepassService;
+            _unlock = unlock;
             InitializeComponent();
             Services.FormFontPolicy.Apply(this); // AntdUI 控件继承 Form.Font，恢复用户配置 UI 字号传导
             // A11y：自绘/符号控件回填无障碍名（UiA11y 统一入口，幂等——只填空名）
@@ -165,6 +168,7 @@ namespace Gdterm.UI.Forms
 
         private void OnUnlockClick(object sender, EventArgs e)
         {
+            if (_busy) return;
             var password = _passwordBox.Text;
             if (string.IsNullOrEmpty(password))
             {
@@ -182,7 +186,8 @@ namespace Gdterm.UI.Forms
         {
             try
             {
-                var result = await _keepassService.EnsureDatabaseAsync(password);
+                var result = _unlock != null ? await _unlock(password) : await _keepassService.EnsureDatabaseAsync(password);
+                if (IsDisposed || Disposing) return;
                 if (result)
                 {
                     IsUnlocked = true;
@@ -198,15 +203,19 @@ namespace Gdterm.UI.Forms
             }
             catch (Exception ex)
             {
-                ShowUnlockError(L10n.T("解锁失败：") + ex.Message);
+                if (!IsDisposed && !Disposing) ShowUnlockError(L10n.T("解锁失败：") + ex.Message);
             }
             finally
             {
+                password = null;
                 _busy = false;
+                if (!IsDisposed && !Disposing)
+                {
                 _unlockButton.Text = L10n.T("解锁");
                 // 按钮可用性/状态文案只有一个来源（ValidateInput）。此前 finally 无条件
                 // Enabled = true，于是失败后密码框是空的、按钮却是亮的，点下去只弹个 toast。
                 ValidateInput();
+                }
             }
         }
 

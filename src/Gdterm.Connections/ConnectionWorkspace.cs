@@ -48,7 +48,7 @@ namespace Gdterm.Connections
             return saved;
         }
 
-        public ConnectionConfig SaveSsh(ConnectionConfig draft, bool updateCredential = false)
+        public ConnectionConfig SaveSsh(ConnectionConfig draft, bool updateCredential = false, bool updateRoute = false)
         {
             if (draft == null) throw new ArgumentNullException(nameof(draft));
             var saved = string.IsNullOrEmpty(draft.Id) ? new ConnectionConfig { Protocol = ProtocolType.SSH } : _store.GetById(draft.Id);
@@ -58,10 +58,38 @@ namespace Gdterm.Connections
             saved.Name = draft.Name?.Trim(); saved.Host = draft.Host?.Trim(); saved.Port = draft.Port;
             saved.Username = draft.Username?.Trim(); saved.GroupPath = draft.GroupPath?.Trim().Trim('/');
             if (updateCredential) saved.CredentialRefId = draft.CredentialRefId;
+            if (updateRoute)
+            {
+                ValidateRoute(draft.JumpChain, draft.Proxy);
+                saved.JumpChain = draft.JumpChain == null ? null : new JumpChainConfig { Hops = draft.JumpChain.Hops.Select(h => new JumpHop {
+                    Host = h.Host.Trim(), Port = h.Port, Username = h.Username?.Trim(), CredentialRefId = h.CredentialRefId }).ToList() };
+                saved.Proxy = draft.Proxy?.Kind == ProxyKind.None ? null : draft.Proxy?.Clone();
+                if (saved.Proxy != null) { saved.Proxy.Host = saved.Proxy.Host.Trim(); saved.Proxy.Username = saved.Proxy.Username?.Trim(); }
+            }
             Validate(saved);
             if (string.IsNullOrEmpty(saved.Id)) return _store.Add(saved);
             _store.Update(saved);
             return saved;
+        }
+
+        public static void ValidateRoute(JumpChainConfig chain, ProxyConfig proxy)
+        {
+            if (chain != null)
+            {
+                if (chain.Hops == null || chain.Hops.Count == 0) throw new ArgumentException(L10n.T("已启用跳板，请至少添加一台跳板机。"));
+                foreach (var hop in chain.Hops)
+                    if (hop == null || InvalidRouteHost(hop.Host) || hop.Port < 1 || hop.Port > 65535 || HasControl(hop.Username) ||
+                        IsOpaque(hop.Username) || string.IsNullOrWhiteSpace(hop.CredentialRefId))
+                        throw new ArgumentException(L10n.T("跳板配置无效，请检查主机、端口和凭据。"));
+            }
+            if (proxy != null && (!Enum.IsDefined(typeof(ProxyKind), proxy.Kind) || (proxy.Kind != ProxyKind.None &&
+                (InvalidRouteHost(proxy.Host) || proxy.Port < 1 || proxy.Port > 65535 || HasControl(proxy.Username) || IsOpaque(proxy.Username) || IsOpaque(proxy.Password)))))
+                throw new ArgumentException(L10n.T("代理配置无效，请检查地址、端口和认证信息。"));
+        }
+
+        private static bool InvalidRouteHost(string host)
+        {
+            return string.IsNullOrWhiteSpace(host) || host.Any(char.IsWhiteSpace) || HasControl(host) || IsOpaque(host);
         }
 
         public IList<ConnectionConfig> ReadImport(string path, ConnectionImportFormat format)

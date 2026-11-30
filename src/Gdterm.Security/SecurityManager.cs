@@ -139,9 +139,16 @@ namespace Gdterm.Security
         /// <summary>写入 PBKDF2 哈希（不校验强度；迁移/SetMasterPassword 共用）</summary>
         private void ApplyPbkdf2Hash(string password)
         {
+            _passwordConfig = CreatePasswordConfig(password);
+        }
+
+        /// <summary>Hash a password for storage; this does not authenticate or unlock a session.</summary>
+        public static MasterPasswordConfig CreatePasswordConfig(string password)
+        {
+            if (string.IsNullOrEmpty(password)) throw new ArgumentException(nameof(password));
             var salt = GenerateSalt();
             var hash = HashPasswordPbkdf2(password, salt, DefaultPbkdf2Iterations);
-            _passwordConfig = new MasterPasswordConfig
+            return new MasterPasswordConfig
             {
                 PasswordHash = Convert.ToBase64String(hash),
                 Salt = Convert.ToBase64String(salt),
