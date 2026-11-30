@@ -198,10 +198,11 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          dotnet build tools/zmodem-smoke -f net10.0 --nologo -v:minimal
+          dotnet build tools/zmodem-smoke -f net10.0 -c $env:CONFIGURATION --nologo -v:minimal
           if ($LASTEXITCODE -ne 0) { throw 'Modern interop host build failed' }
           $classic = "src\Gdterm.Tests\bin\$env:CONFIGURATION\Gdterm.Tests.exe"
-          $modern = 'tools/zmodem-smoke/bin/Debug/net10.0/ZmodemSmoke.dll'
+          $modern = "tools/zmodem-smoke/bin/$env:CONFIGURATION/net10.0/ZmodemSmoke.dll"
+          if (-not (Test-Path $modern)) { throw "Modern interop host not found: $modern" }
           $vaultRoot = Join-Path $env:RUNNER_TEMP 'gdterm-vault-interop'
           New-Item -ItemType Directory -Path $vaultRoot | Out-Null
           $fromModern = Join-Path $vaultRoot 'modern.kdbx'

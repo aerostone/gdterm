@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Gdterm.Tools.Modules;
@@ -9,10 +11,30 @@ namespace Gdterm.Tests.Tools
 {
     public static class NetworkDiagnosticsExecutionTests
     {
-        public static void Run() { RunAsync().GetAwaiter().GetResult(); }
+        public static void Run()
+        {
+            string previousRoot = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+            try
+            {
+                // A DLL launched by `dotnet file.dll` reports dotnet as MainModule.
+                // Relaunch the built apphost and point it at that same runtime.
+                string processPath = Process.GetCurrentProcess().MainModule.FileName;
+                if (Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase) && string.IsNullOrEmpty(previousRoot))
+                    Environment.SetEnvironmentVariable("DOTNET_ROOT", Path.GetDirectoryName(processPath));
+                RunAsync().GetAwaiter().GetResult();
+            }
+            finally { Environment.SetEnvironmentVariable("DOTNET_ROOT", previousRoot); }
+        }
         private static async Task RunAsync()
         {
             string executable = Process.GetCurrentProcess().MainModule.FileName;
+            if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            {
+                string assembly = Assembly.GetEntryAssembly().Location;
+                executable = Path.Combine(Path.GetDirectoryName(assembly), Path.GetFileNameWithoutExtension(assembly) +
+                    (Environment.OSVersion.Platform == PlatformID.Win32NT ? ".exe" : ""));
+                if (!File.Exists(executable)) throw new FileNotFoundException("Diagnostic fixture apphost missing", executable);
+            }
             var lines = new List<string>();
             using (var tool = new NetworkDiagnosticsTool(kind => executable))
             {
