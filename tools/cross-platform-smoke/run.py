@@ -124,6 +124,20 @@ def wait_gone(title_part, timeout=12):
     raise TimeoutError("X11 window stayed open: " + title_part)
 
 
+def accept_file_picker(xdo, window, title):
+    # Portal backends label this action Open, Select or Save; their mnemonic is
+    # not portable. Enter accepts the path, with a second activation if GTK's
+    # asynchronous path completion consumed the first one.
+    for attempt in range(3):
+        xdo.key(window, "Return")
+        try:
+            wait_gone(title, timeout=2)
+            return
+        except TimeoutError:
+            if attempt == 2:
+                raise
+
+
 def launch_app(data_dir, home, log_path, *arguments):
     command = [DOTNET, str(ROOT / "desktop/Gdterm.Desktop/bin/Debug/net10.0/Gdterm.Desktop.dll"),
                "--data-dir", str(data_dir), "--language", "en", *arguments]
@@ -306,7 +320,7 @@ def check_workspace(evidence, home):
         time.sleep(.2)
         xdo.type(picker, str(candidate))
         time.sleep(.4)
-        xdo.key(picker, "alt+o")
+        accept_file_picker(xdo, picker, "Import connections")
         time.sleep(.6)
         preview, _ = wait_window("Confirm connection import")
         xdo.focus(preview)
@@ -321,7 +335,7 @@ def check_workspace(evidence, home):
         time.sleep(.2)
         xdo.type(picker, str(candidate))
         time.sleep(.4)
-        xdo.key(picker, "alt+o")
+        accept_file_picker(xdo, picker, "Import connections")
         time.sleep(.6)
         preview, _ = wait_window("Confirm connection import")
         xdo.focus(preview)
@@ -369,8 +383,7 @@ def check_workspace(evidence, home):
         xdo.type(picker, str(exported))
         time.sleep(.4)
         subprocess.run(["import", "-window", "root", str(evidence / "workspace-export-picker.png")], check=True, timeout=10)
-        xdo.key(picker, "alt+s")
-        wait_gone("Export connections")
+        accept_file_picker(xdo, picker, "Export connections")
         deadline = time.monotonic() + 5
         while not exported.exists() and time.monotonic() < deadline:
             time.sleep(.1)

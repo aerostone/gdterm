@@ -67,6 +67,7 @@ contract:
 - RED：`/tmp/gdterm-workspace-nested-alias-red.log`，Linux 等价路径反例退出 1；native-17 复现销毁窗口的两种 X11 错误，非应用崩溃。
 - GREEN：本地 net8/net10 531 断言、经典编译/13 工程清单通过；最终原生 `/tmp/gdterm-workspace-native-18/result.json` 与两个程序集哈希一致、完整实际窗口/双 SSH 流程退出 0；安全补丁后的自包含发布、36 组件/94 许可和对应源码检查退出 0。远端结果继续补录。
 - 安全证据：as-search 结果 `/tmp/gdterm-dbus-advisory-search.json`；官方 API `/tmp/gdterm-dbus-official-advisory.json` 证实 0.21.3 为 0.21 分支修复。实际 NuGet nuspec 源提交的 COPYING 与 `licenses/third-party/Tmds.DBus.txt` 字节相同；未改写或豁免许可。
+- f9e4dd2 远端 macOS、Linux、Windows 的现代矩阵均通过，原生门继续发现选择器后端差异：CI 的确认按钮为 Select，本地为 Open，固定 Alt+O 不会提交。截图 `/tmp/gdterm-ci-native-2-evidence/cross-platform-smoke-evidence/workspace-failure.png`；改为 Enter 提交，路径自动补全吞首个 Enter 时等待后再激活，最多三次，不依赖语言或助记键。
 
 ## 验收结果
 
@@ -75,3 +76,5 @@ contract:
 ## 遗留事项
 
 Windows/macOS 真机 UI、Win7 VM、Wayland/IME 仍是路线图后续项；AppVeyor 状态单独监控，不以 GitHub 绿色冒充其完成。
+
+- 选择器提交修正后 native-19 完整通过（退出 0），保留与 native-18 同一实际构建的双程序集哈希及全部场景，未减少验证。
