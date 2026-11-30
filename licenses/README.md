@@ -19,3 +19,5 @@ Unmodified license texts are pinned by `text-hashes.json`. NuGet license/notice 
 Project LICENSE is the complete GNU GPL version 3 text (https://www.gnu.org/licenses/gpl-3.0.txt); NOTICE selects version 3 or any later version for gdterm-owned code.
 
 Upstream source archives and their provenance are in `upstream/sources.json`. No private user data, signing keys or package caches belong in this directory.
+
+FreeRDP 2.11.7 官方 release ZIP（SHA-256 b773f36d3972199e799502bd3418daab74c573fa31e1e2c37c322f2b4d810a0e，与 tools/build-freerdp.ps1 一致）中，`packaging/deb/freerdp-nightly/copyright` 是唯一 0 字节版权占位文件。分发保留其原始空字节；仅该精确路径例外，主 LICENSE/OpenSSL 声明及其他空声明仍拒绝。

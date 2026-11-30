@@ -8,7 +8,7 @@ mode: standard
 summary: 修复 macOS 导出别名保护和原生 CI 窗口竞态并升级 D-Bus 安全补丁
 risk: {level: high, reasons: [export_data_integrity, dependency_security]}
 contract:
-  include: [docs/CROSS-PLATFORM.md, src/Gdterm.Connections/ConnectionStoreJson.cs, src/Gdterm.Tests/Connections/ConnectionWorkspaceTests.cs, tools/cross-platform-smoke/run.py, .github/workflows/ci.yml, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, licenses/dependencies.json, licenses/README.md, .codestable/changes/2026-11-30-desktop-ci-compat/**, .codestable/changes/2026-11-30-desktop-connections/change.md]
+  include: [tools/package-licenses.py, tools/test-package-licenses.py, docs/CROSS-PLATFORM.md, src/Gdterm.Connections/ConnectionStoreJson.cs, src/Gdterm.Tests/Connections/ConnectionWorkspaceTests.cs, tools/cross-platform-smoke/run.py, .github/workflows/ci.yml, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, licenses/dependencies.json, licenses/README.md, .codestable/changes/2026-11-30-desktop-ci-compat/**, .codestable/changes/2026-11-30-desktop-connections/change.md]
   exclude: []
   preexisting_changes: [.codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
   architecture_impact: unchanged
@@ -82,3 +82,7 @@ Windows/macOS 真机 UI、Win7 VM、Wayland/IME 仍是路线图后续项；AppVe
 - d8f352a 远端首次导入已进入预览，第二次 portal 重映射时 GTK 报 WIDGET_REALIZED_FOR_EVENT，截图证明实际路径框仍为空。`fill_file_picker_path` 通过唯一剪贴板哨兵及 Ctrl+C 回读真实输入，确认完全一致才提交；有限重试，不接受前次剪贴板残留。新增 xsel 仅为测试环境依赖，更新 CI/操作说明。
 
 - 路径回读保护后 native-20 全场景退出 0，真实文件导入导出及两次选择器打开通过；没有减少原有断言或场景。
+
+- AppVeyor 0.1.600（同一8a5ddc9）编译、1211单测、10项UI及静态门通过，打包拒绝上游空版权占位文件。下载官方 FreeRDP 2.11.7 release ZIP 并匹配 build-freerdp.ps1 固定 SHA，确认唯一空声明为 packaging/deb/freerdp-nightly/copyright。新增保留原始空文件及真实主许可/其他空声明仍拒绝回归；RED `/tmp/gdterm-empty-native-notice-red.log` 退出 1。仅精确该路径且实际为0字节可保留，其他校验不变。
+
+- 空占位文件修正后许可证回归14项退出0，并用官方源码ZIP实际6个声明文件重建FreeRDP声明目录做打包/校验（36组件101文件）通过；OpenSSL使用本机发行版版权文件，仅作本地复现，最终Windows构建声明仍需AppVeyor实际产物验证。

@@ -10,6 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGAL = ('license', 'licence', 'notice', 'copying', 'copyright', 'authors')
+# The SHA-pinned FreeRDP 2.11.7 source archive contains this one 0-byte
+# Debian packaging placeholder. Preserve the original; real licenses stay mandatory.
+FREERDP_EMPTY_PLACEHOLDER = 'licenses/FreeRDP/packaging/deb/freerdp-nightly/copyright'
 DOCUMENTS = {'LICENSE': 'LICENSE', 'NOTICE': 'NOTICE',
              'THIRD-PARTY-NOTICES.md': 'THIRD-PARTY-NOTICES.md',
              'docs/LICENSING.md': 'LICENSING.md'}
@@ -25,9 +28,9 @@ def legal_files(folder):
                   and p.suffix.lower() not in ('.dll', '.exe', '.pdb', '.xml'))
 
 
-def put(files, relative, data):
+def put(files, relative, data, allow_empty=False):
     name = Path(relative)
-    if name.is_absolute() or '..' in name.parts or not data.strip():
+    if name.is_absolute() or '..' in name.parts or (not data.strip() and not (allow_empty and data == b'')):
         raise ValueError('Invalid or empty license: ' + str(relative))
     files[name.as_posix()] = data
 
@@ -112,8 +115,9 @@ def inventory(root, asset_paths, profile, runtime_folder=None, freerdp=None):
             raise ValueError('OpenSSL license directory is empty')
         texts = []
         for p in sources:
-            name = 'licenses/native/FreeRDP/' + p.relative_to(freerdp).as_posix()
-            put(files, name, p.read_bytes())
+            relative = p.relative_to(freerdp).as_posix()
+            name = 'licenses/native/FreeRDP/' + relative
+            put(files, name, p.read_bytes(), allow_empty=relative == FREERDP_EMPTY_PLACEHOLDER)
             texts.append(name)
         rows.append({'component': 'FreeRDP (bundled engine; see original notices)', 'license': 'Apache-2.0 AND bundled terms',
                      'license_files': texts})

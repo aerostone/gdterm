@@ -150,6 +150,33 @@ class DistributionTests(unittest.TestCase):
         path = self.out / 'licenses/native/FreeRDP/licenses/FreeRDP/codec/COPYING'
         self.assertEqual(path.read_text(), 'codec attribution')
 
+    def test_freerdp_preserves_verified_empty_upstream_placeholder(self):
+        engine = self.base / 'freerdp'
+        (engine / 'licenses/OpenSSL').mkdir(parents=True)
+        (engine / 'LICENSE.FreeRDP.txt').write_text('FreeRDP original license')
+        (engine / 'NOTICE.gdterm.txt').write_text('gdterm modifications')
+        (engine / 'licenses/OpenSSL/LICENSE.txt').write_text('OpenSSL original license')
+        placeholder = Path('licenses/FreeRDP/packaging/deb/freerdp-nightly/copyright')
+        (engine / placeholder).parent.mkdir(parents=True)
+        (engine / placeholder).write_bytes(b'')
+        self.run_package(freerdp=engine)
+        self.run_package(check=True, freerdp=engine)
+        self.assertEqual((self.out / 'licenses/native/FreeRDP' / placeholder).read_bytes(), b'')
+        # The upstream placeholder exception must not allow a missing real license.
+        (engine / 'LICENSE.FreeRDP.txt').write_bytes(b'')
+        with self.assertRaisesRegex(ValueError, 'Invalid or empty license'):
+            self.run_package(freerdp=engine)
+
+    def test_unknown_empty_native_notice_still_fails(self):
+        engine = self.base / 'freerdp'
+        (engine / 'licenses/OpenSSL').mkdir(parents=True)
+        (engine / 'LICENSE.FreeRDP.txt').write_text('FreeRDP original license')
+        (engine / 'NOTICE.gdterm.txt').write_text('gdterm modifications')
+        (engine / 'licenses/OpenSSL/LICENSE.txt').write_text('OpenSSL original license')
+        (engine / 'licenses/OpenSSL/COPYING').write_bytes(b'')
+        with self.assertRaisesRegex(ValueError, 'Invalid or empty license'):
+            self.run_package(freerdp=engine)
+
 
 if __name__ == '__main__':
     unittest.main(verbosity=2)
