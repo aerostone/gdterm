@@ -1,0 +1,77 @@
+---
+doc_type: change
+kind: issue
+slug: 2026-11-30-desktop-ci-compat
+status: in-progress
+phase: analyzed
+mode: standard
+summary: 修复 macOS 导出别名保护和原生 CI 窗口竞态并升级 D-Bus 安全补丁
+risk: {level: high, reasons: [export_data_integrity, dependency_security]}
+contract:
+  include: [src/Gdterm.Connections/ConnectionStoreJson.cs, src/Gdterm.Tests/Connections/ConnectionWorkspaceTests.cs, tools/cross-platform-smoke/run.py, .github/workflows/ci.yml, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, licenses/dependencies.json, licenses/README.md, .codestable/changes/2026-11-30-desktop-ci-compat/**, .codestable/changes/2026-11-30-desktop-connections/change.md]
+  exclude: []
+  preexisting_changes: [.codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
+  architecture_impact: unchanged
+  architecture_reason: 保持既有导出禁止覆盖源库的语义，仅补齐路径规范化；框架同分支安全补丁不改变架构
+  architecture_refs: []
+  requirement_impact: unchanged
+  requirement_reason: 不新增产品流程，修复已承诺行为的跨平台边界
+  requirement_refs: []
+  context_refs:
+    impl: [src/Gdterm.Connections/ConnectionStoreJson.cs, tools/cross-platform-smoke/run.py, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj]
+    accept: [src/Gdterm.Tests/Connections/ConnectionWorkspaceTests.cs, docs/CROSS-PLATFORM.md]
+  artifacts: []
+  evidence_ledger: false
+  baseline:
+    git_head: f9ce98530159b50f1450666308b2ff47d59e3891
+    dirty_hashes:
+      .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md: d5c9fc90fe329fec2292201b19b7c3fc867f120d3b43d871b19cfe2896fe9ef2
+---
+# 现代桌面 CI 兼容修复
+
+## 目标与边界
+
+用户已授权继续跨平台适配、推送及处理 CI；修复 f9ce985 的实际失败，不变更产品范围，不需要再次审批。
+
+## 行为增量
+
+- MODIFIED：导出路径解析到稳定的实际路径，链接目标自身的祖先别名也被处理；环路/超限拒绝。
+- MODIFIED：X11 测试只对明确的 Bad Window/Bad Drawable 关闭竞态有限重试；失去 DISPLAY 等其他错误继续失败。
+- MODIFIED：显式使用已修复通告的 Tmds.DBus.Protocol 0.21.3，同步实际 NuGet nuspec 和原始许可校验。
+
+## 设计与契约
+
+### 已确认根因与修复
+- macOS 共享回归失败：`ResolveLinkTarget` 返回的绝对目标仍可能有 `/var` 等目录别名。原路径比较未再次规范化而漏判，目录别名导出会触及原库。先在 Linux 加“链接目标含目录别名”反例，`/tmp/gdterm-workspace-nested-alias-red.log` 退出 1；修复为有限次数迭代到稳定路径，环路/超限失败关闭，再运行三平台同源回归。
+- Linux 原生门失败：关闭新建弹窗时 `xwininfo -root -tree` 遍历已销毁窗口返回非零；截图及应用日志无崩溃。现在只对明确的 BadWindow 竞态最多重试三次，其他错误仍立即失败，并输出 stderr、上传 Xvfb 日志。
+- CI restore 报 Tmds.DBus.Protocol/0.21.2 高危通告 GHSA-xrw6-gwf8-vvr9。通过 as-search 与 GitHub 官方 advisory API 确认同分支补丁 0.21.3，显式约束依赖；读取实际 NuGet nuspec 的源码提交，核对该提交 COPYING 与随包 MIT 原文逐字节相同，更新许可清单，不绕过漏洞或许可门。
+
+本地 native-17 进一步捕获错误原文为 `Bad Drawable` / `Bad Window`，包含空格；重试匹配覆盖两种明确的销毁资源错误，其余错误不隐藏。macOS 根因的 Linux 等价反例已在改前复现。
+
+### 验收契约
+
+1. 文件链接、目录链接和链接目标祖先仍是别名时均拒绝导出覆盖源库，代理秘密保持；最终必须以 macOS CI 核验真实平台。
+2. Linux 原生脚本完整通过且最终进程退出 0，包含真实选择器、多标签和 SSH；销毁资源竞态有限重试，死显示仍失败。
+3. net8/net10 同源回归、经典编译和三平台构建/发布通过；不把构建代替 macOS/Windows 桌面真机验收。
+4. 实际依赖恢复为 0.21.3，MIT 原文与新上游提交一致，许可证/对应源码门和自包含发布通过。
+
+## 执行计划
+
+- [x] S1：补链接目标父目录别名反例，固定点规范化；完善窗口竞态错误证据与有限重试。
+- [x] S2：核实官方安全通告并升级同分支依赖，逐字节核对原始声明。
+- [ ] S3：重跑最终本地验证、推送并验证实际三平台 CI。
+
+## 执行证据
+
+- RED：Actions 46355271719 的 macOS job 141637795198，链接拒绝和原秘密保持断言失败；Linux job 141637794881 在弹窗关闭枚举时失败。日志 `/tmp/gdterm-workspace-ci-macos.log`、`/tmp/gdterm-workspace-ci-native.log`，真实 CI 截图包 `/tmp/gdterm-workspace-ci-native.zip`。
+- RED：`/tmp/gdterm-workspace-nested-alias-red.log`，Linux 等价路径反例退出 1；native-17 复现销毁窗口的两种 X11 错误，非应用崩溃。
+- GREEN：本地 net8/net10 531 断言、经典编译/13 工程清单通过；最终原生 `/tmp/gdterm-workspace-native-18/result.json` 与两个程序集哈希一致、完整实际窗口/双 SSH 流程退出 0；安全补丁后的自包含发布、36 组件/94 许可和对应源码检查退出 0。远端结果继续补录。
+- 安全证据：as-search 结果 `/tmp/gdterm-dbus-advisory-search.json`；官方 API `/tmp/gdterm-dbus-official-advisory.json` 证实 0.21.3 为 0.21 分支修复。实际 NuGet nuspec 源提交的 COPYING 与 `licenses/third-party/Tmds.DBus.txt` 字节相同；未改写或豁免许可。
+
+## 验收结果
+
+待最终本地及远端 CI 验证。
+
+## 遗留事项
+
+Windows/macOS 真机 UI、Win7 VM、Wayland/IME 仍是路线图后续项；AppVeyor 状态单独监控，不以 GitHub 绿色冒充其完成。

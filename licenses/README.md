@@ -6,7 +6,7 @@ Unmodified license texts are pinned by `text-hashes.json`. NuGet license/notice 
 | --- | --- |
 | Avalonia.txt | https://github.com/AvaloniaUI/Avalonia/blob/8b60a941a12784e11aa93d97ef5aba1e3ad12c50/licence.md |
 | SSH.NET.txt | https://github.com/sshnet/SSH.NET/blob/7b2fd3dbf2c86a80a7b06cea020aa5f821c9902e/LICENSE |
-| Tmds.DBus.txt | https://github.com/tmds/Tmds.DBus/blob/f0b2c29f57bdc7efaeccaa61ca9f13e9a0eebff7/COPYING |
+| Tmds.DBus.txt | https://github.com/tmds/Tmds.DBus/blob/8cb04f66c330b64244e996ff68f685f27f7381a0/COPYING |
 | MicroCom.txt | https://github.com/kekekeks/MicroCom/blob/master/LICENSE (2021 Nikita Tsukanov, matches 0.11.0 package attribution; text SHA-256 pinned) |
 | fzf.txt | https://github.com/junegunn/fzf/blob/v0.65.2/LICENSE |
 | VtNetCore.txt | lib/LICENSE.VtNetCore.txt; third_party/VtNetCore-src/LICENSE |

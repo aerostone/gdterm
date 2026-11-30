@@ -117,3 +117,5 @@ Program 默认入口改为 WorkspaceWindow；左侧连接操作和搜索、右�
 Windows/macOS 真机界面、Win7 VM、真实 IME/Wayland 本批未执行，不能用构建替代；外部三格式的 UI 选择器路径复用同一入口，本批以原解析测试验证格式，未逐个操作外部文件选择。
 
 必跑 CI 夹具修正：原始 Tmds.DBus 许可自带 BOM 且按原文字节钉住；编码门将 licenses/third-party/ 视为第三方原文，仍要求有效 UTF-8，不改写上游文本。
+
+后续远端 CI 兼容与依赖修复见 `changes/2026-11-30-desktop-ci-compat/change.md`，本包保留首次验收记录。

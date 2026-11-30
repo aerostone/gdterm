@@ -85,7 +85,15 @@ class Xdo:
 
 
 def windows():
-    result = subprocess.run(["xwininfo", "-root", "-tree"], text=True, capture_output=True, check=True)
+    for attempt in range(3):
+        result = subprocess.run(["xwininfo", "-root", "-tree"], text=True, capture_output=True)
+        if result.returncode == 0:
+            break
+        # A dialog can disappear while xwininfo traverses its children. Retry only
+        # this X11 race; a dead display or any other failure still fails the smoke.
+        if not re.search(r"Bad\s*(?:Window|Drawable)", result.stderr, re.IGNORECASE) or attempt == 2:
+            raise RuntimeError("X11 window enumeration failed: " + result.stderr.strip())
+        time.sleep(.05)
     found = []
     for line in result.stdout.splitlines():
         match = re.match(r"\s+(0x[0-9a-fA-F]+)\s+\"([^\"]*)\"", line)

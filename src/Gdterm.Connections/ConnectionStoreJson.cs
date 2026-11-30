@@ -80,7 +80,7 @@ namespace Gdterm.Connections
             return string.Equals(CanonicalPath(path), CanonicalPath(_filePath), StringComparison.OrdinalIgnoreCase);
         }
 
-        private static string CanonicalPath(string path)
+        private static string CanonicalPath(string path, int remaining = 40)
         {
             string full = Path.GetFullPath(path);
 #if NET8_0_OR_GREATER
@@ -91,6 +91,13 @@ namespace Gdterm.Connections
                 FileSystemInfo entry = Directory.Exists(current) ? (FileSystemInfo)new DirectoryInfo(current) : new FileInfo(current);
                 if (entry.Exists && (entry.Attributes & FileAttributes.ReparsePoint) != 0)
                     current = entry.ResolveLinkTarget(true)?.FullName ?? throw new IOException("Cannot resolve export path.");
+            }
+            // ResolveLinkTarget can return an absolute target whose ancestors are
+            // themselves links (notably /var on macOS). Normalize again to a fixed point.
+            if (!string.Equals(current, full, StringComparison.Ordinal))
+            {
+                if (remaining <= 1) throw new IOException("Too many links in export path.");
+                return CanonicalPath(current, remaining - 1);
             }
             return current;
 #else

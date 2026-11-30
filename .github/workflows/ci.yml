@@ -79,7 +79,7 @@ jobs:
       - name: Native terminal renderer and SSH window smoke
         run: |
           set -o pipefail
-          xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir cross-platform-smoke-evidence 2>&1 | tee cross-platform-smoke.log
+          xvfb-run -a -e cross-platform-xvfb.log dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir cross-platform-smoke-evidence 2>&1 | tee cross-platform-smoke.log
       - name: SSH jump integration regression
         run: |
           set -o pipefail
@@ -113,6 +113,7 @@ jobs:
             multi-session-smoke.log
             zmodem-smoke.log
             cross-platform-smoke.log
+            cross-platform-xvfb.log
             cross-platform-smoke-evidence/
   verify:
     runs-on: windows-latest   # VS2022（msbuild 17）+ Python 3 + NuGet CLI，均有

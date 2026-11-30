@@ -66,6 +66,11 @@ namespace Gdterm.Tests.Connections
                     aliasRejected = false;
                     try { workspace.Export(Path.Combine(root, "linked-root", "connections.json")); } catch (IOException) { aliasRejected = true; }
                     Assert.True(aliasRejected, "export rejects directory aliases of the live store");
+                    string indirect = Path.Combine(root, "indirect-alias.json");
+                    File.CreateSymbolicLink(indirect, Path.Combine(root, "linked-root", "connections.json"));
+                    aliasRejected = false;
+                    try { workspace.Export(indirect); } catch (IOException) { aliasRejected = true; }
+                    Assert.True(aliasRejected, "link targets with aliased parent directories are fully canonicalized");
                 }
 #endif
                 Assert.Equal("PrivateProxySecret123!", store.GetById(saved.Id).Proxy.Password, "export aliases never change the live secret");

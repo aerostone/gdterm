@@ -324,13 +324,13 @@
       },
       "fallback": "dotnet.txt"
     },
-    "Tmds.DBus.Protocol/0.21.2": {
+    "Tmds.DBus.Protocol/0.21.3": {
       "license": "MIT",
       "repository": {
         "type": "git",
         "url": "https://github.com/tmds/Tmds.DBus.git",
-        "branch": "refs/heads/main",
-        "commit": "f0b2c29f57bdc7efaeccaa61ca9f13e9a0eebff7"
+        "branch": "refs/heads/release/0.21",
+        "commit": "8cb04f66c330b64244e996ff68f685f27f7381a0"
       },
       "fallback": "Tmds.DBus.txt"
     },
