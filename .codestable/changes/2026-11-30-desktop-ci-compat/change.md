@@ -8,7 +8,7 @@ mode: standard
 summary: 修复 macOS 导出别名保护和原生 CI 窗口竞态并升级 D-Bus 安全补丁
 risk: {level: high, reasons: [export_data_integrity, dependency_security]}
 contract:
-  include: [src/Gdterm.Connections/ConnectionStoreJson.cs, src/Gdterm.Tests/Connections/ConnectionWorkspaceTests.cs, tools/cross-platform-smoke/run.py, .github/workflows/ci.yml, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, licenses/dependencies.json, licenses/README.md, .codestable/changes/2026-11-30-desktop-ci-compat/**, .codestable/changes/2026-11-30-desktop-connections/change.md]
+  include: [docs/CROSS-PLATFORM.md, src/Gdterm.Connections/ConnectionStoreJson.cs, src/Gdterm.Tests/Connections/ConnectionWorkspaceTests.cs, tools/cross-platform-smoke/run.py, .github/workflows/ci.yml, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, licenses/dependencies.json, licenses/README.md, .codestable/changes/2026-11-30-desktop-ci-compat/**, .codestable/changes/2026-11-30-desktop-connections/change.md]
   exclude: []
   preexisting_changes: [.codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
   architecture_impact: unchanged
@@ -78,3 +78,7 @@ contract:
 Windows/macOS 真机 UI、Win7 VM、Wayland/IME 仍是路线图后续项；AppVeyor 状态单独监控，不以 GitHub 绿色冒充其完成。
 
 - 选择器提交修正后 native-19 完整通过（退出 0），保留与 native-18 同一实际构建的双程序集哈希及全部场景，未减少验证。
+
+- d8f352a 远端首次导入已进入预览，第二次 portal 重映射时 GTK 报 WIDGET_REALIZED_FOR_EVENT，截图证明实际路径框仍为空。`fill_file_picker_path` 通过唯一剪贴板哨兵及 Ctrl+C 回读真实输入，确认完全一致才提交；有限重试，不接受前次剪贴板残留。新增 xsel 仅为测试环境依赖，更新 CI/操作说明。
+
+- 路径回读保护后 native-20 全场景退出 0，真实文件导入导出及两次选择器打开通过；没有减少原有断言或场景。

@@ -72,7 +72,7 @@ jobs:
       - name: Install isolated SSH test prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-server lrzsz tmux screen xvfb openbox fonts-noto-cjk fonts-dejavu-core imagemagick libxdo3 python3-pil x11-utils dbus-x11 xdg-desktop-portal-gtk
+          sudo apt-get install -y openssh-server lrzsz tmux screen xvfb openbox fonts-noto-cjk fonts-dejavu-core imagemagick libxdo3 python3-pil x11-utils xsel dbus-x11 xdg-desktop-portal-gtk
           sudo mkdir -p /run/sshd
       - name: Build cross-platform desktop on Linux
         run: dotnet build desktop/Gdterm.Desktop/Gdterm.Desktop.csproj --nologo -v:minimal

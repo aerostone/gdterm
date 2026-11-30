@@ -124,6 +124,30 @@ def wait_gone(title_part, timeout=12):
     raise TimeoutError("X11 window stayed open: " + title_part)
 
 
+def fill_file_picker_path(xdo, window, path, shortcut="ctrl+l"):
+    # Some portal versions remap the chooser before its entry accepts events.
+    # Verify the actual edited text through the OS clipboard before submitting.
+    for attempt in range(4):
+        sentinel = "gdterm-picker-unfilled-" + uuid.uuid4().hex
+        subprocess.run(["xsel", "--clipboard", "--input"], input=sentinel, text=True,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True, timeout=3)
+        xdo.focus(window)
+        xdo.key(window, shortcut)
+        time.sleep(.3)
+        xdo.key(window, "ctrl+a")
+        xdo.type(window, str(path))
+        xdo.key(window, "ctrl+a")
+        xdo.key(window, "ctrl+c")
+        time.sleep(.2)
+        copied = subprocess.run(["xsel", "--clipboard", "--output"], text=True,
+                                capture_output=True, check=True, timeout=3).stdout
+        if copied == str(path):
+            xdo.key(window, "End")
+            return
+        time.sleep(.5)
+    raise AssertionError("native picker path entry did not accept the requested text; clipboard=" + repr(copied))
+
+
 def accept_file_picker(xdo, window, title):
     # Portal backends label this action Open, Select or Save; their mnemonic is
     # not portable. Enter accepts the path, with a second activation if GTK's
@@ -315,11 +339,7 @@ def check_workspace(evidence, home):
         before_import = config.read_bytes()
         xdo.key(main, "ctrl+shift+i")
         picker, _ = wait_window("Import connections")
-        xdo.focus(picker)
-        xdo.key(picker, "ctrl+l")
-        time.sleep(.2)
-        xdo.type(picker, str(candidate))
-        time.sleep(.4)
+        fill_file_picker_path(xdo, picker, candidate)
         accept_file_picker(xdo, picker, "Import connections")
         time.sleep(.6)
         preview, _ = wait_window("Confirm connection import")
@@ -330,11 +350,7 @@ def check_workspace(evidence, home):
             raise AssertionError("cancelling import preview modified connection data")
         xdo.key(main, "ctrl+shift+i")
         picker, _ = wait_window("Import connections")
-        xdo.focus(picker)
-        xdo.key(picker, "ctrl+l")
-        time.sleep(.2)
-        xdo.type(picker, str(candidate))
-        time.sleep(.4)
+        fill_file_picker_path(xdo, picker, candidate)
         accept_file_picker(xdo, picker, "Import connections")
         time.sleep(.6)
         preview, _ = wait_window("Confirm connection import")
@@ -376,12 +392,7 @@ def check_workspace(evidence, home):
         exported = data / "exported-connections.json"
         xdo.key(main, "ctrl+shift+e")
         picker, _ = wait_window("Export connections")
-        xdo.focus(picker)
-        xdo.key(picker, "alt+n")
-        xdo.key(picker, "ctrl+a")
-        time.sleep(.2)
-        xdo.type(picker, str(exported))
-        time.sleep(.4)
+        fill_file_picker_path(xdo, picker, exported, "alt+n")
         subprocess.run(["import", "-window", "root", str(evidence / "workspace-export-picker.png")], check=True, timeout=10)
         accept_file_picker(xdo, picker, "Export connections")
         deadline = time.monotonic() + 5
@@ -659,7 +670,7 @@ def main():
         raise RuntimeError("Usage: run.py [--evidence-dir PATH]")
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "result.json").unlink(missing_ok=True)
-    for command in ("openbox", "xwininfo", "import", "ssh-keygen", "dbus-send"):
+    for command in ("openbox", "xwininfo", "import", "ssh-keygen", "dbus-send", "xsel"):
         if not shutil.which(command):
             raise RuntimeError("required command not found: " + command)
     wm_log = (evidence / "openbox.log").open("wb")
