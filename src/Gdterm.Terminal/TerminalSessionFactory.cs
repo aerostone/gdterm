@@ -10,10 +10,7 @@ namespace Gdterm.Terminal
     {
         public ITerminalSession Create(TerminalEndpoint endpoint)
         {
-            if (endpoint == null) throw new ArgumentNullException(nameof(endpoint));
-            // TerminalSession 在 Connect/ConnectViaTunnel 时再绑定真实目标；
-            // 工厂仅负责实例化，兼容现有 UI 懒连接流程。
-            return new TerminalSession();
+            return SshSessionFactory.Create(endpoint);
         }
 
         public ITerminalSession CreateSerial()

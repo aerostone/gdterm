@@ -21,11 +21,14 @@ def main():
     os.environ.setdefault('GDT_SZ', SZ)
     if shutil.which('screen'):
         os.environ.setdefault('GDT_SCREEN', shutil.which('screen'))
-    build = [DOTNET, 'build', str(ROOT / 'tools/zmodem-smoke/ZmodemSmoke.csproj'), '--nologo', '-v:q']
+    framework = os.environ.get('GDT_FRAMEWORK', 'net8.0')
+    if framework not in ('net8.0', 'net10.0'):
+        raise ValueError('GDT_FRAMEWORK must be net8.0 or net10.0')
+    build = [DOTNET, 'build', str(ROOT / 'tools/zmodem-smoke/ZmodemSmoke.csproj'), '-f', framework, '--nologo', '-v:q']
     if os.environ.get('GDT_NUGET_SOURCE'):
         build += ['--source', os.environ['GDT_NUGET_SOURCE']]
     subprocess.run(build, check=True)
-    dll = str(ROOT / 'tools/zmodem-smoke/bin/Debug/net8.0/ZmodemSmoke.dll')
+    dll = str(ROOT / 'tools/zmodem-smoke/bin/Debug' / framework / 'ZmodemSmoke.dll')
     subprocess.run([DOTNET, dll, SZ], check=True, timeout=60)
     subprocess.run([DOTNET, dll, SZ, '-o'], check=True, timeout=60)  # CRC16 sender
     with tempfile.TemporaryDirectory(prefix='gdterm-zmodem-ssh-') as temp:

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.10" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.10" />
+    <ProjectReference Include="../Gdterm.Shared/Gdterm.Shared.csproj" />
+  </ItemGroup>
+  <Target Name="PackageDistributionLicenses" AfterTargets="Publish">
+    <PropertyGroup>
+      <GdtermPython Condition="'$(GdtermPython)' == '' and '$(OS)' == 'Windows_NT'">python</GdtermPython>
+      <GdtermPython Condition="'$(GdtermPython)' == ''">python3</GdtermPython>
+      <GdtermRuntimeLicenseArg Condition="'$(SelfContained)' == 'true'">--runtime &quot;$(RuntimeIdentifier)&quot;</GdtermRuntimeLicenseArg>
+    </PropertyGroup>
+    <Exec Command="&quot;$(GdtermPython)&quot; &quot;$(MSBuildProjectDirectory)/../../tools/package-licenses.py&quot; --profile desktop --assets &quot;$(ProjectAssetsFile)&quot; --output &quot;$(PublishDir).&quot; $(GdtermRuntimeLicenseArg)" />
+    <Exec Command="&quot;$(GdtermPython)&quot; &quot;$(MSBuildProjectDirectory)/../../tools/package-licenses.py&quot; --profile desktop --assets &quot;$(ProjectAssetsFile)&quot; --output &quot;$(PublishDir).&quot; $(GdtermRuntimeLicenseArg) --check" />
+  </Target>
+</Project>

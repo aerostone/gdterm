@@ -1,0 +1,448 @@
+{
+  "schema": 1,
+  "packages": {
+    "Avalonia.Angle.Windows.Natives/2.1.25547.20250602": {
+      "license": "SEE LICENSE",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/angle/",
+        "commit": "cb8b4e1307a9d8f5ff56b8c5973bea4158ffead8"
+      }
+    },
+    "Avalonia.BuildServices/11.3.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia.BuildServices",
+        "commit": "777f975b0a0cecf0311273711d56697212c558c0"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.Desktop/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.FreeDesktop/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.Native/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.Remote.Protocol/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.Skia/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.Themes.Fluent/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.Win32/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia.X11/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "Avalonia/11.3.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/AvaloniaUI/Avalonia/",
+        "commit": "8b60a941a12784e11aa93d97ef5aba1e3ad12c50"
+      },
+      "fallback": "Avalonia.txt"
+    },
+    "BouncyCastle.Cryptography/2.7.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/bcgit/bc-csharp",
+        "branch": "refs/heads/release/v2.7",
+        "commit": "4007498b13582d90ee1eda5d9920c324428b98b3"
+      }
+    },
+    "HarfBuzzSharp.NativeAssets.Linux/8.3.1.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.0",
+        "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+      }
+    },
+    "HarfBuzzSharp.NativeAssets.WebAssembly/8.3.1.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.0",
+        "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+      }
+    },
+    "HarfBuzzSharp.NativeAssets.Win32/8.3.1.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.0",
+        "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+      }
+    },
+    "HarfBuzzSharp.NativeAssets.macOS/8.3.1.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.0",
+        "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+      }
+    },
+    "HarfBuzzSharp/8.3.1.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://go.microsoft.com/fwlink/?linkid=868515",
+        "branch": "release/3.119.0",
+        "commit": "64f24b1cddb68d30ec0ac6b661964178fc21d5ec"
+      }
+    },
+    "KeePassLib/2.30.0": {
+      "license": "GPL-2.0-or-later",
+      "repository": {},
+      "fallback": "KeePass.txt"
+    },
+    "MicroCom.Runtime/0.11.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/kekekeks/MicroCom"
+      },
+      "fallback": "MicroCom.txt"
+    },
+    "Microsoft.Bcl.AsyncInterfaces/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Bcl.Cryptography/10.0.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/dotnet",
+        "commit": "f7d90799ce4ef09a0bb257852a57248d2a8fb8dd"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.DependencyInjection.Abstractions/8.0.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "81cabf2857a01351e5ab578947c7403a5b128ad1"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.Logging.Abstractions/8.0.3": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "eba546b0f0d448e0176a2222548fd7a2fbf464c0"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "SSH.NET/2026.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/sshnet/SSH.NET",
+        "commit": "7b2fd3dbf2c86a80a7b06cea020aa5f821c9902e"
+      },
+      "fallback": "SSH.NET.txt"
+    },
+    "SkiaSharp.NativeAssets.Linux/2.88.9": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/mono/SkiaSharp",
+        "branch": "release/2.88.9",
+        "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+      }
+    },
+    "SkiaSharp.NativeAssets.WebAssembly/2.88.9": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/mono/SkiaSharp",
+        "branch": "release/2.88.9",
+        "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+      }
+    },
+    "SkiaSharp.NativeAssets.Win32/2.88.9": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/mono/SkiaSharp",
+        "branch": "release/2.88.9",
+        "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+      }
+    },
+    "SkiaSharp.NativeAssets.macOS/2.88.9": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/mono/SkiaSharp",
+        "branch": "release/2.88.9",
+        "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+      }
+    },
+    "SkiaSharp/2.88.9": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/mono/SkiaSharp",
+        "branch": "release/2.88.9",
+        "commit": "9699cdf046a989423a5e5eca68e7fd813486d81c"
+      }
+    },
+    "System.Buffers/4.6.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/maintenance-packages",
+        "commit": "6b84308c9ad012f53240d72c1d716d7e42546483"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.Formats.Asn1/10.0.10": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/dotnet",
+        "commit": "f7d90799ce4ef09a0bb257852a57248d2a8fb8dd"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.IO.Ports/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.Memory/4.6.3": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/maintenance-packages",
+        "commit": "f62ca0009b038cab4725a720f386623a969d73ad"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.Numerics.Vectors/4.6.1": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/maintenance-packages",
+        "commit": "6b84308c9ad012f53240d72c1d716d7e42546483"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.Runtime.CompilerServices.Unsafe/6.1.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/maintenance-packages",
+        "commit": "f62ca0009b038cab4725a720f386623a969d73ad"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.Threading.Tasks.Extensions/4.5.4": {
+      "license": "MIT",
+      "repository": {},
+      "fallback": "dotnet.txt"
+    },
+    "System.ValueTuple/4.6.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/maintenance-packages",
+        "commit": "84b081710c66cc560b77d4de38cee493c3a38e9d"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Tmds.DBus.Protocol/0.21.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/tmds/Tmds.DBus.git",
+        "branch": "refs/heads/main",
+        "commit": "f0b2c29f57bdc7efaeccaa61ca9f13e9a0eebff7"
+      },
+      "fallback": "Tmds.DBus.txt"
+    },
+    "VtNetCore/1.0.30": {
+      "license": "MIT",
+      "repository": {
+        "type": "Github",
+        "url": "https://github.com/darrenstarr/VtNetCore"
+      },
+      "fallback": "VtNetCore.txt"
+    },
+    "runtime.linux-arm.runtime.native.System.IO.Ports/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "runtime.linux-arm64.runtime.native.System.IO.Ports/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "runtime.linux-x64.runtime.native.System.IO.Ports/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "runtime.native.System.IO.Ports/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "runtime.osx-arm64.runtime.native.System.IO.Ports/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "runtime.osx-x64.runtime.native.System.IO.Ports/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    }
+  },
+  "native": [
+    {
+      "name": "AntdUI",
+      "version": "2.4.8",
+      "license": "Apache-2.0",
+      "files": [
+        "AntdUI.txt"
+      ],
+      "source": "https://github.com/AntdUI/AntdUI/tree/2.4.8"
+    },
+    {
+      "name": "VtNetCore",
+      "version": "vendored",
+      "license": "MIT",
+      "files": [
+        "VtNetCore.txt"
+      ],
+      "source": "third_party/VtNetCore-src"
+    },
+    {
+      "name": "winpty",
+      "version": "vendored",
+      "license": "MIT",
+      "files": [
+        "winpty.txt"
+      ],
+      "source": "https://github.com/rprichard/winpty"
+    },
+    {
+      "name": "fd",
+      "version": "10.2.0",
+      "license": "MIT OR Apache-2.0",
+      "files": [
+        "fd-MIT.txt",
+        "fd-APACHE.txt"
+      ],
+      "source": "https://github.com/sharkdp/fd/tree/v10.2.0"
+    },
+    {
+      "name": "fzf",
+      "version": "0.65.2",
+      "license": "MIT",
+      "files": [
+        "fzf.txt"
+      ],
+      "source": "https://github.com/junegunn/fzf/tree/v0.65.2"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "passed": true,
+  "platform": "Linux ARM64",
+  "regression_tests": 11,
+  "modern": {
+    "components": 36,
+    "license_files": 94,
+    "source_files": 634,
+    "source_sha256": "6e0ffe1e65bb8730e38f5bd90fd2daaa6e8edb78b541787aeb17e22533f9b944",
+    "source_zip_bytes": 10986592
+  },
+  "classic_inventory": {
+    "components": 19,
+    "license_files": 44,
+    "source_files": 634,
+    "source_sha256": "6e0ffe1e65bb8730e38f5bd90fd2daaa6e8edb78b541787aeb17e22533f9b944",
+    "source_zip_bytes": 10986592
+  },
+  "modern_executable_sha256": "dc1f924d348694e276adf37ffe75d1be1cad77680e7674d35ab7066bae1c3cab",
+  "not_run": [
+    "Windows MSBuild/AppVeyor",
+    "FreeRDP native rebuild",
+    "macOS publish",
+    "remote CI"
+  ],
+  "independent_source_rebuild": true
+}

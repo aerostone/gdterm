@@ -6,7 +6,10 @@
 $ErrorActionPreference = 'Stop'
 $repoRoot = if ($env:APPVEYOR_BUILD_FOLDER) { $env:APPVEYOR_BUILD_FOLDER } else { (Get-Location).Path }
 $frBin = "$repoRoot\freerdp-bin"
-if (Test-Path (Join-Path $frBin 'wfreerdp.exe')) {
+if ((Test-Path (Join-Path $frBin 'wfreerdp.exe')) -and
+    (Test-Path (Join-Path $frBin 'LICENSE.FreeRDP.txt')) -and
+    (Test-Path (Join-Path $frBin 'licenses\OpenSSL')) -and
+    (Test-Path (Join-Path $frBin 'NOTICE.gdterm.txt'))) {
   Write-Host "FreeRDP cache hit: $frBin"
   return
 }
@@ -482,9 +485,32 @@ if (-not $proc.WaitForExit(20000)) { try { $proc.Kill() } catch {}; throw "wfree
 Write-Host "Smoke: wfreerdp /version => exit=$($proc.ExitCode) out=$($verOut.Trim().Substring(0, [Math]::Min(120, $verOut.Trim().Length)))"
 if ($proc.ExitCode -ne 0) { throw "wfreerdp smoke FAIL exit=$($proc.ExitCode) — loader/runtime deps incomplete (missing DLL?)" }
 
-# Apache-2.0 许可证随分发保留
+# 保留本次原生构建的原始声明，涵盖静态合入的第三方代码和 OpenSSL。
 $lic = Join-Path $root 'LICENSE'
-if (Test-Path $lic) { Copy-Item $lic (Join-Path $frBin 'LICENSE.FreeRDP.txt') -Force }
+if (-not (Test-Path $lic)) { throw 'FreeRDP source LICENSE missing' }
+Copy-Item $lic (Join-Path $frBin 'LICENSE.FreeRDP.txt') -Force
+foreach ($pair in @(@($root, 'FreeRDP'), @($ossl, 'OpenSSL'))) {
+  $sourceRoot = $pair[0]
+  $licenseRoot = Join-Path $frBin (Join-Path 'licenses' $pair[1])
+  $licenseFiles = @(Get-ChildItem $sourceRoot -Recurse -File |
+    Where-Object { $_.Name -match '(?i)license|licence|notice|copying|copyright|authors' -and $_.Extension -notin '.dll','.exe','.pdb' })
+  if ($licenseFiles.Count -eq 0) { throw "No license texts found for $($pair[1]) in $sourceRoot" }
+  foreach ($file in $licenseFiles) {
+    $relative = $file.FullName.Substring($sourceRoot.TrimEnd('\').Length + 1)
+    $destination = Join-Path $licenseRoot $relative
+    New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    Copy-Item $file.FullName $destination -Force
+  }
+}
+@'
+FreeRDP 2.11.7 is distributed under Apache-2.0 and its bundled component licenses.
+This build includes gdterm modifications to RDP redirection, security negotiation,
+wire encoding, channel options and diagnostic output. It is not an unmodified
+upstream binary. The exact patches and build instructions are in
+tools/build-freerdp.ps1 in the accompanying SOURCE-CODE.zip.
+Upstream: https://github.com/FreeRDP/FreeRDP/releases/tag/2.11.7
+Original FreeRDP and OpenSSL notices are preserved under licenses/.
+'@ | Set-Content (Join-Path $frBin 'NOTICE.gdterm.txt') -Encoding UTF8
 Write-Host "===== FreeRDP engine ready: $((Get-ChildItem $frBin -File).Count) files ====="
 
 # classic csproj + PackageReference：先 nuget restore，再 MSBuild Restore

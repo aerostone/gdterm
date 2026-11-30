@@ -1,0 +1,116 @@
+using System;
+using System.IO;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+using Gdterm.Core;
+using Gdterm.Core.Security;
+using Gdterm.Tunnel;
+
+namespace Gdterm.Desktop;
+
+internal sealed class App : Application
+{
+    private static StartupOptions options;
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        if (!StartupOptions.TryParse(args, out options, out string error))
+        {
+            Console.Error.WriteLine(error);
+            return 2;
+        }
+        return AppBuilder.Configure<App>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+    }
+
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+        RequestedThemeVariant = ThemeVariant.Dark;
+    }
+
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            L10n.Load(options.Language ?? "zh");
+            string root = options.DataDirectory ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "gdterm");
+            Directory.CreateDirectory(root);
+            Window window;
+            if (options.RenderSmoke)
+                window = new TerminalShowcaseWindow();
+            else
+            {
+                var sshWindow = new SshWindow(root);
+                SshHostKeyGuard.Configure(new KnownHostsStore(Path.Combine(root, "config", "known_hosts"),
+                    Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".ssh", "known_hosts")), sshWindow);
+                window = sshWindow;
+            }
+            desktop.MainWindow = window;
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}
+
+internal sealed class StartupOptions
+{
+    public string DataDirectory { get; private set; }
+    public string Language { get; private set; }
+    public bool RenderSmoke { get; private set; }
+
+    public static bool TryParse(string[] args, out StartupOptions options, out string error)
+    {
+        options = new StartupOptions();
+        error = null;
+        for (int i = 0; i < args.Length; i++)
+        {
+            string arg = args[i];
+            if (arg == "--ui-smoke") options.RenderSmoke = true;
+            else if (arg == "--data-dir" || arg == "--language")
+            {
+                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]))
+                {
+                    error = "Missing value for " + arg;
+                    return false;
+                }
+                if (arg == "--data-dir") options.DataDirectory = Path.GetFullPath(args[i]);
+                else if (string.Equals(args[i], "zh", StringComparison.OrdinalIgnoreCase) ||
+                         string.Equals(args[i], "en", StringComparison.OrdinalIgnoreCase))
+                    options.Language = args[i];
+                else
+                {
+                    error = "Language must be zh or en.";
+                    return false;
+                }
+            }
+            else
+            {
+                error = "Unknown argument: " + arg + "\nUsage: gdterm [--data-dir PATH] [--language zh|en] [--ui-smoke]";
+                return false;
+            }
+        }
+        return true;
+    }
+}
+
+internal sealed class TerminalShowcaseWindow : Window
+{
+    public TerminalShowcaseWindow()
+    {
+        Title = "gdterm · VT rendering smoke"; Width = 800; Height = 420;
+        var engine = new Gdterm.Terminal.Rendering.Vt.VtTerminalEngine(80, 24, 300);
+        engine.SetCursorProfile("Block", false);
+        engine.Feed("SSH cross-platform preview\r\n");
+        engine.Feed("CJK cursor check: 中A😀B\r\n");
+        engine.Feed("\u001b[38;2;255;90;90mtrue color 24-bit\u001b[0m\r\n");
+        engine.Feed("\u001b[38;5;214m256-color palette\u001b[0m\r\n");
+        // Reference marker at column 6; the next line must put its cursor directly below it.
+        engine.Feed("      \u001b[48;2;17;211;103m \u001b[0m\r\n中A😀B\u001b[2 q");
+        Content = new Border { Padding = new Thickness(12), Child =
+            new TerminalCanvas(engine) };
+    }
+}

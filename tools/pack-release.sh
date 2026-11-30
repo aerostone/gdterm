@@ -20,7 +20,11 @@ missing=0
 for f in gdterm.sln \
   src/Gdterm.UI/Gdterm.UI.csproj \
   src/Gdterm.Tests/Gdterm.Tests.csproj \
-  tools/pack-release.ps1; do
+  tools/pack-release.ps1 \
+  tools/package-licenses.py \
+  LICENSE NOTICE THIRD-PARTY-NOTICES.md \
+  licenses/dependencies.json \
+  licenses/upstream/KeePass-2.30-Source.zip; do
   if [[ -f "$f" ]]; then
     echo "  OK  $f"
   else

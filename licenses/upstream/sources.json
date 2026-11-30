@@ -1,0 +1,11 @@
+[
+  {
+    "component": "KeePassLib",
+    "version": "2.30.0 (KeePass 2.30)",
+    "file": "KeePass-2.30-Source.zip",
+    "url": "https://downloads.sourceforge.net/project/keepass/KeePass%202.x/2.30/KeePass-2.30-Source.zip",
+    "mirror_used": "https://phoenixnap.dl.sourceforge.net/project/keepass/KeePass%202.x/2.30/KeePass-2.30-Source.zip",
+    "sha256": "4a3c3c217bc05b13bf903612b89a09b67ed1df68fdecd83324f2ef372313e9e4",
+    "verification": "ZIP CRC passed; KeePassLib/PwDefs.cs reports 2.30; complete source archive including KeePassLib.csproj. SHA-256 is locally pinned after HTTPS download, not an upstream signature."
+  }
+]

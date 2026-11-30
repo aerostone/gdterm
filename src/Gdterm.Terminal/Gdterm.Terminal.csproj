@@ -106,6 +106,7 @@
     <Compile Include="Transfer\ZmodemSender.cs" />
     <Compile Include="ITerminalSessionFactory.cs" />
     <Compile Include="TerminalSessionFactory.cs" />
+    <Compile Include="SshSessionFactory.cs" />
     <Compile Include="Themes\ColorSchemes.cs" />
     <Compile Include="Themes\TerminalTransparency.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />

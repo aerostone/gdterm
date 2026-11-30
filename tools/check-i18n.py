@@ -53,10 +53,10 @@ def dict_keys():
     return set(KEY.findall(src))
 
 
-def scan():
+def scan(directory=SRC):
     """→ [(相对路径, 行号, 字面量)]"""
     hits = []
-    for root, dirs, files in os.walk(SRC):
+    for root, dirs, files in os.walk(directory):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for name in files:
             if not name.endswith(".cs"):
@@ -77,7 +77,7 @@ def main(argv):
     list_only = "--list" in argv
     keys = dict_keys()
     missing = []
-    for path, line, lit in scan():
+    for path, line, lit in scan() + scan(os.path.join(ROOT, "desktop")):
         if lit in keys:
             continue
         if (path.split("/")[-1], lit) in ALLOWLIST:

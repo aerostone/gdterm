@@ -15,8 +15,18 @@ internal static class Program
         Gdterm.Tests.Terminal.ZmodemReceiverTests.Run();
         Gdterm.Tests.Terminal.PortableDownloadTests.Run();
         Gdterm.Tests.Terminal.SessionTransferTests.Run();
+        Gdterm.Tests.Terminal.VtTerminalEngineTests.Run();
+        Gdterm.Tests.Terminal.ReverseVideoTests.Run();
+        Gdterm.Tests.Terminal.TerminalSelectionTests.Run();
+        Gdterm.Tests.Terminal.TerminalPasteContentTests.Run();
+        Gdterm.Tests.Core.TerminalProfileTests.Run();
+        Gdterm.Tests.Security.CommandGateTests.Run();
+        Gdterm.Tests.Security.CommandPromptPolicyTests.Run();
+        Gdterm.Tests.Core.L10nDictionaryTests.Run();
+        Gdterm.Tests.Security.HostKeyVerificationTests.Run();
         if (Gdterm.Tests.Assert.Failures != 0) return 1;
-        Console.WriteLine("PASS ZMODEM unit assertions: " + Gdterm.Tests.Assert.Passes);
+        Console.WriteLine("PASS shared terminal assertions: " + Gdterm.Tests.Assert.Passes);
+        if (args[0] == "--contracts") return 0;
         string root = Path.Combine(Path.GetTempPath(), "gdterm-sz-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try

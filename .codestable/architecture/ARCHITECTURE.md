@@ -2,9 +2,9 @@
 doc_type: architecture
 slug: architecture
 scope: "gdterm 全系统架构总入口：模块划分、依赖方向、代码锚点与边界索引"
-summary: "Windows 绿色便携运维客户端（.NET Framework 4.6.2 + WinForms + AntdUI）的当前系统地图"
+summary: "Windows 便携客户端与共用 SSH 核心的实验性跨平台桌面入口"
 status: current
-last_reviewed: 2026-09-25
+last_reviewed: 2026-11-30
 tags: [architecture, overview]
 depends_on: []
 implements: []
@@ -193,6 +193,32 @@ ConnectionTree 双击
 ```
 
 ## 4. 关键架构决定
+
+### 2026-11-30 增量：跨平台 SSH 验证端
+
+Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或删除 Win7 路径。
+`desktop/Gdterm.Desktop` 是独立 Avalonia 验证宿主；`desktop/Gdterm.Shared` 直接链接编译
+`src/` 中的 Core、SSH 会话/认证/主机密钥、VT、Transfer、输入编码、安全与日志源码。
+这是同源投影构建，不是业务代码的第二份拷贝。
+
+- `SshSessionFactory.Create` 是不依赖桌面技术的 SSH 工厂。经典 `TerminalSessionFactory`
+  的 SSH 分支委托它，串口和本地终端仍由经典工厂创建。
+- `DangerousCommandPrompt.Policy.cs` 提供两个界面共用的异步确认策略；经典
+  `DangerousCommandPrompt.cs` 只负责 WinForms 弹窗适配。Critical 规则的不可豁免约束由共享策略执行，
+  其他豁免只接受本次命中规则。现代端每次连接创建新 gate，避免上一会话的豁免泄漏到下一个连接。
+- `SshWindow` 组合主机密钥提示、临时登录凭据和既有会话传输 API；
+  `TerminalCanvas` 将 VT 快照映射到像素，`TerminalView` 适配键鼠/剪贴板，
+  `TerminalImeClient` 适配输入法组合文本。平台界面没有独立的 SSH/传输协议解析器。
+- 两种 UI 的具体键盘事件和表单挂接尚未全部收敛为完整共享工作区；不能因核心同源就推断所有操作已一致。
+  现代端尚无连接树、KeePass、锁定、SFTP 完整页面、本地 PTY、RDP，以及终端图像绘制。
+- 现代端可写根由 `--data-dir` 指定，默认 LocalApplicationData/gdterm；
+  系统 known_hosts 仅读。旧便携产品的数据布局不变，现代端不迁移或保存登录密码。
+- `tools/zmodem-smoke` 引用 Shared，运行原测试和实际多跳传输；
+  `tools/cross-platform-smoke/run.py` 用 Xvfb/Openbox 和真实 X11 事件验证界面、登录与像素，
+  JSON 记录构建 SHA256，失败退出非零。三 OS CI 构建/契约矩阵已配置，真机支持范围另行验收。
+
+选择独立工程是为了避免把现代桌面依赖引入 Win7 构建。现代端使用 .NET 10 LTS；平台打包和功能一致性验收仍在 cross-platform roadmap 后续项。
+当前运行方式和证据边界见 `docs/CROSS-PLATFORM.md`。
 
 | ID | 决定 | 理由 |
 |----|------|------|

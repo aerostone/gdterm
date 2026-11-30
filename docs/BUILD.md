@@ -7,8 +7,10 @@
 - Windows + Visual Studio 2017+ 或 Build Tools
 - .NET Framework 4.6.2 Developer Pack
 - NuGet CLI（还原 SSH.NET / KeePassLib；项目使用 PackageReference + `RestoreProjectStyle`）
+- Python 3.9+（仅构建机收集许可证及源码，运行应用不需要）
 
-Linux 开发机**不能**编译；只改源码与 `.csproj`，在 Windows 上 MSBuild。
+经典 WinForms 工程的权威构建使用 Windows MSBuild。现代 Avalonia 工程可在 Linux、Windows、macOS
+构建，见 [跨平台构建说明](CROSS-PLATFORM.md)。
 
 ## 编译
 
@@ -20,7 +22,7 @@ msbuild gdterm.sln /p:Configuration=Release /p:Platform="Any CPU" /m
 ```
 
 依赖：
-- SSH.NET 2024.1.0（Tunnel / Terminal / Sftp / Tools）
+- SSH.NET 2026.0.0（Tunnel / Terminal / Sftp / Tools）
 - KeePassLib **2.30.0**（官方 NuGet 最新可用版；代码已按 2.30 API）
 - VtNetCore.dll 在仓库 `lib\`（无 NuGet）
 - RDP ActiveX **不参与编译**（`RdpClient` 运行时反射加载 `AxMsRdpClient8`）
@@ -55,6 +57,8 @@ powershell -ExecutionPolicy Bypass -File tools\pack-release.ps1
 ```
 
 产物：`dist\gdterm\`（exe + 依赖 + 空 `data\` 骨架 + `README-PORTABLE.txt`）。
+同时包含 GPL-3.0-or-later 项目许可、全部已登记依赖声明、`SOURCE-CODE.zip` 和源码哈希。
+不得移除这些文件后分发，具体流程见 [开源分发说明](LICENSING.md)。
 
 跳过测试：
 

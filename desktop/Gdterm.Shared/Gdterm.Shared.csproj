@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <LangVersion>7.3</LangVersion>
+    <ProductSource>$(MSBuildThisFileDirectory)../../src</ProductSource>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ZmodemSmoke" />
+    <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalEndpoint.cs;$(ProductSource)/Gdterm.Terminal/SshSessionFactory.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Security/CommandGate.cs;$(ProductSource)/Gdterm.Security/InputSource.cs;$(ProductSource)/Gdterm.Security/DangerousCommandDetector.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Logging/*.cs;$(ProductSource)/Gdterm.Logging/Models/*.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.UI/Services/DangerousCommandPrompt.Policy.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Core/**/*.cs" Exclude="$(ProductSource)/Gdterm.Core/Properties/**;$(ProductSource)/Gdterm.Core/obj/**;$(ProductSource)/Gdterm.Core/bin/**" />
+    <Compile Include="$(ProductSource)/Gdterm.Tunnel/SshConnectionInfoFactory.cs;$(ProductSource)/Gdterm.Tunnel/SshHostKeyGuard.cs;$(ProductSource)/Gdterm.Tunnel/SshKeepAlive.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalSession.cs;$(ProductSource)/Gdterm.Terminal/ITerminalSession.cs;$(ProductSource)/Gdterm.Terminal/XtermKeys.cs;$(ProductSource)/Gdterm.Terminal/TerminalInteraction.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Terminal/Models/*.cs;$(ProductSource)/Gdterm.Terminal/Diagnostics/*.cs;$(ProductSource)/Gdterm.Terminal/Transfer/*.cs;$(ProductSource)/Gdterm.Terminal/Rendering/Vt/*.cs" />
+    <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/portable-sz.py" LogicalName="Gdterm.PortableSz" />
+    <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/session-loader.py" LogicalName="Gdterm.SessionLoader" />
+    <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/session-files.py" LogicalName="Gdterm.SessionFiles" />
+    <PackageReference Include="SSH.NET" Version="2026.0.0" />
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+    <PackageReference Include="VtNetCore" Version="1.0.30" />
+  </ItemGroup>
+</Project>

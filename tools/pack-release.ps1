@@ -56,6 +56,8 @@ if ($nuget) {
 }
 
 Write-Host 'Building solution...'
+& $msbuild (Join-Path $Root 'gdterm.sln') /t:Restore /p:Configuration=$Configuration /v:minimal
+if ($LASTEXITCODE -ne 0) { throw "Package restore failed with exit $LASTEXITCODE" }
 & $msbuild (Join-Path $Root 'gdterm.sln') /t:Build /p:Configuration=$Configuration /m /v:minimal
 if ($LASTEXITCODE -ne 0) { throw "MSBuild failed with exit $LASTEXITCODE" }
 
@@ -144,10 +146,18 @@ gdterm portable
 3. All portable state lives under data\ next to the exe
 4. Copy the whole folder to migrate machines (keep data\ private)
 
-Third-party: VtNetCore (MIT) — see LICENSE.VtNetCore.txt
+License: GPL-3.0-or-later; see LICENSE and NOTICE.
+Third-party licenses and source: see THIRD-PARTY-NOTICES.md, licenses/,
+SOURCE-CODE.zip, SOURCE-INFO.json and LICENSING.md.
 
 Do NOT commit data\gdterm.kdbx or data\master-password.json to git.
 '@ | Set-Content -Path (Join-Path $OutDir 'README-PORTABLE.txt') -Encoding UTF8
+
+# Full dependency licenses and matching source snapshot; no silent omission.
+& python (Join-Path $Root 'tools\package-licenses.py') --profile classic --output $OutDir
+if ($LASTEXITCODE -ne 0) { throw 'License/source packaging failed' }
+& python (Join-Path $Root 'tools\package-licenses.py') --profile classic --output $OutDir --check
+if ($LASTEXITCODE -ne 0) { throw 'License/source verification failed' }
 
 Write-Host ""
 Write-Host "Portable package ready: $OutDir"

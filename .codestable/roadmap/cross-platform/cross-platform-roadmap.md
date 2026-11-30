@@ -1,0 +1,44 @@
+---
+doc_type: roadmap
+slug: cross-platform
+status: active
+created: 2026-11-30
+last_reviewed: 2026-11-30
+tags: [desktop, compatibility, shared-core]
+related_requirements: []
+related_architecture: [ARCHITECTURE]
+---
+# 跨平台客户端：共享逻辑、分别适配界面
+
+用户已同意先验证 SSH 桌面路线，要求 Win7、Win10/11 与其他 OS 的业务逻辑一致。
+这里将“仅界面不同”解释为同一产品源码、数据格式与规则；PTY、剪贴板、字体/IME、RDP 嵌入需系统适配。
+不将现代 .NET/Avalonia 强加给 Win7。Windows 继续 gdterm.sln / net462；新端独立位于 desktop/。
+
+## 范围和验收
+
+1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
+2. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。尚未开始。
+3. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。尚未开始。
+4. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
+
+首项是研究路线中的最小闭环，不能用其完成替代整个产品支持状态。现代桌面当前为开发验证工程，不替换 Windows 成品。
+现代桌面验证端使用受支持的 .NET 10 LTS；net8 仅为既有传输测试宿主保留共享目标。Win7 继续 net462。
+
+## 模块与共享契约
+
+- desktop/Gdterm.Shared 以 Compile Include 直接编译 src 中的 SSH、Transfer、VT、Core、安全和日志源码；禁止复制业务实现。
+- WinForms 与 Avalonia 的输入都使用 XtermKeys、TerminalProfile、TerminalPasteContent、CommandGate。
+- SshSessionFactory.Create(TerminalEndpoint) -> TerminalSession；真正连接时传 ConnectionConfig/CredentialPayload。
+- SshHostKeyGuard 必须由宿主 Configure(KnownHostsStore, IHostKeyPrompt)；无确认/拒绝必须失败。
+- 危险命令共用 DangerousCommandPrompt.ConfirmAsync；宿主只提供 ask/showError，次数来自 GateDecision.ConfirmCount。
+- 输出统一 VtTerminalEngine.Feed -> SnapshotVisible；界面只将模型单元映射到像素。
+- 上传/下载沿 TerminalSession.PrepareFileTransfer -> LaunchCommand -> RunAsync -> FinishFileTransfer，不新增直连 C 的连接。
+- 断线/取消仍由原 TerminalSession、SessionFileTransfer 所有；界面不得自行发布部分文件或跳过远端身份确认。
+- 连接配置、主机密钥、凭据与日志格式保持兼容；平台的存储根路径另由宿主选择，不能复制明文密码。
+
+## 变更日志
+
+2026-11-30：按用户确认的渐进路线启动 shared-ssh-desktop。后续各项保持 planned，不提前宣称跨平台功能齐全。
+
+2026-11-30：首项本地验收完成；355 条共享断言、net462 编译检查、Linux 原生窗口及完整多跳传输通过。
+三 OS CI 矩阵已配置但未远端运行；Win7/macOS 真机和完整工作区按后续项验收。

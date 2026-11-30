@@ -1,0 +1,24 @@
+roadmap: cross-platform
+created: 2026-11-30
+items:
+  - slug: shared-ssh-desktop
+    description: 同源核心与 SSH 桌面最小闭环
+    depends_on: []
+    status: done
+    feature: 2026-11-30-shared-ssh-desktop
+    minimal_loop: true
+  - slug: desktop-workspace
+    description: 连接树、凭据、SFTP 与锁屏的完整工作流
+    depends_on: [shared-ssh-desktop]
+    status: planned
+    feature: null
+  - slug: platform-adapters
+    description: 本地 PTY、RDP、系统集成和平台打包
+    depends_on: [desktop-workspace]
+    status: planned
+    feature: null
+  - slug: release-parity
+    description: 各 OS 真机行为一致性及发布验收
+    depends_on: [platform-adapters]
+    status: planned
+    feature: null

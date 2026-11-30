@@ -206,7 +206,7 @@ after_test:
         $frDir = Join-Path $out "lib\freerdp"
         New-Item -ItemType Directory -Path $frDir -Force | Out-Null
         if ($frSrc -eq "vendor\freerdp") { Copy-Item "vendor\freerdp\*" $frDir -Recurse -Force }
-        else { Copy-Item "$env:APPVEYOR_BUILD_FOLDER\freerdp-bin\*" $frDir -Force }
+        else { Copy-Item "$env:APPVEYOR_BUILD_FOLDER\freerdp-bin\*" $frDir -Recurse -Force }
         Write-Host "Packed FreeRDP from ${frSrc}: $((Get-ChildItem $frDir -File).Count) files"
 
         # 打包后的引擎同样必须可加载（防拷贝步骤遗漏 DLL；SetErrorMode 防缺 DLL 弹框挂死 CI）
@@ -300,17 +300,21 @@ after_test:
         Remove-Item (Join-Path $out $n) -Force
       }
 
-      # 7) 删除噪声文件：.pdb / .xml / .config / .txt（含 LICENSE.winpty.txt、README 等）
-      #    排除 freerdp\ 子目录：Apache-2.0 要求随分发保留许可证文本
+      # 7) 删除调试文件；文本、版权和许可证必须保留（包括已合并 DLL 的许可）。
       Get-ChildItem -Path $out -Recurse -File |
-        Where-Object { $_.Extension -in '.pdb','.xml','.config','.txt' -and $_.FullName -notmatch '\\lib\\freerdp\\' } |
+        Where-Object { $_.Extension -in '.pdb','.xml','.config' -and $_.Name -notmatch '(?i)license|licence|notice|copying|copyright' -and $_.FullName -notmatch '\\lib\\freerdp\\' } |
         ForEach-Object { Remove-Item $_.FullName -Force; Write-Host "Removed noise: $($_.Name)" }
+
+      & python tools\package-licenses.py --profile classic --output $out
+      if ($LASTEXITCODE -ne 0) { throw 'License/source packaging failed' }
+      & python tools\package-licenses.py --profile classic --output $out --check
+      if ($LASTEXITCODE -ne 0) { throw 'License/source verification failed' }
 
       # 8) 便携数据骨架（空 —— 无密钥）
       New-Item -ItemType Directory -Path (Join-Path $out "data\config\tools") -Force | Out-Null
       New-Item -ItemType Directory -Path (Join-Path $out "data\logs") -Force | Out-Null
 
-      # 9) 最终产物清单：顶层仅 gdterm.exe + SHA256SUMS.txt，原生依赖分类入 bin\lib\
+      # 9) 最终产物清单：入口、许可证和源码；原生依赖分类入 bin\lib\
       Write-Host ""
       Write-Host "===== Portable layout (final) ====="
       Get-ChildItem $out -File | ForEach-Object { Write-Host ("  {0,-25} {1,8:N0} bytes" -f $_.Name, $_.Length) }

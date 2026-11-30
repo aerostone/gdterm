@@ -47,8 +47,8 @@ SRC = os.path.join(ROOT, "src")
 SKIP_DIRS = {"bin", "obj", ".vs", "node_modules"}
 
 
-def iter_cs():
-    for dirpath, dirnames, filenames in os.walk(SRC):
+def iter_cs(directory=SRC):
+    for dirpath, dirnames, filenames in os.walk(directory):
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         for name in filenames:
             if name.endswith(".cs"):
@@ -84,7 +84,7 @@ def main(argv):
     if "--json" in argv:
         json_out = argv[argv.index("--json") + 1]
 
-    files = list(iter_cs())
+    files = list(iter_cs()) + list(iter_cs(os.path.join(ROOT, "desktop")))
     violations = []
 
     def add(rule, title, why, hits):
@@ -126,9 +126,10 @@ def main(argv):
                  and rel != guard_file))
 
     # S06 —— 组合根必须真的把校验装上（S05 只保证走工厂，工厂不配置就等于没校验）
-    program_file = "src/Gdterm.UI/Program.cs"
-    program_text = read(os.path.join(ROOT, program_file)) if os.path.isfile(os.path.join(ROOT, program_file)) else ""
-    if "SshHostKeyGuard.Configure(" not in program_text:
+    for program_file in ("src/Gdterm.UI/Program.cs", "desktop/Gdterm.Desktop/Program.cs"):
+        program_text = read(os.path.join(ROOT, program_file))
+        if "SshHostKeyGuard.Configure(" in program_text:
+            continue
         violations.append({
             "rule": "S06", "title": "主机密钥校验未装配",
             "why": "启动时必须 SshHostKeyGuard.Configure(knownHosts, prompt)，否则建连走的是 Disabled（不校验）",

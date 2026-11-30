@@ -1,0 +1,24 @@
+gdterm
+Copyright (C) 2026 gdterm contributors
+
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Except for third-party material identified in THIRD-PARTY-NOTICES.md,
+licenses/, lib/, vendor/, and third_party/, gdterm is free software: you
+can redistribute it and/or modify it under the terms of the GNU General
+Public License as published by the Free Software Foundation, either
+version 3 of the License, or (at your option) any later version.
+
+gdterm is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for the full terms.
+
+Third-party components retain their original copyright and licenses.
+The GPL grant above does not relicense those components. In particular,
+KeePassLib is GPL-2.0-or-later; this distribution combines it with gdterm
+under GPL version 3 or later, compatible with the Apache-2.0 components.
+
+Distributed packages include SOURCE-CODE.zip and SOURCE-INFO.json.
+See docs/LICENSING.md (LICENSING.md in binary packages) for source and
+redistribution instructions. Commercial use and sale are permitted
+subject to the applicable license obligations.
