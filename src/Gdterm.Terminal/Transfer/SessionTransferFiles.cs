@@ -12,7 +12,22 @@ namespace Gdterm.Terminal.Transfer
         {
             for (string p = Path.GetFullPath(path); !string.IsNullOrEmpty(p); p = Path.GetDirectoryName(p))
                 if ((File.Exists(p) || Directory.Exists(p)) && (File.GetAttributes(p) & FileAttributes.ReparsePoint) != 0)
+                {
+#if NET8_0_OR_GREATER
+                    // macOS exposes these root directories through /private. Only accept
+                    // the exact system mapping; links inside a transfer remain forbidden.
+                    if (OperatingSystem.IsMacOS() && (p == "/var" || p == "/tmp" || p == "/etc"))
+                    {
+                        var target = new DirectoryInfo(p).ResolveLinkTarget(false);
+                        if (target != null && target.FullName == "/private" + p)
+                        {
+                            NoLinks(target.FullName);
+                            continue;
+                        }
+                    }
+#endif
                     throw new IOException("Symbolic link/reparse point rejected: " + p);
+                }
         }
 
         internal static string Child(string root, string name)

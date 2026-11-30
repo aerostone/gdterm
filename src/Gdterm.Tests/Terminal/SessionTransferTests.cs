@@ -30,6 +30,23 @@ namespace Gdterm.Tests.Terminal
                 string saved = SessionTransferFiles.Publish(Path.Combine(root, "partial"), Path.Combine(root, "same.txt"));
                 Assert.True(saved.EndsWith("same (1).txt"), "session transfer preserves same-name file");
                 Assert.True(File.ReadAllText(Path.Combine(root, "same.txt")) == "existing", "existing contents intact");
+#if NET8_0_OR_GREATER
+                if (!OperatingSystem.IsWindows())
+                {
+                    string link = Path.Combine(root, "linked-dir");
+                    Directory.CreateSymbolicLink(link, root);
+                    rejected = false;
+                    try { SessionTransferFiles.Child(link, "new.txt"); } catch (IOException) { rejected = true; }
+                    Assert.True(rejected, "session transfer still rejects directory symlinks");
+                    Directory.Delete(link);
+                    link = Path.Combine(root, "linked-file");
+                    File.CreateSymbolicLink(link, Path.Combine(root, "same.txt"));
+                    rejected = false;
+                    try { SessionTransferFiles.NoLinks(link); } catch (IOException) { rejected = true; }
+                    Assert.True(rejected, "session transfer still rejects file symlinks");
+                    File.Delete(link);
+                }
+#endif
             }
             finally { Directory.Delete(root, true); }
         }
