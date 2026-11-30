@@ -275,7 +275,7 @@ namespace Gdterm.Security
             return result == 0;
         }
 
-        private static IList<string> ValidatePasswordStrength(string password)
+        public static IList<string> ValidatePasswordStrength(string password)
         {
             var violations = new List<string>();
 

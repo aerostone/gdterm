@@ -86,7 +86,7 @@ namespace Gdterm.Tests.Ui
         /// <summary>侧栏面板（宿主 360×480 侧栏几何）。</summary>
         public static List<UiPage> Panels()
         {
-            Gdterm.Tools.ToolPanelHelper.DpiFactor = Gdterm.UI.Services.DpiScale.Factor;
+            Gdterm.UI.Tools.ToolPanelHelper.DpiFactor = Gdterm.UI.Services.DpiScale.Factor;
             var list = new List<UiPage>();
             Add(list, "command-history", "表格/空态", PanelEmptyExpect.Visible,
                 t => new Gdterm.UI.Controls.CommandHistoryPanel(
@@ -187,9 +187,9 @@ namespace Gdterm.Tests.Ui
                 return panel;
             });
             Add(list, "tool-network", "原生工具按钮", PanelEmptyExpect.Ignore,
-                t => t.Track(new Gdterm.Tools.Modules.NetworkDiagnosticsTool()).CreatePanel());
+                t => Gdterm.UI.Tools.ToolPanelFactory.Create(t.Track(new Gdterm.Tools.Modules.NetworkDiagnosticsTool())));
             Add(list, "tool-action", "原生工具执行按钮", PanelEmptyExpect.Ignore,
-                t => Gdterm.Tools.ToolPanelHelper.CreateActionPanel("Button layout", "Offline layout fixture", null, null));
+                t => Gdterm.UI.Tools.ToolPanelHelper.CreateActionPanel("Button layout", "Offline layout fixture", null, null));
             Add(list, "terminal-search", "搜索条", PanelEmptyExpect.Ignore,
                 t => new Gdterm.UI.Controls.TerminalSearchBar());
             return list;

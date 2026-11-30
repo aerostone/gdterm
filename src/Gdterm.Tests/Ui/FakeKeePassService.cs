@@ -106,9 +106,5 @@ namespace Gdterm.Tests.Ui
         public KeePassEntry FindEntryByConnection(ConnectionConfig config) => throw new NotSupportedException();
         public byte[] GetSshPrivateKey(string entryId) => throw new NotSupportedException();
         public string GetSshPrivateKeyPassphrase(string entryId) => throw new NotSupportedException();
-        public void PerformAutoType(string entryId, string customSequence = null) => throw new NotSupportedException();
-        public bool InjectRdpCredential(string host, string username, string password) => throw new NotSupportedException();
-        public void CleanupRdpCredential(string host) => throw new NotSupportedException();
-        public void CleanupAllRdpCredentials() => throw new NotSupportedException();
     }
 }

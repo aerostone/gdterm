@@ -14,12 +14,13 @@ namespace Gdterm.Desktop;
 
 internal static class ConnectionEditor
 {
-    public static Task<ConnectionConfig> Show(Window owner, ConnectionWorkspace workspace, ConnectionConfig existing)
+    public static Task<ConnectionConfig> Show(Window owner, ConnectionWorkspace workspace, ConnectionConfig existing, WorkspaceSecurity security)
     {
         var dialog = new Window { Title = existing == null ? L10n.T("新建连接") : L10n.T("编辑连接"), Width = 480,
             MinWidth = 380, MaxHeight = 720, SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var name = new TextBox { Text = existing?.Name ?? "" };
+        security.Track(dialog);
         var host = new TextBox { Text = existing?.Host ?? "" };
         var port = new TextBox { Text = (existing?.Port ?? 22).ToString() };
         var user = new TextBox { Text = existing?.Username ?? "" };
@@ -31,16 +32,21 @@ internal static class ConnectionEditor
         WorkspaceUi.Field(fields, L10n.T("端口"), port);
         WorkspaceUi.Field(fields, L10n.T("用户名"), user);
         WorkspaceUi.Field(fields, L10n.T("分组"), group);
-        fields.Children.Add(new TextBlock { Text = L10n.T("登录密码或私钥在连接时输入，不写入连接配置。"), TextWrapping = TextWrapping.Wrap });
+        fields.Children.Add(new TextBlock { Text = L10n.T("凭据" ) });
+        var credential = CredentialPicker.Create(security, existing?.CredentialRefId);
+        fields.Children.Add(credential);
+        fields.Children.Add(new TextBlock { Text = L10n.T("留空使用凭据库；临时密码或私钥可在连接时输入。"), TextWrapping = TextWrapping.Wrap });
         fields.Children.Add(error);
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         var cancel = WorkspaceUi.Button(L10n.T("取消"), () => { dialog.Close(); return Task.CompletedTask; }, ex => error.Text = ex.Message);
         cancel.IsCancel = true; buttons.Children.Add(cancel);
         var save = WorkspaceUi.Button(L10n.T("保存"), () =>
         {
+            if (security.IsLocked) return Task.CompletedTask;
             if (!int.TryParse(port.Text, out int number)) throw new ArgumentException(L10n.T("端口必须为 1–65535。"));
             var result = workspace.SaveSsh(new ConnectionConfig { Id = existing?.Id, Name = name.Text,
-                Host = host.Text, Port = number, Username = user.Text, GroupPath = group.Text });
+                Host = host.Text, Port = number, Username = user.Text, GroupPath = group.Text,
+                CredentialRefId = CredentialPicker.Selected(credential) }, true);
             dialog.Close(result);
             return Task.CompletedTask;
         }, ex => error.Text = ex.Message);
@@ -51,6 +57,8 @@ internal static class ConnectionEditor
         dialog.Content = layout;
         dialog.Opened += (_, _) => name.Focus();
         dialog.AddHandler(InputElement.KeyDownEvent, (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; dialog.Close(); } }, RoutingStrategies.Tunnel);
+        void Locked() { if (security.IsLocked) dialog.Close(); }
+        security.Changed += Locked; dialog.Closed += (_, _) => security.Changed -= Locked;
         return dialog.ShowDialog<ConnectionConfig>(owner);
     }
 }

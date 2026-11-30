@@ -5,21 +5,23 @@ using Gdterm.Core.Enums;
 using Gdterm.Core.Models;
 using Gdterm.KeePass;
 using Gdterm.KeePass.Models;
-using Gdterm.UI.Diagnostics;
+using System.IO;
 
-namespace Gdterm.UI.Services
+namespace Gdterm.ApplicationServices
 {
     /// <summary>
     /// 三层凭据解析：CredentialRefId → 文件夹继承 → FindEntryByConnection 智能匹配。
-    /// 从 TabContainerControl 抽出，减轻上帝对象（finding-10）。
+    /// 两个界面共用凭据优先级；宿主只提供密码库、分组映射与诊断输出。
     /// </summary>
     public sealed class CredentialResolver
     {
+        private readonly Action<string, Exception> _log;
         private readonly IKeePassService _keepass;
         private readonly IFolderCredentialStore _folderCredStore;
 
-        public CredentialResolver(IKeePassService keepass, IFolderCredentialStore folderCredStore)
+        public CredentialResolver(IKeePassService keepass, IFolderCredentialStore folderCredStore, Action<string, Exception> log = null)
         {
+            _log = log;
             _keepass = keepass;
             _folderCredStore = folderCredStore;
         }
@@ -37,7 +39,7 @@ namespace Gdterm.UI.Services
                 if (!string.IsNullOrEmpty(config.CredentialRefId))
                 {
                     try { entry = GetKeePassEntry(config.CredentialRefId); }
-                    catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("CredentialResolver", exSwallowed); } catch { } }
+                    catch (System.Exception exSwallowed) { try { Log("CredentialResolver", exSwallowed); } catch { } }
                 }
 
                 if (entry == null && _folderCredStore != null && !string.IsNullOrEmpty(config.GroupPath))
@@ -48,13 +50,13 @@ namespace Gdterm.UI.Services
                         if (!string.IsNullOrEmpty(inheritedRefId))
                             entry = GetKeePassEntry(inheritedRefId);
                     }
-                    catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("CredentialResolver", exSwallowed); } catch { } }
+                    catch (System.Exception exSwallowed) { try { Log("CredentialResolver", exSwallowed); } catch { } }
                 }
 
                 if (entry == null)
                 {
                     try { entry = _keepass.FindEntryByConnection(config); }
-                    catch (Exception ex) { DiagLog.Swallowed("CredentialResolver.Target", ex); }
+                    catch (Exception ex) { Log("CredentialResolver.Target", ex); }
                 }
 
                 if (entry == null && (config.JumpChain?.Hops == null || config.JumpChain.Hops.Count == 0)) return null;
@@ -111,7 +113,7 @@ namespace Gdterm.UI.Services
                         }
                     }
                 }
-                catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("CredentialResolver", exSwallowed); } catch { } }
+                catch (System.Exception exSwallowed) { try { Log("CredentialResolver", exSwallowed); } catch { } }
             }
             if (pwdMap != null)
                 credential.HopPasswordsByRefId = pwdMap;
@@ -120,6 +122,27 @@ namespace Gdterm.UI.Services
                 credential.HopPrivateKeysByRefId = keyMap;
             if (ppMap != null)
                 credential.HopPrivateKeyPassphrasesByRefId = ppMap;
+        }
+
+        public static CredentialPayload CreateRuntimeCredential(string username, string secret, string keyPath)
+        {
+            var credential = new CredentialPayload { Username = username };
+            try
+            {
+                if (string.IsNullOrWhiteSpace(keyPath)) credential.Password = secret;
+                else
+                {
+                    credential.SshPrivateKey = File.ReadAllBytes(keyPath.Trim());
+                    credential.SshPrivateKeyPassphrase = secret;
+                }
+                return credential;
+            }
+            catch { credential.ClearSecrets(); throw; }
+        }
+
+        private void Log(string source, Exception exception)
+        {
+            try { _log?.Invoke(source, exception); } catch { }
         }
 
         private KeePassEntry GetKeePassEntry(string entryId)

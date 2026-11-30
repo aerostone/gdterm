@@ -1,0 +1,101 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia.Threading;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Gdterm.ApplicationServices;
+using Gdterm.Connections;
+using Gdterm.KeePass;
+using Gdterm.Logging;
+using Gdterm.Security;
+
+namespace Gdterm.Desktop;
+
+/// <summary>Desktop lifetime/dispatch adapter for the shared security services.</summary>
+internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
+{
+    private readonly string root;
+    private readonly SecurityManager manager;
+    private readonly SessionLockWorkflow workflow;
+    private readonly Action clear;
+    private bool disposed, unlocking;
+    public KeePassService Vault { get; }
+    public CredentialResolver Credentials { get; }
+    public FolderCredentialStoreJson Folders { get; }
+    public bool IsLocked => disposed || manager.IsLocked || workflow.IsLocked;
+    public bool IsFirstUse { get; private set; }
+    public string ConfigurationError { get; }
+    public event Action Changed;
+
+    public WorkspaceSecurity(string root, AuditLogger audit, Action clear)
+    {
+        this.root = root; this.clear = clear;
+        Gdterm.Security.Models.MasterPasswordConfig config = null;
+        try { config = MasterPasswordStore.Load(root); }
+        catch (Exception ex) { ConfigurationError = ex.Message; }
+        IsFirstUse = config == null;
+        manager = new SecurityManager(TimeSpan.FromMinutes(10), config);
+        Vault = new KeePassService(Path.Combine(root, "gdterm.kdbx"));
+        Folders = new FolderCredentialStoreJson(Path.Combine(root, "folder-credentials.json"));
+        Credentials = new CredentialResolver(Vault, Folders);
+        workflow = new SessionLockWorkflow(Vault, this, audit);
+        manager.LockStateChanged += (_, e) => {
+            if (e.IsLocked)
+            {
+                workflow.Lock(e.Reason);
+                Dispatcher.UIThread.Post(() => { if (!disposed) Changed?.Invoke(); });
+            }
+        };
+    }
+
+    public string MasterPassword => manager.GetMasterPassword();
+    public void Activity() { if (!disposed) manager.ResetIdleTimer(); }
+    public void Lock() { if (!disposed) manager.LockNow(); }
+    public void Track(Window window)
+    {
+        window.AddHandler(InputElement.KeyDownEvent, (_, e) => {
+            Activity();
+            if (e.Key == Key.L && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+            { e.Handled = true; Lock(); }
+        }, RoutingStrategies.Tunnel);
+        window.AddHandler(InputElement.PointerPressedEvent, (_, _) => Activity(), RoutingStrategies.Tunnel);
+    }
+
+    public async Task<bool> Unlock(string password)
+    {
+        if (disposed || unlocking || ConfigurationError != null) return false;
+        unlocking = true;
+        try
+        {
+            if (IsFirstUse)
+            {
+                var violations = SecurityManager.ValidatePasswordStrength(password);
+                if (violations.Count > 0) throw new ArgumentException(string.Join("\n", violations));
+            }
+            // Validate the hash before attempting to create a missing database.
+            if (!IsFirstUse && !manager.VerifyMasterPassword(password)) return false;
+            bool opened = await Task.Run(() => workflow.UnlockAsync(password, "desktop"));
+            if (disposed || !opened) return false;
+            if (!manager.Unlock(password)) { workflow.Lock("rejected"); return false; }
+            try { MasterPasswordStore.Save(root, manager.GetPasswordConfig()); }
+            catch { manager.LockNow(); throw; }
+            IsFirstUse = false; Activity(); Changed?.Invoke(); return true;
+        }
+        catch { workflow.Lock("unlock-failed"); manager.LockNow(); throw; }
+        finally { password = null; unlocking = false; }
+    }
+
+    void ISessionLockActions.ClearCachedCredentials() => Dispatcher.UIThread.Post(clear);
+    // Modern hosts have no automatic reconnect/watchdog yet. Shared lock state
+    // still gates every operation; no second reconnection policy is introduced.
+    void ISessionLockActions.PauseReconnect() { }
+    void ISessionLockActions.ResumeReconnect() { }
+    void ISessionLockActions.RearmHealthMonitors() { }
+    public void Dispose()
+    {
+        if (disposed) return;
+        disposed = true; workflow.Lock("shutdown"); manager.Dispose(); Vault.Dispose();
+    }
+}

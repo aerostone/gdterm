@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -114,7 +115,7 @@ namespace Gdterm.UI.Controls
             _highlightStore = services.HighlightStore;
             _historyStore = services.CommandHistoryStore;
             _quickStore = services.QuickCommandStore;
-            _lifecycle = new TabSessionLifecycle(auditLogger, reconnectWatchdog);
+            _lifecycle = new TabSessionLifecycle(auditLogger, reconnectWatchdog, services.CanRunLogonScripts);
             _opener = new ProtocolTabOpener(
                 tunnelManager,
                 terminalFactory,
@@ -123,13 +124,13 @@ namespace Gdterm.UI.Controls
                 auditLogger,
                 keepassService,
                 dangerousDetector,
-                new CredentialResolver(keepassService, folderCredStore),
-                commandGate);
+                new CredentialResolver(keepassService, folderCredStore, DiagLog.Swallowed),
+                commandGate, services.RdpCredentialStore);
             _opener.OnTerminalConnected = HandleTerminalConnected;
             _opener.OnRdpConnected = HandleRdpConnected;
             _reconnectService = new TabReconnectService();
             _closeService = new TabCloseService(
-                _lifecycle, _reconnectWatchdog, keepassService, tunnelManager);
+                _lifecycle, _reconnectWatchdog, services.RdpCredentialStore, tunnelManager);
             _splitService = new TabSplitService(_opener);
             _chrome = new TabChromePainter();
             _chrome.AccentResolver = GetTabAccent;

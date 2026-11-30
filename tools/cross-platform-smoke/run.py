@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Validate the native terminal renderer and the real Avalonia SSH window under X11."""
+import argparse
 import ctypes
 import ctypes.util
 import hashlib
@@ -141,7 +142,8 @@ def fill_file_picker_path(xdo, window, path, shortcut="ctrl+l"):
         time.sleep(.2)
         copied = subprocess.run(["xsel", "--clipboard", "--output"], text=True,
                                 capture_output=True, check=True, timeout=3).stdout
-        if copied == str(path):
+        # GTK canonicalizes folder entries by appending a directory separator.
+        if copied == str(path) or (pathlib.Path(path).is_dir() and copied.rstrip("/") == str(path).rstrip("/")):
             xdo.key(window, "End")
             return
         time.sleep(.5)
@@ -167,7 +169,36 @@ def launch_app(data_dir, home, log_path, *arguments):
                "--data-dir", str(data_dir), "--language", "en", *arguments]
     log = log_path.open("wb")
     process = subprocess.Popen(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
+    if "--ui-smoke" not in arguments:
+        try:
+            unlock_workspace(data_dir, log_path.parent)
+        except Exception:
+            process.terminate()
+            process.wait(timeout=10)
+            log.close()
+            raise
     return process, log
+
+
+def unlock_workspace(data, evidence):
+    window, _ = wait_window("gdterm", 20)
+    xdo = Xdo()
+    xdo.focus(window)
+    time.sleep(.6)
+    first = not (data / "master-password.ini").exists()
+    subprocess.run(["import", "-window", "root", str(evidence / (data.name + "-locked.png"))], check=True, timeout=10)
+    xdo.type(window, "DesktopSmoke!43859")
+    if first:
+        xdo.key(window, "Tab")
+        xdo.type(window, "DesktopSmoke!43859")
+    xdo.key(window, "Return")
+    deadline = time.monotonic() + 12
+    while time.monotonic() < deadline:
+        if (data / "master-password.ini").exists() and (data / "gdterm.kdbx").exists():
+            time.sleep(.7)
+            return
+        time.sleep(.1)
+    raise AssertionError("native setup/unlock did not persist its vault and password configuration")
 
 
 def capture_renderer(evidence, home):
@@ -659,15 +690,85 @@ def connect_through_window(evidence, fixture, home):
         log.close()
 
 
+def check_logon_script(evidence, fixture, home):
+    """Exercise the production saved-connection -> shared workflow -> SSH send path."""
+    data = home / "script-data"
+    (data / "config").mkdir(parents=True)
+    port, _, _, ssh_folder, _ = fixture
+    marker = pathlib.Path(tempfile.gettempdir()) / ("gdterm-logon-" + uuid.uuid4().hex)
+    (data / "connections.json").write_text(json.dumps({"connections": [{
+        "id": "logon-fixture", "name": "logon-fixture", "protocol": "SSH", "host": "127.0.0.1",
+        "port": port, "username": pwd.getpwuid(os.getuid()).pw_name, "groupPath": ""}]}))
+    (data / "config/logon-scripts.json").write_text(json.dumps({"scripts": [{
+        "id": "script-fixture", "name": "script-fixture", "enabled": True, "connectionId": "logon-fixture",
+        "steps": [{"type": "Send", "value": "printf shared-script-ok > " + str(marker), "timeout": 1000}]}]}))
+    process, log = launch_app(data, home, evidence / "logon-script.log")
+    xdo = Xdo()
+    try:
+        main, _ = wait_window("gdterm", 15)
+        xdo.focus(main)
+        time.sleep(.6)
+        xdo.key(main, "ctrl+shift+f")
+        xdo.type(main, "logon-fixture")
+        for _ in range(4):
+            xdo.key(main, "Tab")
+        xdo.key(main, "Home")
+        xdo.key(main, "Return")
+        wait_window("SSH · 2")
+        # Opening a saved connection focuses its host; credentials remain ephemeral.
+        for _ in range(3):
+            xdo.key(main, "Tab")
+        xdo.type(main, str(ssh_folder / "client_key"))
+        for _ in range(3):
+            xdo.key(main, "Tab")
+        xdo.key(main, "Return")
+        prompt, _ = wait_window("Verify host key", 18)
+        xdo.focus(prompt)
+        xdo.key(prompt, "Tab")
+        xdo.key(prompt, "Tab")
+        xdo.key(prompt, "Return")
+        deadline = time.monotonic() + 18
+        while not marker.exists() and time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise AssertionError("desktop exited before the automatic logon script")
+            time.sleep(.1)
+        if not marker.exists() or marker.read_text() != "shared-script-ok":
+            raise AssertionError("saved-connection logon script did not reach the real SSH server")
+        subprocess.run(["import", "-window", "root", str(evidence / "logon-script-connected.png")], check=True, timeout=10)
+        xdo.close_window(main)
+        prompt, _ = wait_window("Close active sessions")
+        xdo.focus(prompt)
+        xdo.key(prompt, "Tab")
+        xdo.key(prompt, "Return")
+        process.wait(timeout=10)
+        if process.returncode != 0:
+            raise AssertionError("logon script desktop did not exit normally")
+        return {"saved_connection_loaded_script": True, "automatic_remote_marker_verified": True,
+                "app_exit_code": process.returncode}
+    except Exception:
+        subprocess.run(["import", "-window", "root", str(evidence / "logon-script-failure.png")], timeout=10, check=False)
+        raise
+    finally:
+        marker.unlink(missing_ok=True)
+        xdo.close()
+        if process.poll() is None:
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
+        log.close()
+
+
 def main():
     if not os.environ.get("DISPLAY"):
         raise RuntimeError("DISPLAY is required; run under xvfb-run")
-    if len(sys.argv) == 3 and sys.argv[1] == "--evidence-dir":
-        evidence = pathlib.Path(sys.argv[2]).resolve()
-    elif len(sys.argv) == 1:
-        evidence = ROOT / "cross-platform-smoke-evidence"
-    else:
-        raise RuntimeError("Usage: run.py [--evidence-dir PATH]")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--evidence-dir", type=pathlib.Path, default=ROOT / "cross-platform-smoke-evidence")
+    parser.add_argument("--suite", choices=("all", "secure"), default="all")
+    options = parser.parse_args()
+    evidence = options.evidence_dir.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / "result.json").unlink(missing_ok=True)
     for command in ("openbox", "xwininfo", "import", "ssh-keygen", "dbus-send", "xsel"):
@@ -690,14 +791,17 @@ def main():
             folder = pathlib.Path(temp)
             home = folder / "home"
             (home / ".ssh").mkdir(parents=True)
-            render = capture_renderer(evidence, home)
-            workspace = check_workspace(evidence, home)
+            render = capture_renderer(evidence, home) if options.suite == "all" else None
+            workspace = check_workspace(evidence, home) if options.suite == "all" else None
             ssh_folder = folder / "sshd"
             ssh_folder.mkdir()
             port, server, server_log = start_sshd(ssh_folder)
             fixture = (port, server, server_log, ssh_folder, ssh_folder / "sshd.log")
             try:
-                ssh = connect_through_window(evidence, fixture, home)
+                ssh = connect_through_window(evidence, fixture, home) if options.suite == "all" else None
+                logon = check_logon_script(evidence, fixture, home) if options.suite == "all" else None
+                import secure
+                secure_result = secure.check(sys.modules[__name__], evidence, fixture, home)
             except Exception:
                 server_log.flush()
                 diagnostic = fixture[4].read_text(errors="replace") if fixture[4].exists() else ""
@@ -713,10 +817,10 @@ def main():
                         server.wait(timeout=5)
                 server_log.close()
             dll = ROOT / "desktop/Gdterm.Desktop/bin/Debug/net10.0/Gdterm.Desktop.dll"
-            result = {"passed": True, "build_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
+            result = {"passed": True, "suite": options.suite, "build_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                       "build_artifacts_sha256": {name: hashlib.sha256((dll.parent / name).read_bytes()).hexdigest()
                                                  for name in ("Gdterm.Desktop.dll", "Gdterm.Shared.dll")},
-                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "data_root_isolated": True,
+                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "data_root_isolated": True,
                       "operating_system_ui_input": "X11 keyboard events through libxdo"}
             (evidence / "result.json").write_text(json.dumps(result, indent=2) + "\n")
             print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)

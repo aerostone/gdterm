@@ -69,6 +69,8 @@ namespace Gdterm.Tests
         [STAThread]
         public static int Main(string[] args)
         {
+            if (Tools.NetworkDiagnosticsExecutionTests.RunFixture(args)) return 0;
+            if (args.Length > 0 && args[0] == "--vault-interop") return ApplicationServices.VaultInteropFixture.Run(args);
             // 全局 UI 初始化必须和 Gdterm.UI.Program.Main 一致——2026-11-07 发现宿主漏了这一步：
             // AntdUI 用的是浅色色板（截图里底栏按钮是一片白块）、原生控件走 classic 渲染，
             // 于是所有 dump/截图的尺寸与颜色都不是用户实际看到的那套。证据本身失真，门禁再绿也没意义。
@@ -100,6 +102,12 @@ namespace Gdterm.Tests
 
             RunTest("DefaultPorts", DefaultPortsTests.Run);
             RunTest("LogSanitizer", LogSanitizerTests.Run);
+            RunTest("LogonScriptWorkflow", ApplicationServices.LogonScriptWorkflowTests.Run);
+            RunTest("SessionLockWorkflow", ApplicationServices.SessionLockWorkflowTests.Run);
+            RunTest("PlatformCredentials", ApplicationServices.PlatformCredentialTests.Run);
+            RunTest("CredentialResolver", ApplicationServices.CredentialResolverTests.Run);
+            RunTest("VaultPersistence", ApplicationServices.VaultPersistenceTests.Run);
+            RunTest("MasterPasswordStore", ApplicationServices.MasterPasswordStoreTests.Run);
             RunTest("ConnectionWorkspace", ConnectionWorkspaceTests.Run);
             RunTest("ConnectionHostProtection", ConnectionHostProtectionTests.Run);
             RunTest("ConnectionStoreJson", ConnectionStoreJsonTests.Run);
@@ -112,6 +120,7 @@ namespace Gdterm.Tests
             RunTest("ExternalFormatImporter", ExternalFormatImporterTests.Run);
             RunTest("SshConnectionInfoFactory", Gdterm.Tests.Tunnel.SshConnectionInfoFactoryTests.Run);
             RunTest("SshKeyAuthentication", SshKeyAuthenticationTests.Run);
+            RunTest("NetworkDiagnosticsExecution", Tools.NetworkDiagnosticsExecutionTests.Run);
             RunTest("NetworkDiagnosticsTool", Gdterm.Tests.Tools.NetworkDiagnosticsToolTests.Run);
             RunTest("OnlineLinks", OnlineLinksTests.Run);
             RunTest("Otp", OtpTests.Run);

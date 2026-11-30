@@ -15,11 +15,15 @@ Win7、Win10/11 的经典入口仍是 `gdterm.sln`（net462 / WinForms / AntdUI�
 | 当前会话传输 | SessionFileTransfer、PortableDownloadCommand、ZMODEM 和原 Python 资源 | 选择本机文件上传、选择目录接收远端文件/目录、免安装单文件下载、sz/rz 请求与取消 |
 | 连接工作区 | ConnectionStoreJson、ExternalFormatImporter、ConnectionWorkspace、ConnectionHostProtection | 分组树/搜索、新建编辑删除、原生和 Xshell/MobaXterm/WindTerm 导入、去重合并、导出；同格式重开回读 |
 | 多标签 | 原 TerminalSession、独立 CommandGate、同一 AuditLogger | 独立 SSH/传输，关闭活动页或退出前确认；隐藏页保留输出并停止重绘定时器 |
-| 数据和日志 | Core 模型、L10n、AuditLogger | 格式共用；现代端暂不保存登录凭据，也未挂接 KeePass 工作流 |
+| 应用流程 | Gdterm.Application 同源源码：CredentialResolver、SessionLockWorkflow、LogonScriptWorkflow | 主密码初始化/解锁、手动及闲时锁屏、密码/私钥凭据、显式引用和分组继承；已有登录脚本自动执行 |
+| SFTP | SftpService、SftpSyncPlanner/Runner、SftpPathSafety | 浏览、上传下载、覆盖/续传、同步预览、建目录、改名、权限、预览、删除和取消；锁屏清理 |
+| 运维工具执行 | IToolModule、六个工具业务模块 | 已纳入两运行时编译；现代工具面板尚未接入，本地命令可用性由 OS 决定 |
+| 数据和日志 | Core 模型、L10n、AuditLogger | 同一 kdbx、主密码哈希与分组凭据格式；连接文件只存凭据引用 |
 
 `desktop/Gdterm.Shared/Gdterm.Shared.csproj` 直接编译上述源码，未复制第二套协议和传输实现。
 `tools/zmodem-smoke` 引用这个工程并执行旧端同一批测试源文件，避免只测一套临时实现。
-旧端保持原程序集边界；共享确认策略文件保留原命名空间，但现代产物不引用 WinForms 程序集。
+经典端新增 `Gdterm.Application`（命名空间 `Gdterm.ApplicationServices`），解决方案共 14 个工程；现代产物直接链接同一应用源文件。
+共享确认策略保留原命名空间，现代产物不引用 WinForms 程序集。
 
 ## 构建和运行
 
@@ -43,7 +47,11 @@ dotnet run --project desktop/Gdterm.Desktop -- --language zh --data-dir /path/to
 
 未知参数或缺少参数值退出 2。读取系统 `~/.ssh/known_hosts` 以兼容已有信任；新增记录只写指定的数据根。
 私钥通过文件选择器或路径输入；密码框在连接开始时清空，运行时凭据在连接结束后清理。
-现代端目前没有主密码/闲时锁定和凭据库页面，不应当成已具备全部安全工作流的正式客户端。
+已有连接的登录脚本从 `config/logon-scripts.json` 按连接 ID 读取，执行前经过共用命令闸门；尚无现代脚本编辑器。
+首次使用需创建符合共享强度策略的主密码，再次启动解锁已有库。凭据管理支持密码、私钥和口令；连接可显式选择或按分组/主机匹配。Ctrl+Shift+K 打开凭据管理，Ctrl+Shift+L 锁定，闲时 10 分钟自动锁定。锁定阻止终端输入和脚本、清临时秘密、取消传输并关闭敏感子窗口，解锁后可继续原 SSH 会话。
+数据根还包含 `gdterm.kdbx`、`master-password.ini`、`folder-credentials.json`；损坏的主密码配置会阻止进入，不会当作首次初始化覆盖。
+现代端使用 KeePassLib.Standard 2.57.1，经典端保留 KeePassLib 2.30；同源服务保存 KDBX 3.1，Windows CI 用两个独立运行时进程做双向读写。该 CI 未执行前，格式头断言不等于旧运行时互通实测。
+该第三方库间接依赖 System.Drawing.Common（自定义图标支持）；业务源码无直接 Drawing 调用，依赖图仍包含它。许可及对应源码随发布包提供。
 
 ## 验证
 
@@ -61,13 +69,16 @@ python3 tools/zmodem-smoke/run.py
 # 改用现代桌面的 net10 目标验证传输
 GDT_FRAMEWORK=net10.0 python3 tools/zmodem-smoke/run.py
 
+# 共享业务边界及检测器反例
+python3 tools/check-layer-boundaries.py --self-test
+
 # 经典目标在 Linux 上的编译/清单检查；不能代替 Windows MSBuild 和真机运行
 bash tools/csc-check.sh
 ```
 
 原生验证运行真实 Avalonia 窗口，通过 X11 键盘事件操作连接表单、树、原生导入导出选择器和标签。
 验证新增/编辑/删除的确认与取消、重启回读、导入预览和导出文件，双 SSH 会话独立执行命令；
-还验证主机密钥拒绝后再信任、危险确认取消后恢复输入以及正常关闭。隔离 sshd、临时密钥和测试文件会清理。
+还验证主机密钥拒绝后再信任、危险确认取消后恢复输入、已保存连接的自动登录脚本真实执行，凭据库私钥登录、锁定输入拦截和会话恢复、SFTP 文件字节往返及改名/权限/建目录/删除确认，以及正常关闭。隔离 sshd、临时密钥和测试文件会清理。
 像素断言检查真彩、256 色和 `中A😀B` 后的块光标位置；只有所有断言成功才输出 `result.json`。
 JSON 含测试构建 SHA256，截图和日志保留在证据目录。
 这不是对所有字体、全部 Unicode 组合、所有终端应用的视觉保证。
@@ -85,7 +96,7 @@ Linux 任务另跑原生窗口和多跳传输。配置矩阵不等于矩阵已�
 | macOS | CI 构建与核心契约已配置；本轮未做真机界面验收 |
 | Wayland、真实中文输入法、不同 DPI/字体、opencode 全流程 | 尚未完成专项验收；IME 已接组合文本接口，不能用合成键盘测试代替真实输入法 |
 
-现代端已接入连接树和多标签；仍待迁移凭据管理、SFTP 页面、锁定、设置、宏/日志页面等完整工作区。
+现代端已接入连接树、多标签、凭据管理、SFTP 和锁屏；设置、工具、宏/日志页面等工作区仍在迁移。
 Unix 本地 PTY、RDP、系统集成、安装/签名/升级由后续平台适配里程碑处理。
 目录上传选择器、sudo/保存命令输出的完整传输表单、Sixel/Kitty 图像绘制等也尚未接入现代界面；
 共享核心已支持的能力不等于界面入口已经齐全。
@@ -97,9 +108,9 @@ macOS 文件传输只豁免实际指向对应 `/private` 目录的系统 `/var`�
 
 默认进入连接树和多标签。工具栏可新建/编辑/删除 SSH 配置，分组用 `/` 表示层级。
 `connections.json` 放在选定数据根；可直接指定经典端的 data 目录，或导出后导入。
-登录密码和私钥在会话页输入，不写进连接配置；编辑会保留未显示的凭据引用、跳板、代理和终端设置。
-只有经典 `gdh1` 混淆及明文可直接读取，旧 `gdh2` 字段尚未解锁时会拒绝编辑/连接，并保留原值。
-自动跳板配置在本批现代端会明确提示未接入，不能默默直连；可使用经典端或终端内手动跳转。
+登录密码和私钥可临时输入或保存在密码库，不写进连接配置；编辑会保留未显示的跳板、代理和终端设置。
+经典 gdh1、明文及使用当前主密码保护的旧 gdh2 字段均可读取；损坏或主密码不匹配时拒绝编辑/连接并保留原值。
+SSH/SFTP 已通过原 TunnelManager 消费已有自动跳板配置；自动跳板配置编辑界面仍待补齐，也可在终端内手动跳转。
 导入先预览再合并，同 ID 不覆盖，完整配置相同的重复项跳过；元数据键顺序不影响去重，不同高级设置会保留。
 非 SSH 配置可以存储、导出，但暂不由现代端打开。导出文件包含连接地址等配置，需自行保管。
 导出不包含代理密码，不会覆盖当前连接库；现代端同时检查文件和目录的符号链接别名，已有导出文件通过临时副本替换。
@@ -109,5 +120,21 @@ Ctrl+Shift+I 导入、Ctrl+Shift+E 导出、Ctrl+Shift+W 关闭当前页、
 Ctrl+Shift+PageUp/PageDown 切换标签；树内 Enter 打开、F2 编辑、Delete 删除。
 每页独立会话与命令闸门，窗口共用安全规则和审计日志；取消关闭不影响现有会话。
 
-后续凭据适配已有真实探测缺口：旧 KeePassLib 2.30 DLL 在 .NET 10 创建密码键时出现
-`System.Security.Cryptography.ProtectedMemory` TypeLoadException，必须先适配并验证 kdbx 互读，不能仅增加页面宣称完成。
+旧 KeePassLib 2.30 在 .NET 10 的 ProtectedMemory 兼容问题已由现代库适配处理，经典运行时保留原库；对应源码和许可已登记。
+
+## 应用层与平台边界（2026-11-30）
+
+`Gdterm.Application` 保管凭据优先级、锁定副作用和登录脚本编排。经典端通过
+`LockStateCoordinator` 调度到 UI 线程，等待密码库解锁成功后才恢复会话和隐藏遮罩；
+等待期间重锁或关闭窗口会使旧结果失效。现代 WorkspaceSecurity 接入同一锁定流程和凭据解析，负责 Avalonia 调度和敏感窗口生命周期。
+
+六个 WinForms 工具面板归 `Gdterm.UI/Tools`，通过 `ToolPanelFactory` 调用原执行服务；
+`IToolModule` 不再返回 Control。网络诊断以异步进程输出回调和取消令牌工作，
+面板负责显示和调度。`IKeePassService` 仅管理密码库和条目；`WindowsRdpCredentialStore`
+负责 TERMSRV 注入及标签关闭、窗口关闭和进程退出的清理，`WindowsAutoType` 负责 SendKeys。
+Auto-Type 模板和秘密转义规则在共享 `AutoTypeSequence` 中；本次未新增 Auto-Type 页面入口。
+
+分层门检查九个业务模块对 UI 框架和 Windows 凭据 API 的直接依赖，并已加入 CI。
+这不是全部程序集的传递依赖证明：经典 `Gdterm.Terminal` 仍包含 GDI 渲染和本地终端适配，
+现代端仅链接其可移植部分；它与 RDP、Unix PTY 的进一步隔离属于后续平台适配。
+现代共享工程编译同一 KeePassService 和模型，使用现代运行时的 KeePassLib.Standard；旧库二进制仅进入经典端。

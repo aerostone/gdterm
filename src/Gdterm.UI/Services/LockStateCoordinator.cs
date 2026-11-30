@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Windows.Forms;
 using Gdterm.KeePass;
@@ -16,13 +17,11 @@ namespace Gdterm.UI.Services
     /// </summary>
     public sealed class LockStateCoordinator
     {
+        private readonly SessionLockWorkflow _workflow;
+        private int _visualRevision;
         private readonly Control _uiSync;
         private readonly ISecurityManager _security;
-        private readonly IKeePassService _keepass;
         private readonly LockOverlayControl _overlay;
-        private readonly TabContainerControl _tabs;
-        private readonly AutoReconnectWatchdog _watchdog;
-        private readonly IAuditLogger _audit;
         private readonly Control[] _lockableStrips;
 
         public LockStateCoordinator(
@@ -37,17 +36,31 @@ namespace Gdterm.UI.Services
         {
             _uiSync = uiSync ?? throw new ArgumentNullException(nameof(uiSync));
             _security = security ?? throw new ArgumentNullException(nameof(security));
-            _keepass = keepass;
             _overlay = overlay;
-            _tabs = tabs;
-            _watchdog = watchdog;
-            _audit = audit;
             _lockableStrips = lockableStrips ?? new Control[0];
+            _workflow = new SessionLockWorkflow(keepass, new SessionActions(tabs, watchdog), audit, DiagLog.Swallowed, security.IsLocked);
         }
 
-        public void Handle(object sender, LockStateChangedEventArgs e)
+        public event Action Unlocked;
+        public bool IsLocked { get { return _security.IsLocked || _workflow.IsLocked; } }
+
+        public void CancelPendingUnlock()
         {
-            if (e == null) return;
+            ++_visualRevision;
+            _workflow.Lock("shutdown");
+        }
+
+        public void InitializeLockedState()
+        {
+            if (!_security.IsLocked) return;
+            SetStripsEnabled(false);
+            _workflow.Lock("startup");
+            if (_overlay != null) { _overlay.SetUnlocking(false); _overlay.Visible = true; _overlay.BringToFront(); }
+        }
+
+        public async void Handle(object sender, LockStateChangedEventArgs e)
+        {
+            if (e == null || _uiSync.IsDisposed || _uiSync.Disposing) return;
 
             if (_uiSync.InvokeRequired)
             {
@@ -59,54 +72,34 @@ namespace Gdterm.UI.Services
                 return;
             }
 
+            int revision = ++_visualRevision;
             if (e.IsLocked)
             {
                 SetStripsEnabled(false);
-
-                DiagLog.Try("LockState.KeePassLock", () => _keepass?.Lock());
-                DiagLog.Try("LockState.ClearCreds", () => _tabs?.ClearCachedCredentials());
-                DiagLog.Try("LockState.PauseWatchdog", () => _watchdog?.PauseAll());
-
-                try
-                {
-                    _audit?.LogSecurityEvent(SecurityEvent.IdleLock,
-                        "reason=" + (e.Reason ?? "lock"));
-                }
-                catch (Exception ex) { DiagLog.Swallowed("LockState.AuditLock", ex); }
-
-                if (_overlay != null)
-                {
-                    _overlay.Visible = true;
-                    _overlay.BringToFront();
-                }
+                _workflow.Lock(e.Reason);
+                if (_overlay != null) { _overlay.SetUnlocking(false); _overlay.Visible = true; _overlay.BringToFront(); }
+                return;
             }
-            else
-            {
-                var masterPassword = _security.GetMasterPassword();
-                if (!string.IsNullOrEmpty(masterPassword))
-                {
-                    DiagLog.Try("LockState.KeePassUnlock", () =>
-                    {
-                        try { _keepass?.UnlockAsync(masterPassword); } catch (Exception ex) { DiagLog.Swallowed("LockState.UnlockAsync", ex); }
-                    });
-                }
+            SetStripsEnabled(false);
+            if (_overlay != null) { _overlay.Visible = true; _overlay.BringToFront(); _overlay.SetUnlocking(true); }
+            bool unlocked = await _workflow.UnlockAsync(_security.GetMasterPassword(), e.Reason);
+            if (revision != _visualRevision || _uiSync.IsDisposed || _uiSync.Disposing) return;
+            _overlay?.SetUnlocking(false);
+            if (!unlocked) { _security.LockNow(); _overlay?.ShowUnlockFailure(); return; }
+            if (_overlay != null) _overlay.Visible = false;
+            SetStripsEnabled(true);
+            Unlocked?.Invoke();
+        }
 
-                DiagLog.Try("LockState.ResumeWatchdog", () => _watchdog?.ResumeAll());
-                // P1-03：解锁后重新武装所有健康监控，避免暂停期间 lost 边沿丢失
-                DiagLog.Try("LockState.RearmHealth", () => _tabs?.RearmAllHealthMonitors());
-
-                try
-                {
-                    _audit?.LogSecurityEvent(SecurityEvent.Unlock,
-                        "reason=" + (e.Reason ?? "unlock"));
-                }
-                catch (Exception ex) { DiagLog.Swallowed("LockState.AuditUnlock", ex); }
-
-                if (_overlay != null)
-                    _overlay.Visible = false;
-
-                SetStripsEnabled(true);
-            }
+        private sealed class SessionActions : ISessionLockActions
+        {
+            private readonly TabContainerControl tabs;
+            private readonly AutoReconnectWatchdog watchdog;
+            public SessionActions(TabContainerControl tabs, AutoReconnectWatchdog watchdog) { this.tabs = tabs; this.watchdog = watchdog; }
+            public void ClearCachedCredentials() { tabs?.ClearCachedCredentials(); }
+            public void PauseReconnect() { watchdog?.PauseAll(); }
+            public void ResumeReconnect() { watchdog?.ResumeAll(); }
+            public void RearmHealthMonitors() { tabs?.RearmAllHealthMonitors(); }
         }
 
         /// <summary>锁定态禁用菜单栏/状态栏（遮罩只盖 ClientArea，ToolStrip 顶栏需单独禁用）。</summary>

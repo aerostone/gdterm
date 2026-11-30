@@ -8,7 +8,7 @@ using Gdterm.Core.Models;
 using Gdterm.KeePass;
 using Gdterm.KeePass.Models;
 using Gdterm.Tunnel;
-using Gdterm.UI.Services;
+using Gdterm.ApplicationServices;
 using Renci.SshNet;
 
 namespace Gdterm.Tests.Security

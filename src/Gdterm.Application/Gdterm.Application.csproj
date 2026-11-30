@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <ProjectGuid>{6BCDF613-7782-43D5-93B0-8E229B4E884B}</ProjectGuid>
+    <OutputType>Library</OutputType><RootNamespace>Gdterm.ApplicationServices</RootNamespace><AssemblyName>Gdterm.Application</AssemblyName>
+    <TargetFrameworkVersion>v4.6.2</TargetFrameworkVersion><LangVersion>7.3</LangVersion>
+    <OutputPath>bin\$(Configuration)\</OutputPath><DebugSymbols>true</DebugSymbols>
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+  </PropertyGroup>
+  <ItemGroup><Reference Include="System" /><Reference Include="System.Core" /></ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Gdterm.Core\Gdterm.Core.csproj"><Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</Project><Name>Gdterm.Core</Name></ProjectReference>
+    <ProjectReference Include="..\Gdterm.Connections\Gdterm.Connections.csproj"><Project>{B2C3D4E5-F6A7-8901-BCDE-F12345678901}</Project><Name>Gdterm.Connections</Name></ProjectReference>
+    <ProjectReference Include="..\Gdterm.KeePass\Gdterm.KeePass.csproj"><Project>{F6A7B8C9-D0E1-2345-ABCD-789012345678}</Project><Name>Gdterm.KeePass</Name></ProjectReference>
+    <ProjectReference Include="..\Gdterm.Logging\Gdterm.Logging.csproj"><Project>{A7B8C9D0-E1F2-3456-ABCD-890123456789}</Project><Name>Gdterm.Logging</Name></ProjectReference>
+    <ProjectReference Include="..\Gdterm.Terminal\Gdterm.Terminal.csproj"><Project>{D4E5F6A7-B8C9-0123-DEFA-567890123456}</Project><Name>Gdterm.Terminal</Name></ProjectReference>
+  </ItemGroup>
+  <ItemGroup><Compile Include="IRdpCredentialStore.cs" /><Compile Include="AutoTypeSequence.cs" /><Compile Include="CredentialResolver.cs" /><Compile Include="SessionLockWorkflow.cs" /><Compile Include="LogonScriptWorkflow.cs" /></ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

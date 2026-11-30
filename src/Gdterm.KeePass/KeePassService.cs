@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 using Gdterm.Core.Models;
 using Gdterm.KeePass.Models;
 using KeePassLib;
@@ -27,8 +25,7 @@ namespace Gdterm.KeePass
         private readonly PasswordStrengthValidator _validator;
         private PwDatabase _database;
         private bool _disposed;
-        private readonly HashSet<string> _injectedRdpHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        private readonly object _rdpCredLock = new object();
+        private readonly object _sync = new object();
 
         // KeePass 自定义字段名
         private const string SshKeyFieldName = "SSH Private Key";
@@ -38,7 +35,7 @@ namespace Gdterm.KeePass
         private const string PortFieldName = "Port";
         private const string AutoTypeFieldName = "AutoType Sequence";
 
-        public bool IsUnlocked => _database?.IsOpen == true;
+        public bool IsUnlocked { get { lock (_sync) return _database?.IsOpen == true; } }
 
         public KeePassService(string databasePath)
         {
@@ -51,219 +48,248 @@ namespace Gdterm.KeePass
 
         public Task<bool> UnlockAsync(string masterPassword)
         {
-            if (string.IsNullOrEmpty(masterPassword))
-                return Task.FromResult(false);
-
-            try
+            lock (_sync)
             {
-                Lock();
-                _database = new PwDatabase();
+                if (_disposed || string.IsNullOrEmpty(masterPassword))
+                    return Task.FromResult(false);
 
-                var ioConnInfo = new IOConnectionInfo { Path = _databasePath };
-                var compositeKey = new CompositeKey();
-                compositeKey.AddUserKey(new KcpPassword(masterPassword));
-
-                var logger = new NullStatusLogger();
-                // 首次运行或 .kdbx 被删除：用同一主密码自动建库，避免“解锁失败 -> SSH 无凭据”
                 try
                 {
-                    _database.Open(ioConnInfo, compositeKey, logger);
+                    Lock();
+                    _database = new PwDatabase();
+
+                    var ioConnInfo = new IOConnectionInfo { Path = _databasePath };
+                    var compositeKey = new CompositeKey();
+                    compositeKey.AddUserKey(new KcpPassword(masterPassword));
+
+                    var logger = new NullStatusLogger();
+                    // 首次运行或 .kdbx 被删除：用同一主密码自动建库，避免“解锁失败 -> SSH 无凭据”
+                    try
+                    {
+                        _database.Open(ioConnInfo, compositeKey, logger);
+                    }
+                    catch (Exception) when (!File.Exists(_databasePath))
+                    {
+                        _database.New(ioConnInfo, compositeKey);
+                        SaveDatabase();
+                    }
+                    return Task.FromResult(true);
                 }
-                catch (Exception) when (!File.Exists(_databasePath))
+                catch
                 {
-                    _database.New(ioConnInfo, compositeKey);
-                    try { _database.Save(logger); } catch { }
+                    Lock();
+                    return Task.FromResult(false);
                 }
-                return Task.FromResult(true);
-            }
-            catch
-            {
-                _database = null;
-                return Task.FromResult(false);
             }
         }
 
         /// <summary>确保密码库存在并解锁；不存在时用主密码自动创建。</summary>
         public Task<bool> EnsureDatabaseAsync(string masterPassword)
         {
-            // 现有文件走正常解锁；不存在时 UnlockAsync 内部会自动 New 出来
-            return UnlockAsync(masterPassword);
+            lock (_sync)
+            {
+                // 现有文件走正常解锁；不存在时 UnlockAsync 内部会自动 New 出来
+                return UnlockAsync(masterPassword);
+            }
         }
 
         /// <summary>
         /// 修改密码库主密码：用 oldPw 解锁已存在 kdbx，再用 newPw 重加密保存。
         /// 成功后保持用 newPw 解锁状态。
         /// </summary>
-        public async Task<bool> ChangeMasterPasswordAsync(string oldMasterPassword, string newMasterPassword)
+        public Task<bool> ChangeMasterPasswordAsync(string oldMasterPassword, string newMasterPassword)
         {
-            if (string.IsNullOrEmpty(oldMasterPassword) || string.IsNullOrEmpty(newMasterPassword))
-                return false;
-            if (string.Equals(oldMasterPassword, newMasterPassword, StringComparison.Ordinal))
-                return true;
-
-            // 1) 先用旧主密码解锁（不解锁的状态下无法重加密）
-            var opened = await UnlockAsync(oldMasterPassword).ConfigureAwait(false);
-            if (!opened) return false;
-
-            try
+            lock (_sync)
             {
-                // 2) 替换加密 key 并重新保存，kdbx 文件用新主密码重新加密
-                var newKey = new CompositeKey();
-                newKey.AddUserKey(new KcpPassword(newMasterPassword));
-                _database.MasterKey = newKey;
+                if (string.IsNullOrEmpty(oldMasterPassword) || string.IsNullOrEmpty(newMasterPassword))
+                    return Task.FromResult(false);
+                // 1) 先用旧主密码解锁（不解锁的状态下无法重加密）
+                var opened = UnlockAsync(oldMasterPassword).GetAwaiter().GetResult();
+                if (!opened) return Task.FromResult(false);
+                if (string.Equals(oldMasterPassword, newMasterPassword, StringComparison.Ordinal))
+                    return Task.FromResult(true);
 
-                var logger = new NullStatusLogger();
-                _database.Save(logger);
-                return true;
-            }
-            catch
-            {
-                // 重加密失败：用旧主密码重新解锁，保持原有状态
-                try { await UnlockAsync(oldMasterPassword).ConfigureAwait(false); } catch { }
-                return false;
+                try
+                {
+                    // 2) 替换加密 key 并重新保存，kdbx 文件用新主密码重新加密
+                    var newKey = new CompositeKey();
+                    newKey.AddUserKey(new KcpPassword(newMasterPassword));
+                    _database.MasterKey = newKey;
+
+                    var logger = new NullStatusLogger();
+                    SaveDatabase();
+                    return Task.FromResult(true);
+                }
+                catch
+                {
+                    // 重加密失败：用旧主密码重新解锁，保持原有状态
+                    try { UnlockAsync(oldMasterPassword).GetAwaiter().GetResult(); } catch { }
+                    return Task.FromResult(false);
+                }
             }
         }
 
         public void Lock()
         {
-            if (_database != null)
+            lock (_sync)
             {
-                try
+                if (_database != null)
                 {
-                    if (_database.IsOpen)
-                        _database.Close();
-                }
-                catch { }
+                    try
+                    {
+                        if (_database.IsOpen)
+                            _database.Close();
+                    }
+                    catch { }
 
-                _database = null;
+                    _database = null;
+                }
             }
         }
 
         public CredentialPayload GetCredential(string credentialRefId)
         {
-            EnsureUnlocked();
-
-            if (string.IsNullOrEmpty(credentialRefId))
-                throw new ArgumentNullException(nameof(credentialRefId));
-
-            var entry = FindEntryByUuid(credentialRefId);
-            if (entry == null)
-                throw new KeyNotFoundException(L10n.Tf("未找到 ID 为 {0} 的密码条目", credentialRefId));
-
-            return new CredentialPayload
+            lock (_sync)
             {
-                Username = entry.Strings.ReadSafe(PwDefs.UserNameField),
-                Password = entry.Strings.ReadSafe(PwDefs.PasswordField)
-            };
+                EnsureUnlocked();
+
+                if (string.IsNullOrEmpty(credentialRefId))
+                    throw new ArgumentNullException(nameof(credentialRefId));
+
+                var entry = FindEntryByUuid(credentialRefId);
+                if (entry == null)
+                    throw new KeyNotFoundException(L10n.Tf("未找到 ID 为 {0} 的密码条目", credentialRefId));
+
+                return new CredentialPayload
+                {
+                    Username = entry.Strings.ReadSafe(PwDefs.UserNameField),
+                    Password = entry.Strings.ReadSafe(PwDefs.PasswordField)
+                };
+            }
         }
 
         public KeePassEntry CreateEntry(KeePassEntry entry)
         {
-            EnsureUnlocked();
-            if (entry == null) throw new ArgumentNullException(nameof(entry));
-
-            // 密码强度只警告不阻断——远端策略可能比本地严格，
-            // 但本地不拦截、让用户自行决定（见 UI 层 ValidatePasswordStrength 弹警告）
-
-            var group = GetOrCreateGroup(entry.GroupPath ?? "");
-            var pwEntry = new PwEntry(true, true);
-
-            // 基本字段
-            pwEntry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, entry.Title ?? ""));
-            pwEntry.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, entry.Username ?? ""));
-            pwEntry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, entry.Password ?? ""));
-            pwEntry.Strings.Set(PwDefs.UrlField, new ProtectedString(false, entry.Url ?? ""));
-            pwEntry.Strings.Set(PwDefs.NotesField, new ProtectedString(false, entry.Notes ?? ""));
-
-            // 自定义字段（协议、主机、端口）
-            if (!string.IsNullOrEmpty(entry.Protocol))
-                pwEntry.Strings.Set(ProtocolFieldName, new ProtectedString(false, entry.Protocol));
-            if (!string.IsNullOrEmpty(entry.Hostname))
-                pwEntry.Strings.Set(HostnameFieldName, new ProtectedString(false, entry.Hostname));
-            if (entry.Port > 0)
-                pwEntry.Strings.Set(PortFieldName, new ProtectedString(false, entry.Port.ToString()));
-            if (!string.IsNullOrEmpty(entry.AutoTypeSequence))
-                pwEntry.Strings.Set(AutoTypeFieldName, new ProtectedString(false, entry.AutoTypeSequence));
-
-            // SSH 密钥（KeePassLib 2.30: ProtectedBinary + Binaries.Set）
-            if (entry.SshPrivateKeyData != null && entry.SshPrivateKeyData.Length > 0)
+            lock (_sync)
             {
-                pwEntry.Binaries.Set("id_rsa", new ProtectedBinary(true, entry.SshPrivateKeyData));
+                EnsureUnlocked();
+                if (entry == null) throw new ArgumentNullException(nameof(entry));
 
-                // 存储密码短语
-                if (!string.IsNullOrEmpty(entry.SshPrivateKeyPassphrase))
-                    pwEntry.Strings.Set(SshKeyPassFieldName, new ProtectedString(true, entry.SshPrivateKeyPassphrase));
+                // 密码强度只警告不阻断——远端策略可能比本地严格，
+                // 但本地不拦截、让用户自行决定（见 UI 层 ValidatePasswordStrength 弹警告）
+
+                var group = GetOrCreateGroup(entry.GroupPath ?? "");
+                var pwEntry = new PwEntry(true, true);
+
+                // 基本字段
+                pwEntry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, entry.Title ?? ""));
+                pwEntry.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, entry.Username ?? ""));
+                pwEntry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, entry.Password ?? ""));
+                pwEntry.Strings.Set(PwDefs.UrlField, new ProtectedString(false, entry.Url ?? ""));
+                pwEntry.Strings.Set(PwDefs.NotesField, new ProtectedString(false, entry.Notes ?? ""));
+
+                // 自定义字段（协议、主机、端口）
+                if (!string.IsNullOrEmpty(entry.Protocol))
+                    pwEntry.Strings.Set(ProtocolFieldName, new ProtectedString(false, entry.Protocol));
+                if (!string.IsNullOrEmpty(entry.Hostname))
+                    pwEntry.Strings.Set(HostnameFieldName, new ProtectedString(false, entry.Hostname));
+                if (entry.Port > 0)
+                    pwEntry.Strings.Set(PortFieldName, new ProtectedString(false, entry.Port.ToString()));
+                if (!string.IsNullOrEmpty(entry.AutoTypeSequence))
+                    pwEntry.Strings.Set(AutoTypeFieldName, new ProtectedString(false, entry.AutoTypeSequence));
+
+                // SSH 密钥（KeePassLib 2.30: ProtectedBinary + Binaries.Set）
+                if (entry.SshPrivateKeyData != null && entry.SshPrivateKeyData.Length > 0)
+                {
+                    pwEntry.Binaries.Set("id_rsa", new ProtectedBinary(true, entry.SshPrivateKeyData));
+
+                    // 存储密码短语
+                    if (!string.IsNullOrEmpty(entry.SshPrivateKeyPassphrase))
+                        pwEntry.Strings.Set(SshKeyPassFieldName, new ProtectedString(true, entry.SshPrivateKeyPassphrase));
+                }
+
+                group.AddEntry(pwEntry, true);
+                try { SaveDatabase(); }
+                catch { group.Entries.Remove(pwEntry); throw; }
+
+                entry.Id = pwEntry.Uuid.ToHexString();
+                return entry;
             }
-
-            group.AddEntry(pwEntry, true);
-            SaveDatabase();
-
-            entry.Id = pwEntry.Uuid.ToHexString();
-            return entry;
         }
 
         public void UpdateEntry(KeePassEntry entry)
         {
-            EnsureUnlocked();
-            if (entry == null) throw new ArgumentNullException(nameof(entry));
-            if (string.IsNullOrEmpty(entry.Id))
-                throw new ArgumentException(L10n.T("条目 Id 不能为空"), nameof(entry));
-
-            // 密码强度只警告不阻断（同 CreateEntry）
-
-            var pwEntry = FindEntryByUuid(entry.Id);
-            if (pwEntry == null)
-                throw new KeyNotFoundException(L10n.Tf("未找到 ID 为 {0} 的密码条目", entry.Id));
-
-            // 更新基本字段
-            if (entry.Title != null) pwEntry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, entry.Title));
-            if (entry.Username != null) pwEntry.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, entry.Username));
-            if (entry.Password != null) pwEntry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, entry.Password));
-            if (entry.Url != null) pwEntry.Strings.Set(PwDefs.UrlField, new ProtectedString(false, entry.Url));
-            if (entry.Notes != null) pwEntry.Strings.Set(PwDefs.NotesField, new ProtectedString(false, entry.Notes));
-
-            // 更新自定义字段
-            if (entry.Protocol != null) pwEntry.Strings.Set(ProtocolFieldName, new ProtectedString(false, entry.Protocol));
-            if (entry.Hostname != null) pwEntry.Strings.Set(HostnameFieldName, new ProtectedString(false, entry.Hostname));
-            if (entry.Port > 0) pwEntry.Strings.Set(PortFieldName, new ProtectedString(false, entry.Port.ToString()));
-            if (entry.AutoTypeSequence != null) pwEntry.Strings.Set(AutoTypeFieldName, new ProtectedString(false, entry.AutoTypeSequence));
-
-            // 更新 SSH 密钥
-            // null = 未修改；空数组 = 用户明确切回密码认证并移除私钥。
-            if (entry.SshPrivateKeyData != null)
+            lock (_sync)
             {
-                if (entry.SshPrivateKeyData.Length > 0)
-                {
-                    pwEntry.Binaries.Set("id_rsa", new ProtectedBinary(true, entry.SshPrivateKeyData));
-                }
-                else
-                {
-                    pwEntry.Binaries.Remove("id_rsa");
-                    pwEntry.Strings.Remove(SshKeyPassFieldName);
-                }
-            }
-            if (entry.SshPrivateKeyPassphrase != null && (entry.SshPrivateKeyData == null || entry.SshPrivateKeyData.Length > 0))
-            {
-                if (entry.SshPrivateKeyPassphrase.Length == 0) pwEntry.Strings.Remove(SshKeyPassFieldName);
-                else pwEntry.Strings.Set(SshKeyPassFieldName, new ProtectedString(true, entry.SshPrivateKeyPassphrase));
-            }
+                EnsureUnlocked();
+                if (entry == null) throw new ArgumentNullException(nameof(entry));
+                if (string.IsNullOrEmpty(entry.Id))
+                    throw new ArgumentException(L10n.T("条目 Id 不能为空"), nameof(entry));
 
-            // 分组移动：编辑对话框改了分组路径时，把条目搬到目标组（不存在则创建）
-            if (entry.GroupPath != null)
-            {
-                var currentPath = GetGroupPath(pwEntry.ParentGroup);
-                if (!string.Equals(currentPath, entry.GroupPath, StringComparison.OrdinalIgnoreCase))
+                // 密码强度只警告不阻断（同 CreateEntry）
+
+                var pwEntry = FindEntryByUuid(entry.Id);
+                if (pwEntry == null)
+                    throw new KeyNotFoundException(L10n.Tf("未找到 ID 为 {0} 的密码条目", entry.Id));
+                var previous = pwEntry.CloneDeep();
+                var previousGroup = pwEntry.ParentGroup;
+
+                // 更新基本字段
+                if (entry.Title != null) pwEntry.Strings.Set(PwDefs.TitleField, new ProtectedString(false, entry.Title));
+                if (entry.Username != null) pwEntry.Strings.Set(PwDefs.UserNameField, new ProtectedString(false, entry.Username));
+                if (entry.Password != null) pwEntry.Strings.Set(PwDefs.PasswordField, new ProtectedString(true, entry.Password));
+                if (entry.Url != null) pwEntry.Strings.Set(PwDefs.UrlField, new ProtectedString(false, entry.Url));
+                if (entry.Notes != null) pwEntry.Strings.Set(PwDefs.NotesField, new ProtectedString(false, entry.Notes));
+
+                // 更新自定义字段
+                if (entry.Protocol != null) pwEntry.Strings.Set(ProtocolFieldName, new ProtectedString(false, entry.Protocol));
+                if (entry.Hostname != null) pwEntry.Strings.Set(HostnameFieldName, new ProtectedString(false, entry.Hostname));
+                if (entry.Port > 0) pwEntry.Strings.Set(PortFieldName, new ProtectedString(false, entry.Port.ToString()));
+                if (entry.AutoTypeSequence != null) pwEntry.Strings.Set(AutoTypeFieldName, new ProtectedString(false, entry.AutoTypeSequence));
+
+                // 更新 SSH 密钥
+                // null = 未修改；空数组 = 用户明确切回密码认证并移除私钥。
+                if (entry.SshPrivateKeyData != null)
                 {
-                    var targetGroup = GetOrCreateGroup(entry.GroupPath);
-                    if (pwEntry.ParentGroup != targetGroup)
+                    if (entry.SshPrivateKeyData.Length > 0)
                     {
-                        pwEntry.ParentGroup.Entries.Remove(pwEntry);
-                        targetGroup.AddEntry(pwEntry, true);
+                        pwEntry.Binaries.Set("id_rsa", new ProtectedBinary(true, entry.SshPrivateKeyData));
+                    }
+                    else
+                    {
+                        pwEntry.Binaries.Remove("id_rsa");
+                        pwEntry.Strings.Remove(SshKeyPassFieldName);
                     }
                 }
-            }
+                if (entry.SshPrivateKeyPassphrase != null && (entry.SshPrivateKeyData == null || entry.SshPrivateKeyData.Length > 0))
+                {
+                    if (entry.SshPrivateKeyPassphrase.Length == 0) pwEntry.Strings.Remove(SshKeyPassFieldName);
+                    else pwEntry.Strings.Set(SshKeyPassFieldName, new ProtectedString(true, entry.SshPrivateKeyPassphrase));
+                }
 
-            SaveDatabase();
+                // 分组移动：编辑对话框改了分组路径时，把条目搬到目标组（不存在则创建）
+                if (entry.GroupPath != null)
+                {
+                    var currentPath = GetGroupPath(pwEntry.ParentGroup);
+                    if (!string.Equals(currentPath, entry.GroupPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        var targetGroup = GetOrCreateGroup(entry.GroupPath);
+                        if (pwEntry.ParentGroup != targetGroup)
+                        {
+                            pwEntry.ParentGroup.Entries.Remove(pwEntry);
+                            targetGroup.AddEntry(pwEntry, true);
+                        }
+                    }
+                }
+
+                try { SaveDatabase(); }
+                catch
+                {
+                    pwEntry.ParentGroup?.Entries.Remove(pwEntry);
+                    previousGroup.AddEntry(previous, true);
+                    throw;
+                }
+            }
         }
 
         /// <summary>
@@ -272,67 +298,83 @@ namespace Gdterm.KeePass
         /// </summary>
         public IList<string> ValidatePasswordStrength(string password)
         {
-            if (string.IsNullOrEmpty(password)) return new List<string>();
-            return _validator.Validate(password).ToList();
+            lock (_sync)
+            {
+                if (string.IsNullOrEmpty(password)) return new List<string>();
+                return _validator.Validate(password).ToList();
+            }
         }
 
         public void DeleteEntry(string entryId)
         {
-            EnsureUnlocked();
-            if (string.IsNullOrEmpty(entryId)) throw new ArgumentNullException(nameof(entryId));
-
-            var pwEntry = FindEntryByUuid(entryId);
-            if (pwEntry == null)
-                throw new KeyNotFoundException(L10n.Tf("未找到 ID 为 {0} 的密码条目", entryId));
-
-            var parentGroup = pwEntry.ParentGroup;
-            if (parentGroup != null)
+            lock (_sync)
             {
-                parentGroup.Entries.Remove(pwEntry);
-                SaveDatabase();
+                EnsureUnlocked();
+                if (string.IsNullOrEmpty(entryId)) throw new ArgumentNullException(nameof(entryId));
+
+                var pwEntry = FindEntryByUuid(entryId);
+                if (pwEntry == null)
+                    throw new KeyNotFoundException(L10n.Tf("未找到 ID 为 {0} 的密码条目", entryId));
+
+                var parentGroup = pwEntry.ParentGroup;
+                if (parentGroup != null)
+                {
+                    parentGroup.Entries.Remove(pwEntry);
+                    try { SaveDatabase(); }
+                    catch { parentGroup.AddEntry(pwEntry, true); throw; }
+                }
             }
         }
 
         public IList<KeePassEntrySummary> ListEntries()
         {
-            EnsureUnlocked();
-            var result = new List<KeePassEntrySummary>();
-            CollectEntries(_database.RootGroup, result);
-            return result;
+            lock (_sync)
+            {
+                EnsureUnlocked();
+                var result = new List<KeePassEntrySummary>();
+                CollectEntries(_database.RootGroup, result);
+                return result;
+            }
         }
 
         public KeePassEntry GetEntry(string entryId)
         {
-            EnsureUnlocked();
-            if (string.IsNullOrEmpty(entryId)) return null;
-            return GetFullEntry(entryId);
+            lock (_sync)
+            {
+                EnsureUnlocked();
+                if (string.IsNullOrEmpty(entryId)) return null;
+                return GetFullEntry(entryId);
+            }
         }
 
         // ===== 智能匹配 =====
 
         public KeePassEntry FindEntryByConnection(ConnectionConfig config)
         {
-            EnsureUnlocked();
-            if (config == null) return null;
+            lock (_sync)
+            {
+                EnsureUnlocked();
+                if (config == null) return null;
 
-            var allEntries = new List<KeePassEntrySummary>();
-            CollectEntries(_database.RootGroup, allEntries);
+                var allEntries = new List<KeePassEntrySummary>();
+                CollectEntries(_database.RootGroup, allEntries);
 
-            // 策略1：精确匹配 URL（host:port）
-            var match = FindByHostPort(allEntries, config.Host, config.Port);
-            if (match != null) return GetFullEntry(match.Id);
+                // 策略1：精确匹配 URL（host:port）
+                var match = FindByHostPort(allEntries, config.Host, config.Port);
+                if (match != null) return GetFullEntry(match.Id);
 
-            // 策略2：标题包含 host
-            match = allEntries.FirstOrDefault(e =>
-                e.Title != null && e.Title.IndexOf(config.Host, StringComparison.OrdinalIgnoreCase) >= 0);
-            if (match != null) return GetFullEntry(match.Id);
+                // 策略2：标题包含 host
+                match = allEntries.FirstOrDefault(e =>
+                    e.Title != null && e.Title.IndexOf(config.Host, StringComparison.OrdinalIgnoreCase) >= 0);
+                if (match != null) return GetFullEntry(match.Id);
 
-            // 策略3：用户名匹配 + 协议匹配
-            match = allEntries.FirstOrDefault(e =>
-                e.Username != null && e.Username.Equals(config.Username, StringComparison.OrdinalIgnoreCase));
-            if (match != null) return GetFullEntry(match.Id);
+                // 策略3：用户名匹配 + 协议匹配
+                match = allEntries.FirstOrDefault(e =>
+                    e.Username != null && e.Username.Equals(config.Username, StringComparison.OrdinalIgnoreCase));
+                if (match != null) return GetFullEntry(match.Id);
 
-            return null;
+                return null;
+            }
         }
 
         private KeePassEntrySummary FindByHostPort(List<KeePassEntrySummary> entries, string host, int port)
@@ -393,309 +435,164 @@ namespace Gdterm.KeePass
 
         public byte[] GetSshPrivateKey(string entryId)
         {
-            EnsureUnlocked();
-            var pwEntry = FindEntryByUuid(entryId);
-            if (pwEntry == null) return null;
+            lock (_sync)
+            {
+                EnsureUnlocked();
+                var pwEntry = FindEntryByUuid(entryId);
+                if (pwEntry == null) return null;
 
-            // 从附件获取
-            var binary = pwEntry.Binaries.Get("id_rsa");
-            if (binary != null)
-                return binary.ReadData();
+                // 从附件获取
+                var binary = pwEntry.Binaries.Get("id_rsa");
+                if (binary != null)
+                    return binary.ReadData();
 
-            return null;
+                return null;
+            }
         }
 
         public string GetSshPrivateKeyPassphrase(string entryId)
         {
-            EnsureUnlocked();
-            var pwEntry = FindEntryByUuid(entryId);
-            if (pwEntry == null) return null;
-
-            return pwEntry.Strings.ReadSafe(SshKeyPassFieldName);
-        }
-
-        // ===== Auto-Type =====
-
-        public void PerformAutoType(string entryId, string customSequence = null)
-        {
-            EnsureUnlocked();
-            var pwEntry = FindEntryByUuid(entryId);
-            if (pwEntry == null)
-                throw new KeyNotFoundException(L10n.Tf("未找到 ID 为 {0} 的密码条目", entryId));
-
-            var username = pwEntry.Strings.ReadSafe(PwDefs.UserNameField);
-            var password = pwEntry.Strings.ReadSafe(PwDefs.PasswordField);
-
-            // 获取序列
-            var sequence = customSequence ??
-                           pwEntry.Strings.ReadSafe(AutoTypeFieldName) ??
-                           GetDefaultAutoTypeSequence(pwEntry);
-
-            // 替换占位符
-            sequence = sequence
-                .Replace("{USERNAME}", username)
-                .Replace("{PASSWORD}", password)
-                .Replace("{ENTER}", "\n")
-                .Replace("{TAB}", "\t")
-                .Replace("{SPACE}", " ");
-
-            // 发送按键
-            SendKeys.SendWait(sequence);
-        }
-
-        private string GetDefaultAutoTypeSequence(PwEntry entry)
-        {
-            var protocol = entry.Strings.ReadSafe(ProtocolFieldName).ToUpperInvariant();
-
-            // RDP 默认序列：用户名 TAB 密码 ENTER
-            if (protocol == "RDP")
-                return "{USERNAME}{TAB}{PASSWORD}{ENTER}";
-
-            // SSH 默认序列：用户名 ENTER 密码 ENTER
-            return "{USERNAME}{ENTER}{PASSWORD}{ENTER}";
-        }
-
-        // ===== RDP 凭据注入（CredWrite，避免 cmdkey 命令行明文密码） =====
-
-        private const int CRED_TYPE_GENERIC = 1;
-        // go-live P1-11：会话级凭据，进程退出后不残留 TERMSRV 到机器配置
-        private const int CRED_PERSIST_SESSION = 1;
-        private const int CRED_PERSIST_LOCAL_MACHINE = 2; // 保留常量，不再写入
-
-        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-        private struct CREDENTIAL
-        {
-            public int Flags;
-            public int Type;
-            public string TargetName;
-            public string Comment;
-            public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
-            public int CredentialBlobSize;
-            public IntPtr CredentialBlob;
-            public int Persist;
-            public int AttributeCount;
-            public IntPtr Attributes;
-            public string TargetAlias;
-            public string UserName;
-        }
-
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern bool CredWrite(ref CREDENTIAL userCredential, uint flags);
-
-        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern bool CredDelete(string target, int type, int flags);
-
-        private static string BuildRdpTarget(string host)
-        {
-            if (string.IsNullOrWhiteSpace(host))
-                throw new ArgumentException("host required", nameof(host));
-            // 去掉可能被注入的空白与控制字符
-            var h = host.Trim();
-            if (h.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0)
-                throw new ArgumentException("invalid host", nameof(host));
-            return "TERMSRV/" + h;
-        }
-
-        public bool InjectRdpCredential(string host, string username, string password)
-        {
-            if (string.IsNullOrWhiteSpace(host) || string.IsNullOrEmpty(username))
-                return false;
-
-            // 首选：CredWrite API，密码不进进程命令行，不会出现在任务管理器参数里
-            IntPtr blob = IntPtr.Zero;
-            try
+            lock (_sync)
             {
-                var target = BuildRdpTarget(host);
-                var secret = password ?? string.Empty;
-                // Windows 凭据 API 期望 Unicode 字节（含结尾 null 可选）
-                var bytes = System.Text.Encoding.Unicode.GetBytes(secret);
-                blob = Marshal.AllocHGlobal(bytes.Length);
-                if (bytes.Length > 0)
-                    Marshal.Copy(bytes, 0, blob, bytes.Length);
+                EnsureUnlocked();
+                var pwEntry = FindEntryByUuid(entryId);
+                if (pwEntry == null) return null;
 
-                var cred = new CREDENTIAL
-                {
-                    Type = CRED_TYPE_GENERIC,
-                    TargetName = target,
-                    UserName = username,
-                    CredentialBlobSize = bytes.Length,
-                    CredentialBlob = blob,
-                    Persist = CRED_PERSIST_SESSION,
-                    AttributeCount = 0,
-                    Attributes = IntPtr.Zero,
-                    Comment = "gdterm RDP",
-                    TargetAlias = null
-                };
-
-                if (!CredWrite(ref cred, 0))
-                    return false;
-
-                lock (_rdpCredLock)
-                    _injectedRdpHosts.Add(host.Trim());
-                return true;
+                return pwEntry.Strings.ReadSafe(SshKeyPassFieldName);
             }
-            catch
-            {
-                return false;
-            }
-            finally
-            {
-                if (blob != IntPtr.Zero)
-                    Marshal.FreeHGlobal(blob);
-            }
-        }
-
-        public void CleanupRdpCredential(string host)
-        {
-            if (string.IsNullOrWhiteSpace(host)) return;
-            try
-            {
-                var target = BuildRdpTarget(host);
-                CredDelete(target, CRED_TYPE_GENERIC, 0);
-            }
-            catch { }
-            finally
-            {
-                lock (_rdpCredLock)
-                    _injectedRdpHosts.Remove(host.Trim());
-            }
-        }
-
-        public void CleanupAllRdpCredentials()
-        {
-            string[] hosts;
-            lock (_rdpCredLock)
-                hosts = _injectedRdpHosts.ToArray();
-            foreach (var h in hosts)
-                CleanupRdpCredential(h);
         }
 
         public void Dispose()
         {
-            if (_disposed) return;
-            _disposed = true;
-            try { CleanupAllRdpCredentials(); } catch { }
-            Lock();
+            lock (_sync)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                Lock();
+            }
         }
 
         // ===== 健康分析 =====
 
         public PasswordHealthReport AnalyzeHealth()
         {
-            EnsureUnlocked();
-
-            var report = new PasswordHealthReport();
-            var allEntries = new List<PwEntry>();
-            CollectPwEntries(_database.RootGroup, allEntries);
-
-            report.TotalEntries = allEntries.Count;
-
-            // 按密码哈希分组用于检测重复
-            var passwordGroups = new Dictionary<string, List<PwEntry>>();
-            var now = DateTime.UtcNow;
-
-            foreach (var entry in allEntries)
+            lock (_sync)
             {
-                var password = entry.Strings.ReadSafe(PwDefs.PasswordField);
-                var title = entry.Strings.ReadSafe(PwDefs.TitleField);
-                var username = entry.Strings.ReadSafe(PwDefs.UserNameField);
-                var groupPath = GetGroupPath(entry.ParentGroup);
+                EnsureUnlocked();
 
-                var issue = new PasswordIssue
+                var report = new PasswordHealthReport();
+                var allEntries = new List<PwEntry>();
+                CollectPwEntries(_database.RootGroup, allEntries);
+
+                report.TotalEntries = allEntries.Count;
+
+                // 按密码哈希分组用于检测重复
+                var passwordGroups = new Dictionary<string, List<PwEntry>>();
+                var now = DateTime.UtcNow;
+
+                foreach (var entry in allEntries)
                 {
-                    EntryId = entry.Uuid.ToHexString(),
-                    Title = title,
-                    Username = username,
-                    GroupPath = groupPath
-                };
+                    var password = entry.Strings.ReadSafe(PwDefs.PasswordField);
+                    var title = entry.Strings.ReadSafe(PwDefs.TitleField);
+                    var username = entry.Strings.ReadSafe(PwDefs.UserNameField);
+                    var groupPath = GetGroupPath(entry.ParentGroup);
 
-                // 检测空密码
-                if (string.IsNullOrEmpty(password))
-                {
-                    issue.Issue = L10n.T("密码为空");
-                    issue.StrengthScore = 0;
-                    report.EmptyPasswords.Add(issue);
-                    continue;
-                }
-
-                // 计算密码强度
-                int score = CalculatePasswordScore(password);
-                issue.StrengthScore = score;
-
-                // 检测弱密码
-                if (score <= 40)
-                {
-                    issue.Issue = score <= 20 ? L10n.T("极弱密码") : L10n.T("弱密码");
-                    report.WeakPasswords.Add(issue);
-                }
-
-                // 检测过期密码（超过 90 天）
-                var lastMod = entry.LastModificationTime;
-                if ((now - lastMod).TotalDays > 90)
-                {
-                    var expiredIssue = new PasswordIssue
+                    var issue = new PasswordIssue
                     {
-                        EntryId = issue.EntryId,
+                        EntryId = entry.Uuid.ToHexString(),
                         Title = title,
                         Username = username,
-                        GroupPath = groupPath,
-                        Issue = L10n.Tf("密码已 {0} 天未更新", (int)(now - lastMod).TotalDays),
-                        StrengthScore = score
-                    };
-                    report.ExpiredPasswords.Add(expiredIssue);
-                }
-
-                // 按密码哈希分组
-                var hash = ComputePasswordHash(password);
-                if (!passwordGroups.ContainsKey(hash))
-                    passwordGroups[hash] = new List<PwEntry>();
-                passwordGroups[hash].Add(entry);
-            }
-
-            // 检测重复密码
-            foreach (var group in passwordGroups)
-            {
-                if (group.Value.Count > 1)
-                {
-                    var dupGroup = new DuplicatePasswordGroup
-                    {
-                        PasswordHash = group.Key.Substring(0, 8) + "..." // 只显示前 8 位
+                        GroupPath = groupPath
                     };
 
-                    foreach (var entry in group.Value)
+                    // 检测空密码
+                    if (string.IsNullOrEmpty(password))
                     {
-                        dupGroup.Entries.Add(new PasswordIssue
-                        {
-                            EntryId = entry.Uuid.ToHexString(),
-                            Title = entry.Strings.ReadSafe(PwDefs.TitleField),
-                            Username = entry.Strings.ReadSafe(PwDefs.UserNameField),
-                            GroupPath = GetGroupPath(entry.ParentGroup),
-                            Issue = L10n.Tf("与其他 {0} 个条目共用密码", group.Value.Count - 1)
-                        });
+                        issue.Issue = L10n.T("密码为空");
+                        issue.StrengthScore = 0;
+                        report.EmptyPasswords.Add(issue);
+                        continue;
                     }
 
-                    report.DuplicatePasswords.Add(dupGroup);
+                    // 计算密码强度
+                    int score = CalculatePasswordScore(password);
+                    issue.StrengthScore = score;
+
+                    // 检测弱密码
+                    if (score <= 40)
+                    {
+                        issue.Issue = score <= 20 ? L10n.T("极弱密码") : L10n.T("弱密码");
+                        report.WeakPasswords.Add(issue);
+                    }
+
+                    // 检测过期密码（超过 90 天）
+                    var lastMod = entry.LastModificationTime;
+                    if ((now - lastMod).TotalDays > 90)
+                    {
+                        var expiredIssue = new PasswordIssue
+                        {
+                            EntryId = issue.EntryId,
+                            Title = title,
+                            Username = username,
+                            GroupPath = groupPath,
+                            Issue = L10n.Tf("密码已 {0} 天未更新", (int)(now - lastMod).TotalDays),
+                            StrengthScore = score
+                        };
+                        report.ExpiredPasswords.Add(expiredIssue);
+                    }
+
+                    // 按密码哈希分组
+                    var hash = ComputePasswordHash(password);
+                    if (!passwordGroups.ContainsKey(hash))
+                        passwordGroups[hash] = new List<PwEntry>();
+                    passwordGroups[hash].Add(entry);
                 }
+
+                // 检测重复密码
+                foreach (var group in passwordGroups)
+                {
+                    if (group.Value.Count > 1)
+                    {
+                        var dupGroup = new DuplicatePasswordGroup
+                        {
+                            PasswordHash = group.Key.Substring(0, 8) + "..." // 只显示前 8 位
+                        };
+
+                        foreach (var entry in group.Value)
+                        {
+                            dupGroup.Entries.Add(new PasswordIssue
+                            {
+                                EntryId = entry.Uuid.ToHexString(),
+                                Title = entry.Strings.ReadSafe(PwDefs.TitleField),
+                                Username = entry.Strings.ReadSafe(PwDefs.UserNameField),
+                                GroupPath = GetGroupPath(entry.ParentGroup),
+                                Issue = L10n.Tf("与其他 {0} 个条目共用密码", group.Value.Count - 1)
+                            });
+                        }
+
+                        report.DuplicatePasswords.Add(dupGroup);
+                    }
+                }
+
+                // 计算总分
+                int deductions = 0;
+                deductions += report.EmptyPasswords.Count * 15;
+                deductions += report.WeakPasswords.Count * 10;
+                deductions += report.DuplicatePasswords.Count * 8;
+                deductions += report.ExpiredPasswords.Count * 3;
+                report.HealthScore = Math.Max(0, 100 - deductions);
+
+                if (report.HealthScore >= 90)
+                    report.Summary = L10n.T("密码库健康状况良好");
+                else if (report.HealthScore >= 70)
+                    report.Summary = L10n.T("密码库存在一些需要关注的问题");
+                else if (report.HealthScore >= 50)
+                    report.Summary = L10n.T("密码库有较多安全隐患，建议尽快处理");
+                else
+                    report.Summary = L10n.T("密码库安全状况较差，请立即处理");
+
+                return report;
             }
-
-            // 计算总分
-            int deductions = 0;
-            deductions += report.EmptyPasswords.Count * 15;
-            deductions += report.WeakPasswords.Count * 10;
-            deductions += report.DuplicatePasswords.Count * 8;
-            deductions += report.ExpiredPasswords.Count * 3;
-            report.HealthScore = Math.Max(0, 100 - deductions);
-
-            if (report.HealthScore >= 90)
-                report.Summary = L10n.T("密码库健康状况良好");
-            else if (report.HealthScore >= 70)
-                report.Summary = L10n.T("密码库存在一些需要关注的问题");
-            else if (report.HealthScore >= 50)
-                report.Summary = L10n.T("密码库有较多安全隐患，建议尽快处理");
-            else
-                report.Summary = L10n.T("密码库安全状况较差，请立即处理");
-
-            return report;
         }
 
         private void CollectPwEntries(PwGroup group, List<PwEntry> result)
@@ -848,7 +745,23 @@ namespace Gdterm.KeePass
         private void SaveDatabase()
         {
             var logger = new NullStatusLogger();
+#if NETCOREAPP
+            // The pinned modern port defaults to KDBX 4. Its upstream 3.1 export
+            // switch is internal; use that exact switch rather than rewriting
+            // the cryptography or maintaining a second vault format.
+            var kdbx = new KdbxFile(_database);
+            var version = typeof(KdbxFile).GetProperty("ForceVersion",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            if (version == null) throw new NotSupportedException("KeePassLib KDBX 3.1 export is unavailable.");
+            version.SetValue(kdbx, (uint)0x00030001, null);
+            using (var transaction = new FileTransactionEx(new IOConnectionInfo { Path = _databasePath }, true))
+            {
+                using (var stream = transaction.OpenWrite()) kdbx.Save(stream, null, KdbxFormat.Default, logger);
+                transaction.CommitWrite();
+            }
+#else
             _database.Save(logger);
+#endif
         }
 
         /// <summary>KeePassLib 2.30 兼容的空日志（Interfaces.IStatusLogger）。</summary>

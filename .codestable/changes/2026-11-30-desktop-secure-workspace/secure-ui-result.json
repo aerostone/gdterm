@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "suite": "secure",
+  "build_sha256": "58d01775cdbdb61fb70f85469f435fd50435cae2914a68f4ced7ec19efafd30e",
+  "build_artifacts_sha256": {
+    "Gdterm.Desktop.dll": "58d01775cdbdb61fb70f85469f435fd50435cae2914a68f4ced7ec19efafd30e",
+    "Gdterm.Shared.dll": "eed3232784ffed6ac6561c44996dff507b5ed0f2704d22898364b48e69ac0268"
+  },
+  "renderer": null,
+  "workspace": null,
+  "ssh_window": null,
+  "logon_script": null,
+  "secure_workspace": {
+    "native_key_credential_saved_and_used": true,
+    "locked_input_blocked": true,
+    "unlock_preserved_ssh_session": true,
+    "sftp_native_upload_download_bytes_match": true,
+    "sftp_chmod_rename_mkdir_delete_cancel_confirm": true,
+    "lock_closed_sftp": true,
+    "exit_code": 0
+  },
+  "data_root_isolated": true,
+  "operating_system_ui_input": "X11 keyboard events through libxdo"
+}

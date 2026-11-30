@@ -395,6 +395,159 @@
         "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
       },
       "fallback": "dotnet.txt"
+    },
+    "KeePassLib.Standard/2.57.1": {
+      "license": "GPL-2.0-or-later",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/werdes/KeePassLib.Standard",
+        "commit": "80c12888884702538074d1827fe23173417a1f0e"
+      },
+      "fallback": "KeePass.txt"
+    },
+    "Microsoft.AspNetCore.Cryptography.Internal/8.0.7": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/aspnetcore",
+        "commit": "2f1db20456007c9515068a35a65afdf99af70bc6"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.AspNetCore.DataProtection/8.0.7": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/aspnetcore",
+        "commit": "2f1db20456007c9515068a35a65afdf99af70bc6"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.AspNetCore.DataProtection.Abstractions/8.0.7": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/aspnetcore",
+        "commit": "2f1db20456007c9515068a35a65afdf99af70bc6"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.AspNetCore.DataProtection.Extensions/8.0.7": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/aspnetcore",
+        "commit": "2f1db20456007c9515068a35a65afdf99af70bc6"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.Configuration.Abstractions/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.DependencyInjection/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.Diagnostics.Abstractions/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.FileProviders.Abstractions/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.Hosting.Abstractions/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.Options/8.0.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "1381d5ebd2ab1f292848d5b19b80cf71ac332508"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Extensions.Primitives/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "Microsoft.Win32.SystemEvents/8.0.0": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "5535e31a712343a63f5d7d796cd874e563e5ac14"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "SharpZipLib/1.4.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/icsharpcode/SharpZipLib",
+        "commit": "33f64eb0f28cdd2b084cb822fcc224c7c5aba553"
+      },
+      "fallback": "SharpZipLib.txt"
+    },
+    "System.Drawing.Common/8.0.7": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/winforms",
+        "commit": "fdc20074cf1e48b8cf11fe6ac78f255b1fbfe611"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.Security.Cryptography.Pkcs/8.0.2": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "b9a49e4a6d3a444a3685e318c74a7892d01873f7"
+      },
+      "fallback": "dotnet.txt"
+    },
+    "System.Security.Cryptography.Xml/8.0.5": {
+      "license": "MIT",
+      "repository": {
+        "type": "git",
+        "url": "https://github.com/dotnet/runtime",
+        "commit": "b9a49e4a6d3a444a3685e318c74a7892d01873f7"
+      },
+      "fallback": "dotnet.txt"
     }
   },
   "native": [

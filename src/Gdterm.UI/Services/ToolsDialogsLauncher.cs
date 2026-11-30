@@ -33,6 +33,7 @@ namespace Gdterm.UI.Services
         private Action _connectionsChanged;
         // nyaterm 对比 B1：OTP 管理器注入条目存储
         private IOtpStore _otpStore;
+        private readonly Func<bool> _isSessionLocked;
 
         public ToolsDialogsLauncher(
             IWin32Window owner,
@@ -44,7 +45,8 @@ namespace Gdterm.UI.Services
             Gdterm.Tools.Scanning.ScanPluginStore scanPluginStore = null,
             IConnectionStore connectionStore = null,
             Action connectionsChanged = null,
-            IOtpStore otpStore = null)
+            IOtpStore otpStore = null,
+            Func<bool> isSessionLocked = null)
         {
             _owner = owner;
             _securityManager = securityManager;
@@ -60,10 +62,12 @@ namespace Gdterm.UI.Services
             _connectionStore = connectionStore;
             _connectionsChanged = connectionsChanged;
             _otpStore = otpStore;
+            _isSessionLocked = isSessionLocked ?? (() => _securityManager == null || _securityManager.IsLocked);
         }
 
         public bool ReAuthenticate(string action)
         {
+            if (_isSessionLocked()) return false;
             return MasterPasswordPrompt.Confirm(_owner, _securityManager, action);
         }
 
@@ -218,7 +222,7 @@ namespace Gdterm.UI.Services
                 Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data", "config", "ai-models.json"));
             // ApiKey 用主密码派生 AES（gdk2）；锁定时退回 gdk1
             aiModelStore.SetMasterPasswordProvider(() =>
-                _securityManager != null && !_securityManager.IsLocked
+                _securityManager != null && !_isSessionLocked()
                     ? _securityManager.GetMasterPassword()
                     : null);
             try { aiModelStore.UpgradeSecretsToMasterKey(); }
@@ -352,10 +356,10 @@ namespace Gdterm.UI.Services
                 return;
             }
             // 必须先解锁主会话，否则无法拿到旧主密码 / 无法重加密 kdbx
-            if (_securityManager.IsLocked)
+            if (_isSessionLocked())
             {
-                if (!MasterPasswordPrompt.Confirm(_owner, _securityManager, L10n.T("修改主密码")))
-                    return;
+                MessageBox.Show(_owner, L10n.T("应用已锁定，请先解锁"), L10n.T("提示"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
             using (var form = new ChangeMasterPasswordForm(_securityManager))

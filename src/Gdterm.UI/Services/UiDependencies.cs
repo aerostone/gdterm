@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Collections.Generic;
 using Gdterm.AI;
@@ -31,6 +32,7 @@ namespace Gdterm.UI.Services
         public ITerminalSessionFactory TerminalFactory { get; set; }
         public ISftpServiceFactory SftpFactory { get; set; }
         public IKeePassService KeePassService { get; set; }
+        public IRdpCredentialStore RdpCredentialStore { get; set; }
         public IAuditLogger AuditLogger { get; set; }
         public IAiAssistantService AiService { get; set; }
         public ISecurityManager SecurityManager { get; set; }
@@ -84,11 +86,13 @@ namespace Gdterm.UI.Services
     /// </summary>
     public sealed class TabDependencies
     {
+        public Func<bool> CanRunLogonScripts { get; set; }
         public ITunnelManager TunnelManager { get; set; }
         public ITerminalSessionFactory TerminalFactory { get; set; }
         public ISftpServiceFactory SftpFactory { get; set; }
         public IAuditLogger AuditLogger { get; set; }
         public IKeePassService KeePassService { get; set; }
+        public IRdpCredentialStore RdpCredentialStore { get; set; }
         public IFolderCredentialStore FolderCredentialStore { get; set; }
         public IRdpClientFactory RdpFactory { get; set; }
         public DangerousCommandDetector DangerousCommandDetector { get; set; }

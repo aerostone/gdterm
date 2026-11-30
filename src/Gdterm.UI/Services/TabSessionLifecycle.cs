@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -23,82 +24,31 @@ namespace Gdterm.UI.Services
         private readonly IAuditLogger _auditLogger;
         private readonly AutoReconnectWatchdog _reconnectWatchdog;
         private LogonScriptStore _logonScriptStore;
+        private readonly Func<bool> _canRunLogonScripts;
 
         public TabSessionLifecycle(
             IAuditLogger auditLogger,
-            AutoReconnectWatchdog reconnectWatchdog)
+            AutoReconnectWatchdog reconnectWatchdog, Func<bool> canRunLogonScripts = null)
         {
             _auditLogger = auditLogger;
             _reconnectWatchdog = reconnectWatchdog;
+            _canRunLogonScripts = canRunLogonScripts;
         }
 
-        public void TryRunLogonScript(TerminalControl terminal, ConnectionConfig config)
+        public async void TryRunLogonScript(TerminalControl terminal, ConnectionConfig config)
         {
-            if (terminal == null || config == null || string.IsNullOrEmpty(config.Id)) return;
+            if (terminal == null || config == null) return;
             try
             {
                 if (_logonScriptStore == null)
-                {
-                    var path = System.IO.Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory, "data", "config", "logon-scripts.json");
-                    _logonScriptStore = new LogonScriptStore(path);
-                }
-                var scripts = _logonScriptStore.Load();
-                if (scripts == null || scripts.Count == 0) return;
-                LogonScript match = null;
-                foreach (var s in scripts)
-                {
-                    if (s == null || !s.Enabled) continue;
-                    if (string.Equals(s.AssociatedConnectionId, config.Id, StringComparison.OrdinalIgnoreCase))
-                    {
-                        match = s;
-                        break;
-                    }
-                }
-                if (match == null || match.Steps == null || match.Steps.Count == 0) return;
+                    _logonScriptStore = new LogonScriptStore(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data", "config", "logon-scripts.json"));
                 var session = terminal.Session;
-                if (session == null || !session.IsConnected) return;
-
-                // 旁路 #4（审计发现）：登录脚本每次连接都自动 Send 若干行，此前完全不判危险——
-                // 脚本里留了一条 rm -rf / 就会“每次连上都自动执行一次”，是最隐蔽的伤害路径。
-                // 在 UI 线程上先整批预演一次（引擎跑在后台线程，弹窗不能在那里弹），用户取消就不跑脚本。
-                var scriptText = new System.Text.StringBuilder();
-                foreach (var step in match.Steps)
-                {
-                    if (step != null && step.Type == LogonStepType.Send && !string.IsNullOrEmpty(step.Value))
-                        scriptText.Append(step.Value).Append('\n');
-                }
-                if (scriptText.Length > 0 && !DangerousCommandPrompt.Confirm(
-                        terminal.FindForm(), terminal.Gate, scriptText.ToString(),
-                        Gdterm.Security.InputSource.LogonScript, _auditLogger, config.Host))
-                {
-                    return;
-                }
-
-                var engine = new LogonScriptEngine();
-                Task.Run(async () =>
-                {
-                    try
-                    {
-                        await engine.ExecuteAsync(match, session).ConfigureAwait(false);
-                    }
-                    catch (Exception ex)
-                    {
-                        try
-                        {
-                            _auditLogger?.LogSecurityEvent(
-                                SecurityEvent.ApplicationError,
-                                "logon script failed on " + config.Host + ": " + ex.Message);
-                        }
-                        catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TabSessionLifecycle", exSwallowed); } catch { } }
-                    }
-                    finally
-                    {
-                        try { engine.Dispose(); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TabSessionLifecycle", exSwallowed); } catch { } }
-                    }
-                });
+                await new LogonScriptWorkflow(_auditLogger, DiagLog.Swallowed).RunAsync(_logonScriptStore.Load(), config, session,
+                    text => Task.FromResult(ReferenceEquals(terminal.Session, session) && DangerousCommandPrompt.Confirm(
+                        terminal.FindForm(), terminal.Gate, text, Gdterm.Security.InputSource.LogonScript, _auditLogger, config.Host)),
+                    () => !terminal.IsDisposed && ReferenceEquals(terminal.Session, session) && (_canRunLogonScripts == null || _canRunLogonScripts()));
             }
-            catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TabSessionLifecycle", exSwallowed); } catch { } }
+            catch (Exception ex) { DiagLog.Swallowed("TabSessionLifecycle.LogonScript", ex); }
         }
 
         /// <summary>

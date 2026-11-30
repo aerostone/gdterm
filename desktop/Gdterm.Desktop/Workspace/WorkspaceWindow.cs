@@ -27,6 +27,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private readonly ConnectionWorkspace workspace;
     private readonly DangerousCommandDetector detector;
     private readonly AuditLogger audit;
+    private readonly WorkspaceSecurity security;
     private readonly TreeView tree = new();
     private readonly TextBox search = new() { Margin = new Thickness(8), Watermark = L10n.T("搜索连接") };
     private readonly TextBlock status = new() { Margin = new Thickness(12, 6), TextWrapping = TextWrapping.Wrap };
@@ -41,8 +42,12 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         this.root = root;
         detector = new DangerousCommandDetector(Path.Combine(root, "config", "dangerous-commands.json"));
         audit = new AuditLogger(Path.Combine(root, "logs"));
+        security = new WorkspaceSecurity(root, audit, () => {
+            foreach (var pane in pages.Values) pane.SetLocked(true);
+            foreach (var window in OwnedWindows.ToArray()) window.Close();
+        });
         Title = "gdterm · SSH"; Width = 1150; Height = 720; MinWidth = 780; MinHeight = 460;
-        ConnectionStoreJson.SetHostProtector(ConnectionHostProtection.Protect, s => ConnectionHostProtection.Unprotect(s));
+        ConnectionStoreJson.SetHostProtector(ConnectionHostProtection.Protect, s => ConnectionHostProtection.Unprotect(s, security.MasterPassword));
         workspace = new ConnectionWorkspace(new ConnectionStoreJson(Path.Combine(root, "connections.json")));
         ScrollViewer.SetHorizontalScrollBarVisibility(tree, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         var toolbar = new WrapPanel { Margin = new Thickness(5) };
@@ -51,6 +56,10 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         Add(toolbar, L10n.T("打开连接"), ConnectSelected);
         Add(toolbar, L10n.T("编辑"), EditSelected);
         Add(toolbar, L10n.T("删除"), DeleteSelected);
+        Add(toolbar, L10n.T("凭据管理"), () => new CredentialsWindow(security).ShowDialog(this));
+        Add(toolbar, L10n.T("分组凭据"), SetFolderCredential);
+        Add(toolbar, "SFTP", OpenSftp);
+        Add(toolbar, L10n.T("锁定"), () => { security.Lock(); return Task.CompletedTask; });
         var imports = new WrapPanel { Margin = new Thickness(5) };
         Add(imports, L10n.T("导入"), Import);
         Add(imports, L10n.T("导出"), Export);
@@ -64,7 +73,21 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         Grid.SetColumn(splitter, 1); grid.Children.Add(splitter);
         Grid.SetColumn(tabs, 2); grid.Children.Add(tabs);
         var layout = new DockPanel(); DockPanel.SetDock(status, Dock.Bottom);
-        layout.Children.Add(status); layout.Children.Add(grid); Content = layout;
+        layout.Children.Add(status); layout.Children.Add(grid);
+        var lockScreen = new LockScreen(security);
+        var screen = new Grid(); screen.Children.Add(layout); screen.Children.Add(lockScreen); Content = screen;
+        layout.IsVisible = !security.IsLocked;
+        security.Changed += () => {
+            layout.IsVisible = !security.IsLocked;
+            foreach (var pane in pages.Values) pane.SetLocked(security.IsLocked);
+            if (!security.IsLocked)
+            {
+                Refresh();
+                Dispatcher.UIThread.Post(() => { if (tabs.SelectedItem is TabItem tab && pages.TryGetValue(tab, out var pane)) pane.FocusInput(); });
+            }
+        };
+        AddHandler(InputElement.PointerPressedEvent, (_, _) => security.Activity(), RoutingStrategies.Tunnel);
+        AddHandler(InputElement.KeyDownEvent, (_, _) => security.Activity(), RoutingStrategies.Tunnel);
         search.TextChanged += (_, _) => Refresh();
         tree.DoubleTapped += async (_, _) => await Run(ConnectSelected);
         tree.AddHandler(InputElement.KeyDownEvent, async (_, e) =>
@@ -75,11 +98,15 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         }, RoutingStrategies.Tunnel);
         AddHandler(InputElement.KeyDownEvent, async (_, e) =>
         {
+            if (security.IsLocked) return;
             if (e.KeyModifiers != (KeyModifiers.Control | KeyModifiers.Shift)) return;
-            if (e.Key == Key.F) { e.Handled = true; search.Focus(); search.SelectAll(); }
+            if (e.Key == Key.L) { e.Handled = true; security.Lock(); }
+            else if (e.Key == Key.F) { e.Handled = true; search.Focus(); search.SelectAll(); }
             else if (e.Key == Key.I) { e.Handled = true; await Run(Import); }
             else if (e.Key == Key.E) { e.Handled = true; await Run(Export); }
             else if (e.Key == Key.N) { e.Handled = true; await Run(NewConnection); }
+            else if (e.Key == Key.O) { e.Handled = true; await Run(OpenSftp); }
+            else if (e.Key == Key.K) { e.Handled = true; await Run(() => new CredentialsWindow(security).ShowDialog(this)); }
             else if (e.Key == Key.PageUp || e.Key == Key.PageDown)
             {
                 e.Handled = true;
@@ -90,12 +117,12 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             else if (e.Key == Key.W && tabs.SelectedItem is TabItem item) { e.Handled = true; await Run(() => CloseTab(item)); }
         }, RoutingStrategies.Tunnel);
         Closing += OnClosing;
-        Closed += (_, _) => { closed = true; foreach (var pane in pages.Values) pane.Dispose(); pages.Clear(); audit.Dispose(); detector.Dispose(); };
+        Closed += (_, _) => { closed = true; security.Dispose(); foreach (var pane in pages.Values) pane.Dispose(); pages.Clear(); audit.Dispose(); detector.Dispose(); };
         Refresh(); Open(null);
     }
 
-    private void Add(Panel panel, string label, Func<Task> action) => panel.Children.Add(WorkspaceUi.Button(label, action, ex => status.Text = ex.Message));
-    private async Task Run(Func<Task> action) { try { await action(); } catch (Exception ex) { status.Text = ex.Message; } }
+    private void Add(Panel panel, string label, Func<Task> action) => panel.Children.Add(WorkspaceUi.Button(label, () => Run(action), ex => status.Text = ex.Message));
+    private async Task Run(Func<Task> action) { if (security.IsLocked) return; try { await action(); } catch (Exception ex) { status.Text = ex.Message; } }
     private ConnectionConfig Selected => (tree.SelectedItem as TreeViewItem)?.Tag as ConnectionConfig;
 
     private void Refresh(string selectedId = null)
@@ -119,7 +146,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             {
                 var children = group.Children.Select(Group).Where(g => g != null).Concat(group.Connections.Where(Matches).Select(Leaf)).ToList();
                 if (children.Count == 0) return null;
-                return new TreeViewItem { Header = group.Name, ItemsSource = children, IsExpanded = true };
+                return new TreeViewItem { Header = group.Name, Tag = group.FullPath, ItemsSource = children, IsExpanded = true };
             }
             // GetGroupTree returns the root's groups plus an optional ungrouped node.
             foreach (var group in workspace.GetGroupTree())
@@ -141,7 +168,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
 
     private async Task NewConnection()
     {
-        var saved = await ConnectionEditor.Show(this, workspace, null);
+        var saved = await ConnectionEditor.Show(this, workspace, null, security);
         if (saved != null) { Refresh(saved.Id); FocusSelection(); }
     }
     private async Task EditSelected()
@@ -151,7 +178,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         if (config.Protocol != ProtocolType.SSH) { status.Text = L10n.T("此编辑器仅支持 SSH；其他协议的导入配置会保留。"); return; }
         if (ConnectionWorkspace.IsOpaque(config.Host) || ConnectionWorkspace.IsOpaque(config.Username))
         { status.Text = L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。"); return; }
-        var saved = await ConnectionEditor.Show(this, workspace, config);
+        var saved = await ConnectionEditor.Show(this, workspace, config, security);
         if (saved != null) { Refresh(saved.Id); FocusSelection(); }
     }
     private async Task DeleteSelected()
@@ -160,6 +187,35 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         if (config == null) { status.Text = L10n.T("请先选择连接。"); return; }
         if (await Dialogs.Choose(this, L10n.T("删除连接"), config.Name, L10n.T("删除")) != 1) return;
         workspace.Delete(config.Id); Refresh();
+    }
+    private async Task SetFolderCredential()
+    {
+        string group = (tree.SelectedItem as TreeViewItem)?.Tag as string ?? Selected?.GroupPath;
+        if (string.IsNullOrEmpty(group)) { status.Text = L10n.T("请先选择分组或分组内连接。"); return; }
+        var dialog = new Window { Title = L10n.T("分组凭据"), Width = 440, SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var picker = CredentialPicker.Create(security, security.Folders.ResolveByInheritance(group));
+        var panel = new StackPanel { Margin = new Thickness(20), Spacing = 12 };
+        panel.Children.Add(new TextBlock { Text = group }); panel.Children.Add(picker);
+        panel.Children.Add(WorkspaceUi.Button(L10n.T("保存"), () => {
+            if (!security.IsLocked)
+            {
+                string reference = CredentialPicker.Selected(picker);
+                if (reference == null) security.Folders.RemoveCredential(group); else security.Folders.SetCredential(group, reference);
+                dialog.Close();
+            }
+            return Task.CompletedTask;
+        }, ex => status.Text = ex.Message));
+        security.Track(dialog); dialog.Content = panel; await dialog.ShowDialog(this);
+    }
+    private Task OpenSftp()
+    {
+        var config = Selected;
+        if (config == null) status.Text = L10n.T("请先选择连接。");
+        else if (config.Protocol != ProtocolType.SSH)
+            status.Text = L10n.T("SFTP 需要 SSH 连接配置。");
+        else new SftpWindow(config, security).Show(this);
+        return Task.CompletedTask;
     }
     private Task ConnectSelected()
     {
@@ -172,7 +228,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     }
     private void Open(ConnectionConfig config)
     {
-        var pane = new SshPane(detector, audit, config);
+        var pane = new SshPane(detector, audit, config, new LogonScriptStore(Path.Combine(root, "config", "logon-scripts.json")), security);
         var item = new TabItem { Content = pane };
         var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         var label = new TextBlock { Text = config?.Name ?? L10n.T("快速连接"), MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -224,17 +280,17 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     {
         async Task<HostKeyDecision> Show()
         {
-            if (closed || pages.Values.All(p => !p.HasSession)) return HostKeyDecision.Reject;
+            if (closed || security.IsLocked) return HostKeyDecision.Reject;
             string previous = info.Situation == HostKeySituation.Changed ? "\n" + L10n.T("原指纹：") + info.PreviousSha256Fingerprint : "";
             int choice = await Dialogs.Choose(this, info.Situation == HostKeySituation.Changed ? L10n.T("主机密钥已更改") : L10n.T("确认主机密钥"),
                 info.Target + "\n" + info.KeyType + "  " + info.Sha256Fingerprint + previous, L10n.T("仅本次信任"), L10n.T("信任并保存"));
-            return closed ? HostKeyDecision.Reject : choice == 2 ? HostKeyDecision.AcceptAndSave : choice == 1 ? HostKeyDecision.AcceptOnce : HostKeyDecision.Reject;
+            return closed || security.IsLocked ? HostKeyDecision.Reject : choice == 2 ? HostKeyDecision.AcceptAndSave : choice == 1 ? HostKeyDecision.AcceptOnce : HostKeyDecision.Reject;
         }
         return Dispatcher.UIThread.InvokeAsync(Show).GetAwaiter().GetResult();
     }
     private async void OnClosing(object sender, WindowClosingEventArgs e)
     {
-        if (closing || pages.Values.All(p => !p.HasSession)) return;
+        if (closing || (pages.Values.All(p => !p.HasSession) && !OwnedWindows.OfType<SftpWindow>().Any(w => w.HasSession))) return;
         e.Cancel = true;
         if (askingClose) return;
         askingClose = true;

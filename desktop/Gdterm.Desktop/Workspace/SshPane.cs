@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.IO;
 using System.Linq;
@@ -17,6 +18,8 @@ using Gdterm.Security;
 using Gdterm.Terminal;
 using Gdterm.Terminal.Transfer;
 using Gdterm.UI.Services;
+using Gdterm.Tunnel;
+using System.Threading;
 
 namespace Gdterm.Desktop;
 
@@ -35,15 +38,21 @@ internal sealed class SshPane : UserControl, IDisposable
     private TerminalSession session;
     private TerminalView terminal;
     private SessionFileTransfer transfer;
+    private TunnelManager tunnel;
     private bool closed, connecting, choosingZmodem;
 
+    private readonly LogonScriptStore logonScripts;
     private readonly ConnectionConfig savedConfig;
+    private readonly WorkspaceSecurity security;
+    private bool Allowed => !closed && security?.IsLocked != true;
     private Window Owner => (Window)TopLevel.GetTopLevel(this);
     private IStorageProvider StorageProvider => TopLevel.GetTopLevel(this).StorageProvider;
     public bool HasSession => session != null || connecting;
 
-    public SshPane(DangerousCommandDetector detector, AuditLogger audit, ConnectionConfig config = null)
+    public SshPane(DangerousCommandDetector detector, AuditLogger audit, ConnectionConfig config = null, LogonScriptStore logonScripts = null, WorkspaceSecurity security = null)
     {
+        this.security = security;
+        this.logonScripts = logonScripts;
         savedConfig = config;
         if (config != null) { host.Text = config.Host; port.Text = config.Port.ToString(); user.Text = config.Username; }
         gate = new CommandGate(detector);
@@ -60,6 +69,7 @@ internal sealed class SshPane : UserControl, IDisposable
         };
         login.Children.Add(browseKey);
         Field(L10n.T("密码或私钥口令"), password);
+        login.Children.Add(new TextBlock { Text = L10n.T("留空使用凭据库；临时密码或私钥可在连接时输入。"), TextWrapping = TextWrapping.Wrap });
         Add(login, L10n.T("连接到主机"), Connect);
         Add(actions, L10n.T("上传"), () => Transfer(SessionTransferOperation.Upload));
         Add(actions, L10n.T("下载"), () => Transfer(SessionTransferOperation.Download));
@@ -95,48 +105,46 @@ internal sealed class SshPane : UserControl, IDisposable
 
     private async Task Connect()
     {
-        if (session != null || closed || connecting) return;
-        if (string.IsNullOrWhiteSpace(host.Text) || string.IsNullOrWhiteSpace(user.Text) ||
+        if (session != null || !Allowed || connecting) return;
+        if (string.IsNullOrWhiteSpace(host.Text) ||
             !int.TryParse(port.Text, out int n) || n < 1 || n > 65535)
         { status.Text = L10n.T("请填写主机、端口和用户名。"); return; }
         if (ConnectionWorkspace.IsOpaque(host.Text) || ConnectionWorkspace.IsOpaque(user.Text))
         { status.Text = L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。"); return; }
-        if (savedConfig?.RequiresTunnel == true)
-        { status.Text = L10n.T("现代端尚未接入自动跳板，请使用经典端或在终端手动跳转。"); return; }
         var config = savedConfig ?? new ConnectionConfig { Id = Guid.NewGuid().ToString(), Protocol = Gdterm.Core.Enums.ProtocolType.SSH };
         config.Host = host.Text.Trim(); config.Port = n; config.Username = user.Text.Trim();
-        var credential = new CredentialPayload { Username = config.Username };
-        string privateKey = key.Text?.Trim();
         string secret = password.Text;
         password.Text = "";
-        try
-        {
-            if (string.IsNullOrEmpty(privateKey)) credential.Password = secret;
-            else { credential.SshPrivateKey = File.ReadAllBytes(privateKey); credential.SshPrivateKeyPassphrase = secret; }
-            secret = null;
-        }
-        catch
-        {
-            secret = null;
-            credential.ClearSecrets();
-            throw;
-        }
+        CredentialPayload credential;
+        try { credential = string.IsNullOrEmpty(secret) && string.IsNullOrWhiteSpace(key.Text) ? security?.Credentials.Resolve(config) : null;
+            credential ??= CredentialResolver.CreateRuntimeCredential(config.Username, secret, key.Text); }
+        finally { secret = null; }
+        if (string.IsNullOrWhiteSpace(credential.Username))
+        { credential.ClearSecrets(); status.Text = L10n.T("请填写主机、端口和用户名。"); return; }
         gate = new CommandGate(gate.Detector);
-        var ssh = SshSessionFactory.Create(new TerminalEndpoint { Host = config.Host, Port = n });
-        var view = new TerminalView(ssh, Confirm, msg => status.Text = msg,
-            command => audit.LogCommand(config.Id, command), TerminalProfile.FromMetadata(config.Metadata));
-        session = ssh; terminal = view; connecting = true; login.IsEnabled = false;
-        ssh.ZmodemReceiveRequested += (_, _) => Dispatcher.UIThread.Post(() => PickTransferFiles(ssh, false));
-        ssh.ZmodemSendRequested += (_, _) => Dispatcher.UIThread.Post(() => PickTransferFiles(ssh, true));
-        ssh.Disconnected += (_, _) => Dispatcher.UIThread.Post(() => { if (session == ssh && !connecting) Disconnect(); });
-        body.Content = view; actions.IsVisible = true;
-        status.Text = L10n.T("正在连接") + " " + config.Host;
+        TerminalSession ssh = null;
         bool connected = false;
         try
         {
+            ssh = SshSessionFactory.Create(new TerminalEndpoint { Host = config.Host, Port = n });
+            var view = new TerminalView(ssh, Confirm, msg => status.Text = msg,
+                command => audit.LogCommand(config.Id, command), TerminalProfile.FromMetadata(config.Metadata), () => Allowed);
+            session = ssh; terminal = view; connecting = true; login.IsEnabled = false;
+            ssh.ZmodemReceiveRequested += (_, _) => Dispatcher.UIThread.Post(() => PickTransferFiles(ssh, false));
+            ssh.ZmodemSendRequested += (_, _) => Dispatcher.UIThread.Post(() => PickTransferFiles(ssh, true));
+            ssh.Disconnected += (_, _) => Dispatcher.UIThread.Post(() => { if (session == ssh && !connecting) Disconnect(); });
+            body.Content = view; actions.IsVisible = true;
+            status.Text = L10n.T("正在连接") + " " + config.Host;
             int rows = view.Engine.Rows, columns = view.Engine.Columns;
-            await Task.Run(() => ssh.Connect(config, credential, rows, columns));
-            if (closed || session != ssh) return;
+            if (config.RequiresTunnel)
+            {
+                tunnel = new TunnelManager();
+                var endpoint = await tunnel.EstablishAsync(config, credential, CancellationToken.None);
+                if (!Allowed || session != ssh) return;
+                await Task.Run(() => ssh.ConnectViaTunnel(config, credential, endpoint, rows, columns));
+            }
+            else await Task.Run(() => ssh.Connect(config, credential, rows, columns));
+            if (!Allowed || session != ssh) return;
             ssh.Resize(view.Engine.Columns, view.Engine.Rows);
             connected = ssh.IsConnected;
             if (connected) { status.Text = config.Username + "@" + config.Host + ":" + n; view.Focus(); }
@@ -147,18 +155,32 @@ internal sealed class SshPane : UserControl, IDisposable
             credential.ClearSecrets();
             if (!connected)
             {
-                if (session == ssh) Disconnect();
+                if (ssh != null && session == ssh) Disconnect();
                 // Connect may have acquired resources after the window was closed.
-                ssh.Dispose();
+                ssh?.Dispose();
             }
         }
+        if (connected && session == ssh && logonScripts != null)
+            await new LogonScriptWorkflow(audit).RunAsync(logonScripts.Load(), config, ssh,
+                text => Confirm(text, InputSource.LogonScript), () => Allowed && session == ssh);
     }
+
+    public void SetLocked(bool locked)
+    {
+        IsEnabled = !locked;
+        if (!locked) return;
+        password.Text = ""; key.Text = "";
+        transfer?.Cancel(false);
+        session?.CancelZmodemReceive();
+    }
+    public void FocusInput() { if (session == null) host.Focus(); else terminal?.Focus(); }
 
     private void Disconnect()
     {
         var old = session; session = null;
         transfer?.Disconnect(); transfer = null;
         terminal?.Dispose(); terminal = null;
+        tunnel?.Dispose(); tunnel = null;
         // Connect owns the instance until it returns. Avoid Dispose racing SSH.NET's Connect.
         if (!connecting) old?.Dispose();
         if (!closed) { actions.IsVisible = false; body.Content = form; status.Text = L10n.T("已断开"); host.Focus(); }
@@ -173,15 +195,15 @@ internal sealed class SshPane : UserControl, IDisposable
     private async Task<bool> Confirm(string text, InputSource source)
     {
         var target = session;
-        if (closed || target?.IsConnected != true) return false;
+        if (!Allowed || target?.IsConnected != true) return false;
         bool allowed = await DangerousCommandPrompt.ConfirmAsync(decision => Dialogs.ConfirmCommand(Owner, decision),
             message => status.Text = message, null, gate, text, source, audit, session?.Hostname);
-        return allowed && !closed && session == target && target.IsConnected;
+        return allowed && Allowed && session == target && target.IsConnected;
     }
 
     private async void PickTransferFiles(TerminalSession ssh, bool upload)
     {
-        if (closed || session != ssh || !ssh.IsConnected || choosingZmodem ||
+        if (!Allowed || !Allowed || session != ssh || !ssh.IsConnected || choosingZmodem ||
             (upload ? !ssh.IsZmodemSendPending : !ssh.IsZmodemReceivePending)) return;
         choosingZmodem = true;
         try
@@ -189,13 +211,13 @@ internal sealed class SshPane : UserControl, IDisposable
             if (upload)
             {
                 var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { AllowMultiple = true, Title = L10n.T("上传") });
-                if (session != ssh || !ssh.IsZmodemSendPending) return;
+                if (!Allowed || !Allowed || session != ssh || !ssh.IsZmodemSendPending) return;
                 if (files.Count > 0) { ssh.StartZmodemSend(files.Select(f => f.TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。"))).ToArray()); return; }
             }
             else
             {
                 var folders = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = L10n.T("选择下载目录") });
-                if (session != ssh || !ssh.IsZmodemReceivePending) return;
+                if (!Allowed || !Allowed || session != ssh || !ssh.IsZmodemReceivePending) return;
                 if (folders.Count > 0 && folders[0].TryGetLocalPath() is string dir) { ssh.StartZmodemReceive(dir); return; }
             }
             ssh.CancelZmodemReceive();
@@ -207,14 +229,14 @@ internal sealed class SshPane : UserControl, IDisposable
     private async Task DownloadRemote()
     {
         var ssh = session;
-        if (ssh == null || !ssh.IsConnected || transfer != null || ssh.IsZmodemReceiving || selecting || choosingZmodem) return;
+        if (!Allowed || ssh == null || !ssh.IsConnected || transfer != null || ssh.IsZmodemReceiving || selecting || choosingZmodem) return;
         selecting = true;
         try
         {
             string path = await Dialogs.Path(Owner, L10n.T("下载远端文件（免安装）"), "");
-            if (string.IsNullOrWhiteSpace(path) || session != ssh || !ssh.IsConnected) return;
+            if (string.IsNullOrWhiteSpace(path) || !Allowed || session != ssh || !ssh.IsConnected) return;
             string command = PortableDownloadCommand.Build(path);
-            if (!await Confirm(command, InputSource.Programmatic) || session != ssh || !ssh.IsConnected) return;
+            if (!await Confirm(command, InputSource.Programmatic) || !Allowed || session != ssh || !ssh.IsConnected) return;
             ssh.SendInput(command);
             status.Text = L10n.T("正在通过当前 SSH 会话下载；请等待传输完成。");
         }
@@ -226,7 +248,7 @@ internal sealed class SshPane : UserControl, IDisposable
     private async Task Transfer(SessionTransferOperation op)
     {
         var ssh = session;
-        if (ssh == null || !ssh.IsConnected || transfer != null || ssh.IsZmodemReceiving || selecting || choosingZmodem) return;
+        if (!Allowed || ssh == null || !ssh.IsConnected || transfer != null || ssh.IsZmodemReceiving || selecting || choosingZmodem) return;
         selecting = true;
         SessionFileTransfer current = null;
         try
@@ -244,12 +266,12 @@ internal sealed class SshPane : UserControl, IDisposable
                 if (folders.Count == 0) return;
                 request.LocalDirectory = folders[0].TryGetLocalPath() ?? throw new IOException(L10n.T("需要本地文件路径。"));
             }
-            if (closed || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
+            if (!Allowed || !Allowed || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
             request.RemotePath = await Dialogs.Path(Owner, op == SessionTransferOperation.Upload ? L10n.T("远端目录") : L10n.T("远端文件路径"), op == SessionTransferOperation.Upload ? "." : "");
-            if (string.IsNullOrWhiteSpace(request.RemotePath) || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
+            if (string.IsNullOrWhiteSpace(request.RemotePath) || !Allowed || session != ssh || !ssh.IsConnected || ssh.IsZmodemReceiving) return;
             current = ssh.PrepareFileTransfer(); transfer = current;
             string launch = current.LaunchCommand(false);
-            if (!await Confirm(launch, InputSource.Programmatic) || session != ssh || !ssh.IsConnected) return;
+            if (!await Confirm(launch, InputSource.Programmatic) || !Allowed || session != ssh || !ssh.IsConnected) return;
             ssh.SendInput(launch);
             current.Progress += (_, p) => Dispatcher.UIThread.Post(() => { if (transfer == current) status.Text = p.Path + "  " + p.Bytes + "/" + p.Total; });
             var result = await current.RunAsync(request, context => Dispatcher.UIThread.InvokeAsync(async () =>

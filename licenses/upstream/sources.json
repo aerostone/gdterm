@@ -7,5 +7,13 @@
     "mirror_used": "https://phoenixnap.dl.sourceforge.net/project/keepass/KeePass%202.x/2.30/KeePass-2.30-Source.zip",
     "sha256": "4a3c3c217bc05b13bf903612b89a09b67ed1df68fdecd83324f2ef372313e9e4",
     "verification": "ZIP CRC passed; KeePassLib/PwDefs.cs reports 2.30; complete source archive including KeePassLib.csproj. SHA-256 is locally pinned after HTTPS download, not an upstream signature."
+  },
+  {
+    "component": "KeePassLib.Standard",
+    "version": "2.57.1",
+    "file": "KeePassLib.Standard-2.57.1-source.zip",
+    "url": "https://github.com/werdes/KeePassLib.Standard/archive/80c12888884702538074d1827fe23173417a1f0e.zip",
+    "sha256": "a13c40b4c1ea576d31e3075352d3b1cebca27c9bd37a65d489d90bce09172f8b",
+    "verification": "NuGet repository commit matches archive root; ZIP CRC passed. Source uses net8.0 and includes full library/project. Locally pinned HTTPS download."
   }
 ]

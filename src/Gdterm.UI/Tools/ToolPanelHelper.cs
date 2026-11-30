@@ -1,9 +1,10 @@
+using Gdterm.UI.Diagnostics;
 using System;
 using System.Drawing;
 using System.Windows.Forms;
 using Gdterm.Core;
 
-namespace Gdterm.Tools
+namespace Gdterm.UI.Tools
 {
     /// <summary>
     /// 通用工具面板工厂——为没有专用 UI 的工具生成暗色操作面板
@@ -46,7 +47,7 @@ namespace Gdterm.Tools
             var root = new Panel
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(30, 30, 30),
+                BackColor = GdtermColorTable.Surface,
                 Padding = new Padding(10)
             };
 
@@ -55,9 +56,9 @@ namespace Gdterm.Tools
                 Text = title,
                 Dock = DockStyle.Top,
                 AutoSize = true,
-                // Gdterm.Tools 不引用 Gdterm.UI（避免反向依赖），这里跟随主窗体环境字体即可；
+                // 工具面板在界面层跟随主窗体环境字体；
                 // 标题强调用相对写法（规范规则③），构造时字体尚未挂到父链，延迟到 ParentChanged 生效
-                ForeColor = Color.FromArgb(220, 220, 220)
+                ForeColor = GdtermColorTable.Foreground
             };
             lblTitle.ParentChanged += (s, e) =>
             {
@@ -70,30 +71,30 @@ namespace Gdterm.Tools
             {
                 Text = description ?? "",
                 Dock = DockStyle.Top,
-                Height = 22,
-                ForeColor = Color.FromArgb(150, 150, 150)
+                AutoSize = true,
+                ForeColor = GdtermColorTable.Muted
             };
 
             var inputHost = new Panel
             {
                 Dock = DockStyle.Top,
-                Height = 90,
-                BackColor = Color.FromArgb(30, 30, 30)
+                Height = V(lblTitle, 90),
+                BackColor = GdtermColorTable.Surface
             };
 
             var status = new Label
             {
                 Dock = DockStyle.Bottom,
-                Height = 22,
-                ForeColor = Color.FromArgb(120, 200, 120),
+                AutoSize = true,
+                ForeColor = GdtermColorTable.Success,
                 Text = L10n.T("就绪")
             };
 
             var output = new RichTextBox
             {
                 Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(20, 20, 20),
-                ForeColor = Color.FromArgb(200, 200, 200),
+                BackColor = GdtermColorTable.Background,
+                ForeColor = GdtermColorTable.Foreground,
                 Font = new Font("Consolas", 9f),
                 ReadOnly = true,
                 BorderStyle = BorderStyle.None
@@ -129,11 +130,9 @@ namespace Gdterm.Tools
                 Text = L10n.T("执行"),
                 AutoSize = true,
                 AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                Padding = new Padding(12, 5, 12, 5),
-                Margin = new Padding(4),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(0, 122, 204),
-                ForeColor = Color.White
+                                FlatStyle = FlatStyle.Flat,
+                BackColor = GdtermColorTable.Accent,
+                ForeColor = GdtermColorTable.Foreground
             };
             StyleActionButton(runBtn);
             WrapLabel(root, lblDesc);
@@ -142,13 +141,13 @@ namespace Gdterm.Tools
                 try
                 {
                     status.Text = L10n.T("执行中...");
-                    status.ForeColor = Color.FromArgb(255, 200, 80);
+                    status.ForeColor = GdtermColorTable.Warning;
                     onRun?.Invoke(inputs.ToArray(), output, status);
                 }
                 catch (Exception ex)
                 {
                     status.Text = L10n.T("失败: ") + ex.Message;
-                    status.ForeColor = Color.FromArgb(255, 100, 100);
+                    status.ForeColor = GdtermColorTable.Danger;
                     output.AppendText(ex.Message + Environment.NewLine);
                 }
             };
@@ -171,24 +170,25 @@ namespace Gdterm.Tools
 
         public static TextBox MakeTextBox(string placeholder)
         {
-            return new TextBox
+            var box = new TextBox
             {
-                Width = 400,
-                Height = 26,
-                BackColor = Color.FromArgb(45, 45, 48),
-                ForeColor = Color.White,
+                BackColor = GdtermColorTable.Surface2,
+                ForeColor = GdtermColorTable.Foreground,
                 BorderStyle = BorderStyle.FixedSingle,
-                Text = placeholder,
-                Margin = new Padding(0, 4, 0, 4)
+                Text = placeholder
             };
+            box.Width = V(box, 400);
+            box.Margin = new Padding(0, V(box, 4), 0, V(box, 4));
+            return box;
         }
 
         public static void AppendLine(RichTextBox box, string text)
         {
-            if (box == null) return;
+            if (box == null || box.IsDisposed || box.Disposing) return;
             if (box.InvokeRequired)
             {
-                box.BeginInvoke(new Action(() => AppendLine(box, text)));
+                try { box.BeginInvoke(new Action(() => AppendLine(box, text))); }
+                catch (InvalidOperationException) { /* View was closed while output was queued. */ }
                 return;
             }
             box.AppendText(text + Environment.NewLine);

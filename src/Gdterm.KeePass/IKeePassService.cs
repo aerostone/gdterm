@@ -101,37 +101,6 @@ namespace Gdterm.KeePass
         /// </summary>
         string GetSshPrivateKeyPassphrase(string entryId);
 
-        // ===== Auto-Type =====
-
-        /// <summary>
-        /// 执行 Auto-Type（向当前焦点窗口发送按键序列）
-        /// </summary>
-        /// <param name="entryId">条目 ID</param>
-        /// <param name="customSequence">自定义序列（null 使用默认）</param>
-        void PerformAutoType(string entryId, string customSequence = null);
-
-        // ===== RDP 凭据注入 =====
-
-        /// <summary>
-        /// 将 RDP 凭据注入 Windows 凭据管理器（CredWrite，不经 cmdkey 命令行）。
-        /// 目标名 TERMSRV/{host}；连接结束后应调用 Cleanup。
-        /// </summary>
-        /// <param name="host">目标主机</param>
-        /// <param name="username">用户名</param>
-        /// <param name="password">密码</param>
-        /// <returns>是否成功</returns>
-        bool InjectRdpCredential(string host, string username, string password);
-
-        /// <summary>
-        /// 清理 RDP 凭据（从 Windows 凭据管理器删除）
-        /// </summary>
-        void CleanupRdpCredential(string host);
-
-        /// <summary>
-        /// 清理本进程注入的全部 RDP 凭据（异常退出前的 best-effort 收尾）
-        /// </summary>
-        void CleanupAllRdpCredentials();
-
         /// <summary>
         /// 分析密码库健康状况
         /// 检测：弱密码、重复密码、空密码、过期密码

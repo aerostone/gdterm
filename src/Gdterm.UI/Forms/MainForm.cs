@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -41,6 +42,7 @@ namespace Gdterm.UI.Forms
         private readonly IRdpClientFactory _rdpFactory;
         private readonly ISftpServiceFactory _sftpFactory;
         private readonly IKeePassService _keepassService;
+        private readonly IRdpCredentialStore _rdpCredentials;
         private readonly IAuditLogger _auditLogger;
         private readonly IAiAssistantService _aiService;
         private readonly ISecurityManager _securityManager;
@@ -104,6 +106,7 @@ namespace Gdterm.UI.Forms
             _rdpFactory = services.RdpFactory ?? new RdpClientFactory();
             _sftpFactory = services.SftpFactory;
             _keepassService = services.KeePassService;
+            _rdpCredentials = services.RdpCredentialStore;
             _auditLogger = services.AuditLogger;
             _aiService = services.AiService;
             _securityManager = services.SecurityManager;
@@ -161,7 +164,7 @@ namespace Gdterm.UI.Forms
             {
                 // 闲时锁定最高优先：未解锁前不恢复会话（否则持久化的 RDP tab 启动即自动连接/
                 // 弹凭据框，键盘输入会透到凭据页而非锁定页）。解锁后由 LockStateChanged 恢复。
-                if (_securityManager.IsLocked) return;
+                if (_lockCoord.IsLocked) return;
                 try
                 {
                     _sessionState?.Restore();
@@ -286,6 +289,8 @@ namespace Gdterm.UI.Forms
                 SftpFactory = _sftpFactory,
                 AuditLogger = _auditLogger,
                 KeePassService = _keepassService,
+                RdpCredentialStore = _rdpCredentials,
+                CanRunLogonScripts = () => !_securityManager.IsLocked && (_lockCoord == null || !_lockCoord.IsLocked),
                 FolderCredentialStore = _folderCredStore,
                 DangerousCommandDetector = _dangerousCmdDetector,
                 CommandGate = _commandGate,
@@ -473,7 +478,8 @@ namespace Gdterm.UI.Forms
                 {
                     try { _connectionTree?.LoadConnections(); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("MainForm.ConnsChanged", exSwallowed); } catch { } }
                 },
-                _otpStore);
+                _otpStore,
+                () => _securityManager.IsLocked || (_lockCoord != null && _lockCoord.IsLocked));
 
             // 状态栏可点击：把二级菜单里的高频入口提为一击直达
             _statusBar.StatusClicked += (s, key) =>
@@ -668,6 +674,7 @@ namespace Gdterm.UI.Forms
                 this, _securityManager, _keepassService, _lockOverlay,
                 _tabContainer, _reconnectWatchdog, _auditLogger,
                 _menuStrip, _statusBar);
+            _lockCoord.InitializeLockedState();
 
             // 审计 C6：运行期切换主题 → 按「旧色→新色」映射重贴整棵控件树。
             // 之前在 ToolsDialogsLauncher 里只 Refresh()+Invalidate()，颜色是构造期快照，
@@ -751,20 +758,13 @@ namespace Gdterm.UI.Forms
             {
                 try { _tabContainer?.OpenLocalTerminal(); UpdateWelcomeVisibility(); } catch (Exception ex) { DiagLog.Swallowed("MainForm.OpenLocalTerminal(tree)", ex); }
             };
-            _securityManager.LockStateChanged += (s, e) =>
+            _securityManager.LockStateChanged += (s, e) => _lockCoord.Handle(s, e);
+            // Restore only after the shared workflow has actually unlocked the vault.
+            _lockCoord.Unlocked += () =>
             {
-                _lockCoord.Handle(s, e);
-                // 解锁后恢复启动时被跳过的会话（仅一次；运行中闲时锁定/解锁不重复恢复，
-                // 会话仍在，重复 Restore 会重复建连/弹凭据框）。
-                if (e != null && !e.IsLocked && !_sessionRestored)
-                {
-                    try
-                    {
-                        _sessionState?.Restore();
-                        _sessionRestored = true;
-                    }
-                    catch (Exception ex) { DiagLog.Swallowed("MainForm.RestoreAfterUnlock", ex); }
-                }
+                if (_sessionRestored || _securityManager.IsLocked) return;
+                try { _sessionState?.Restore(); _sessionRestored = true; }
+                catch (Exception ex) { DiagLog.Swallowed("MainForm.RestoreAfterUnlock", ex); }
             };
             MouseMove += (s, e) => _securityManager.ResetIdleTimer();
             KeyDown += (s, e) =>
@@ -789,8 +789,9 @@ namespace Gdterm.UI.Forms
             _shutdown = new AppShutdownCoordinator(
                 _sessionState, _hotkeys, _tabContainer,
                 _tunnelManager, _keepassService, _securityManager,
-                _scanPluginStore, _sidePanels);
+                _scanPluginStore, _sidePanels, _rdpCredentials);
             FormClosing += _windowLifecycle.ConfirmClose;
+            FormClosing += (s, e) => { if (!e.Cancel) _lockCoord.CancelPendingUnlock(); };
             FormClosing += _shutdown.OnFormClosing;
             // 视图状态落盘：放在关闭链最后（用户取消退出时也照记——他当时确实把窗口摆在那儿了）
             FormClosing += _windowLifecycle.SaveWindowGeometry;

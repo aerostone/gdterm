@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Drawing;
 using System.Text;
-using System.Windows.Forms;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Gdterm.Core;
 
 namespace Gdterm.Tools.Modules
@@ -25,8 +27,17 @@ namespace Gdterm.Tools.Modules
     public class NetworkDiagnosticsTool : IToolModule
     {
         private NetworkDiagnosticsConfig _config = new NetworkDiagnosticsConfig();
-        private Process _current;
-        private bool _running;
+        private readonly object sync = new object();
+        private readonly Func<DiagnosticKind, string> commandResolver;
+        private CancellationTokenSource cancellation;
+        private bool _running, disposed;
+
+        public NetworkDiagnosticsTool(Func<DiagnosticKind, string> commandResolver = null)
+        {
+            this.commandResolver = commandResolver ?? (kind => ResolveCommand(kind, CommandExists));
+        }
+
+        public int PingCount { get { return _config.PingCount > 0 ? _config.PingCount : 4; } }
 
         public string ToolId { get { return "network-diagnostics"; } }
         public string DisplayName { get { return L10n.T("网络诊断"); } }
@@ -95,181 +106,81 @@ namespace Gdterm.Tools.Modules
             return args;
         }
 
-        public Control CreatePanel()
+        /// <summary>Run one diagnostic, streaming output independently of a desktop framework.</summary>
+        public async Task<int> RunAsync(DiagnosticKind kind, string target, int count, Action<string> output,
+            CancellationToken cancellationToken = default(CancellationToken))
         {
-            var root = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(30, 30, 30), Padding = new Padding(0) };
-
-            var title = new Label
+            if (string.IsNullOrWhiteSpace(target)) throw new ArgumentException(L10n.T("请输入主机或域名"), nameof(target));
+            string executable = commandResolver(kind);
+            if (string.IsNullOrEmpty(executable))
             {
-                Text = DisplayName,
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ForeColor = Color.FromArgb(220, 220, 220)
-            };
-            title.ParentChanged += (s, e) =>
-            {
-                var c = (Control)s;
-                try { c.Font = new Font(c.Font.FontFamily, c.Font.Size + 3f, FontStyle.Bold); } catch { }
-            };
-
-            var desc = new Label
-            {
-                Text = Description,
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                ForeColor = Color.FromArgb(150, 150, 150)
-            };
-
-            var status = new Label
-            {
-                Dock = DockStyle.Bottom,
-                AutoSize = true,
-                ForeColor = Color.FromArgb(120, 200, 120),
-                Text = L10n.T("就绪")
-            };
-
-            var output = new RichTextBox
-            {
-                Dock = DockStyle.Fill,
-                BackColor = Color.FromArgb(20, 20, 20),
-                ForeColor = Color.FromArgb(200, 200, 200),
-                ReadOnly = true,
-                BorderStyle = BorderStyle.None,
-                WordWrap = false
-            };
-
-            var targetBox = ToolPanelHelper.MakeTextBox(L10n.T("主机 / 域名，例：example.com 或 10.0.0.8"));
-            targetBox.Dock = DockStyle.Top;
-
-            var countBox = new NumericUpDown
-            {
-                Minimum = 1,
-                Maximum = 30,
-                Value = _config.PingCount > 0 ? _config.PingCount : 4,
-                Anchor = AnchorStyles.Left,
-                Width = 60,
-                BackColor = Color.FromArgb(45, 45, 48),
-                ForeColor = Color.White,
-                BorderStyle = BorderStyle.FixedSingle
-            };
-
-            var bar = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Top,
-                AutoSize = true,
-                FlowDirection = FlowDirection.LeftToRight,
-                WrapContents = true
-            };
-            bar.Controls.Add(MakeButton(L10n.T("Ping"), () => Run(DiagnosticKind.Ping, targetBox, countBox, output, status)));
-            bar.Controls.Add(MakeButton(L10n.T("路由追踪"), () => Run(DiagnosticKind.Traceroute, targetBox, countBox, output, status)));
-            bar.Controls.Add(MakeButton(L10n.T("DNS 查询"), () => Run(DiagnosticKind.Dns, targetBox, countBox, output, status)));
-            bar.Controls.Add(MakeButton(L10n.T("停止"), () => { StopCurrent(); SetStatus(status, L10n.T("已停止"), false); }));
-            bar.Controls.Add(countBox);
-
-            ToolPanelHelper.WrapLabel(root, desc);
-            countBox.Width = ToolPanelHelper.V(root, 60);
-            root.Controls.Add(output);
-            root.Controls.Add(bar);
-            root.Controls.Add(targetBox);
-            root.Controls.Add(desc);
-            root.Controls.Add(title);
-            root.Controls.Add(status);
-            return root;
-        }
-
-        private static Button MakeButton(string text, Action onClick)
-        {
-            var btn = new Button
-            {
-                Text = text,
-                AutoSize = true,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(0, 122, 204),
-                ForeColor = Color.White,
-                Padding = new Padding(12, 5, 12, 5),
-                Margin = new Padding(4)
-            };
-            ToolPanelHelper.StyleActionButton(btn);
-            btn.Click += (s, e) => { try { onClick(); } catch (Exception) { /* 按钮回调内部已各自兜底，这里只防炸 UI 线程 */ } };
-            return btn;
-        }
-
-        private void Run(DiagnosticKind kind, TextBox targetBox, NumericUpDown countBox, RichTextBox output, Label status)
-        {
-            var target = targetBox != null ? (targetBox.Text ?? "").Trim() : "";
-            if (target.Length == 0) { SetStatus(status, L10n.T("请输入主机或域名"), false); return; }
-
-            if (_running)
-            {
-                // 不排队不并发：并发只会让用户看不懂哪段输出属于哪次诊断
-                ToolPanelHelper.AppendLine(output, L10n.T("[跳过] 上一次诊断还在跑，先点“停止”"));
-                return;
+                string missing = kind == DiagnosticKind.Traceroute ? "tracert/traceroute" : kind == DiagnosticKind.Dns ? "nslookup/dig" : "ping";
+                throw new FileNotFoundException(string.Format(L10n.T("[缺失] 本机没找到 {0}，无法执行该诊断"), missing));
             }
-
-            var exe = ResolveCommand(kind, CommandExists);
-            if (exe == null)
+            CancellationTokenSource current;
+            lock (sync)
             {
-                var missing = kind == DiagnosticKind.Traceroute ? "tracert/traceroute"
-                            : (kind == DiagnosticKind.Dns ? "nslookup/dig" : "ping");
-                ToolPanelHelper.AppendLine(output, string.Format(L10n.T("[缺失] 本机没找到 {0}，无法执行该诊断"), missing));
-                SetStatus(status, L10n.T("缺少系统命令"), false);
-                return;
+                if (disposed) throw new ObjectDisposedException(nameof(NetworkDiagnosticsTool));
+                if (_running) throw new InvalidOperationException(L10n.T("[跳过] 上一次诊断还在跑，先点“停止”"));
+                current = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cancellation = current; _running = true;
             }
-
-            int count = countBox != null ? (int)countBox.Value : 4;
-            var args = BuildArguments(kind, exe, target, count,
-                Environment.OSVersion.Platform == PlatformID.Win32NT);
-            _config.PingCount = (int)(countBox != null ? countBox.Value : 4);
-            try { _config.SaveToFile(); } catch { }
-
-            ToolPanelHelper.AppendLine(output, "> " + exe + " " + string.Join(" ", args.ToArray()));
-            SetStatus(status, L10n.T("执行中..."), true);
-
             try
             {
-                var psi = new ProcessStartInfo
+                _config.PingCount = count > 0 ? count : 4;
+                try { _config.SaveToFile(); } catch { }
+                var args = BuildArguments(kind, executable, target.Trim(), count, Environment.OSVersion.Platform == PlatformID.Win32NT);
+                Emit(output, "> " + executable + " " + string.Join(" ", args));
+                return await Task.Run(() =>
                 {
-                    FileName = exe,
-                    UseShellExecute = false,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    CreateNoWindow = true,
-                    StandardOutputEncoding = EncodingForOutput()
-                };
-                foreach (var a in args) psi.Arguments += (psi.Arguments.Length > 0 ? " " : "") + a;
-
-                var proc = new Process { StartInfo = psi, EnableRaisingEvents = true };
-                proc.OutputDataReceived += (s, e) => { if (e.Data != null) ToolPanelHelper.AppendLine(output, e.Data); };
-                proc.ErrorDataReceived += (s, e) => { if (!string.IsNullOrEmpty(e.Data)) ToolPanelHelper.AppendLine(output, e.Data); };
-                proc.Exited += (s, e) =>
-                {
-                    var code = -1;
-                    try { code = proc.ExitCode; } catch { }
-                    _running = false;
-                    _current = null;
-                    SetStatus(status, code == 0 ? L10n.T("完成") : L10n.T("结束（退出码 ") + code + "）", code == 0);
-                    try { proc.Dispose(); } catch { }
-                };
-
-                _current = proc;
-                _running = true;
-                proc.Start();
-                proc.BeginOutputReadLine();
-                proc.BeginErrorReadLine();
+                    current.Token.ThrowIfCancellationRequested();
+                    using (var process = new Process())
+                    {
+                        process.StartInfo = new ProcessStartInfo
+                        {
+                            FileName = executable,
+                            Arguments = string.Join(" ", args.Select(QuoteArgument)),
+                            UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
+                            CreateNoWindow = true, StandardOutputEncoding = EncodingForOutput()
+                        };
+                        process.OutputDataReceived += (_, e) => { if (e.Data != null) Emit(output, e.Data); };
+                        process.ErrorDataReceived += (_, e) => { if (e.Data != null) Emit(output, e.Data); };
+                        process.Start();
+                        using (current.Token.Register(() => { try { if (!process.HasExited) process.Kill(); } catch { } }))
+                        {
+                            process.BeginOutputReadLine(); process.BeginErrorReadLine();
+                            process.WaitForExit();
+                            current.Token.ThrowIfCancellationRequested();
+                            return process.ExitCode;
+                        }
+                    }
+                });
             }
-            catch (Exception ex)
+            finally
             {
-                _running = false;
-                _current = null;
-                ToolPanelHelper.AppendLine(output, L10n.T("启动失败: ") + ex.Message);
-                SetStatus(status, L10n.T("失败"), false);
+                lock (sync) { if (cancellation == current) { cancellation = null; _running = false; } }
+                current.Dispose();
             }
         }
 
-        /// <summary>
-        /// 命令输出编码：中文 Windows 的 ping/tracert 按控制台代码页（cp936）输出，
-        /// 直接按 UTF-8 解会得到一串乱码——这是"输出原样可贴"承诺的一部分。
-        /// </summary>
+        private static void Emit(Action<string> output, string text)
+        {
+            try { output?.Invoke(text); } catch { /* A detached view must not kill the process reader. */ }
+        }
+
+        private static string QuoteArgument(string value)
+        {
+            var result = new StringBuilder(); result.Append('"'); int slashes = 0;
+            foreach (char character in value)
+            {
+                if (character == '\\') { slashes++; continue; }
+                if (character == '"') result.Append('\\', slashes * 2 + 1);
+                else result.Append('\\', slashes);
+                result.Append(character); slashes = 0;
+            }
+            return result.Append('\\', slashes * 2).Append('"').ToString();
+        }
+
         private static Encoding EncodingForOutput()
         {
             try
@@ -305,34 +216,17 @@ namespace Gdterm.Tools.Modules
             return false;
         }
 
-        private void StopCurrent()
+        public void StopCurrent()
         {
-            var proc = _current;
-            if (proc == null) return;
-            try { if (!proc.HasExited) proc.Kill(); }
-            catch (Exception) { /* 进程可能已退出，kill 失败无信息量 */ }
-            _running = false;
-        }
-
-        private static void SetStatus(Label status, string text, bool ok)
-        {
-            if (status == null) return;
-            Action apply = () =>
-            {
-                status.Text = text;
-                status.ForeColor = ok ? Color.FromArgb(120, 200, 120) : Color.FromArgb(255, 200, 80);
-            };
-            try
-            {
-                if (status.IsHandleCreated) status.BeginInvoke(apply); else apply();
-            }
-            catch { }
+            CancellationTokenSource current;
+            lock (sync) current = cancellation;
+            try { current?.Cancel(); } catch (ObjectDisposedException) { }
         }
 
         public void Dispose()
         {
+            lock (sync) disposed = true;
             StopCurrent();
-            _current = null;
         }
     }
 

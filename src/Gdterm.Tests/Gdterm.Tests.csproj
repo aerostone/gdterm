@@ -33,6 +33,7 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Application\VaultInteropFixture.cs" />
     <Reference Include="System" />
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
@@ -55,6 +56,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Gdterm.Application\Gdterm.Application.csproj"><Project>{6BCDF613-7782-43D5-93B0-8E229B4E884B}</Project><Name>Gdterm.Application</Name></ProjectReference>
     <ProjectReference Include="..\Gdterm.Core\Gdterm.Core.csproj">
       <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</Project>
       <Name>Gdterm.Core</Name>
@@ -105,6 +107,12 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Application\CredentialResolverTests.cs" />
+    <Compile Include="Application\VaultPersistenceTests.cs" />
+    <Compile Include="Application\MasterPasswordStoreTests.cs" />
+    <Compile Include="Application\PlatformCredentialTests.cs" />
+    <Compile Include="Application\SessionLockWorkflowTests.cs" />
+    <Compile Include="Application\LogonScriptWorkflowTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Assert.cs" />
     <Compile Include="Core\DefaultPortsTests.cs" />
@@ -121,6 +129,7 @@
     <Compile Include="Connections\ExternalFormatImporterTests.cs" />
     <Compile Include="Tunnel\SshConnectionInfoFactoryTests.cs" />
     <Compile Include="Tools\NetworkDiagnosticsToolTests.cs" />
+    <Compile Include="Tools\NetworkDiagnosticsExecutionTests.cs" />
     <Compile Include="Connections\JsonRoundTripTests.cs" />
     <Compile Include="Core\ConnectionConfigCopyTests.cs" />
     <Compile Include="Core\OnlineLinksTests.cs" />

@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
@@ -17,18 +18,18 @@ namespace Gdterm.UI.Services
     {
         private readonly TabSessionLifecycle _lifecycle;
         private readonly AutoReconnectWatchdog _reconnectWatchdog;
-        private readonly IKeePassService _keepassService;
+        private readonly IRdpCredentialStore _rdpCredentials;
         private readonly ITunnelManager _tunnelManager;
 
         public TabCloseService(
             TabSessionLifecycle lifecycle,
             AutoReconnectWatchdog reconnectWatchdog,
-            IKeePassService keepassService,
+            IRdpCredentialStore rdpCredentials,
             ITunnelManager tunnelManager)
         {
             _lifecycle = lifecycle ?? throw new ArgumentNullException(nameof(lifecycle));
             _reconnectWatchdog = reconnectWatchdog;
-            _keepassService = keepassService;
+            _rdpCredentials = rdpCredentials;
             _tunnelManager = tunnelManager;
         }
 
@@ -63,13 +64,13 @@ namespace Gdterm.UI.Services
                 DiagLog.Try("TabClose.CleanupRdpCredential", () =>
                 {
                     var host = session.Config != null ? session.Config.Host : null;
-                    _keepassService?.CleanupRdpCredential(host);
+                    _rdpCredentials?.CleanupRdpCredential(host);
                     // 抓包时凭据注入到 TERMSRV/127.0.0.1（mstscax 实连地址），需一并清理
                     if (session.Config != null && session.Config.Metadata != null
                         && session.Config.Metadata.TryGetValue("rdp_tcp_dump", out var dumpFlag)
                         && dumpFlag == "true")
                     {
-                        _keepassService?.CleanupRdpCredential("127.0.0.1");
+                        _rdpCredentials?.CleanupRdpCredential("127.0.0.1");
                     }
                 });
             }

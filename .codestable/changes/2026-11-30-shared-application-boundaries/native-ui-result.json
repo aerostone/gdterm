@@ -1,0 +1,67 @@
+{
+  "passed": true,
+  "build_sha256": "54acb6cc9eac424044db20567adf3bb7eed87d3efd9622d8e483761fb91bad0d",
+  "build_artifacts_sha256": {
+    "Gdterm.Desktop.dll": "54acb6cc9eac424044db20567adf3bb7eed87d3efd9622d8e483761fb91bad0d",
+    "Gdterm.Shared.dll": "0b9b83b1ac41d63974d96d6870da008bb0292d3bee85530bb29bff0f366c964b"
+  },
+  "renderer": {
+    "window": "gdterm \u00b7 VT rendering smoke",
+    "screenshot": "/tmp/gdterm-app-native-final/cross-platform-terminal.png",
+    "image_size": [
+      1280,
+      1024
+    ],
+    "green_marker_pixels": 171,
+    "marker_bounds": [
+      310,
+      397,
+      318,
+      415
+    ],
+    "cursor_pixels": 171,
+    "cursor_centroid": [
+      314.0,
+      425.0
+    ],
+    "red_truecolor_pixels": 585,
+    "orange_256color_pixels": 534
+  },
+  "workspace": {
+    "invalid_form_not_saved": true,
+    "create_persisted": true,
+    "cancel_unchanged": true,
+    "import_preview_cancel_unchanged": true,
+    "import_preview_confirm_merged": true,
+    "edit_persisted": true,
+    "saved_connection_opened_tab": true,
+    "three_tabs_then_close": true,
+    "reopened_editor_from_tree": true,
+    "export_cancel_unchanged": true,
+    "export_readback": true,
+    "delete_cancel_unchanged": true,
+    "delete_confirm_removed_only_selected": true,
+    "app_exit_code": 0
+  },
+  "ssh_window": {
+    "window": "gdterm \u00b7 SSH \u00b7 1",
+    "host_key_rejected_then_saved": true,
+    "private_key_authentication": true,
+    "remote_command_marker": "/tmp/gdterm-ui-c926943b3de541c4a5b3066673d2660b",
+    "remote_command_executed": true,
+    "known_hosts_written": true,
+    "critical_command_cancelled": true,
+    "input_resumed_after_cancel": true,
+    "two_independent_ssh_tabs": true,
+    "cancel_tab_close_preserved_session": true,
+    "first_session_survived_second_close": true,
+    "app_exit_code": 0
+  },
+  "logon_script": {
+    "saved_connection_loaded_script": true,
+    "automatic_remote_marker_verified": true,
+    "app_exit_code": 0
+  },
+  "data_root_isolated": true,
+  "operating_system_ui_input": "X11 keyboard events through libxdo"
+}

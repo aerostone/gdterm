@@ -45,7 +45,7 @@ namespace Gdterm.UI
             // 不要再调用 SetProcessDPIAware —— 那会和 manifest 冲突，且让 WinForms 再做一次手工缩放。
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Gdterm.Tools.ToolPanelHelper.DpiFactor = Gdterm.UI.Services.DpiScale.Factor;
+            Gdterm.UI.Tools.ToolPanelHelper.DpiFactor = Gdterm.UI.Services.DpiScale.Factor;
 
             // AntdUI 全局初始化：暗色模式。主色在加载用户主题后设置，确保两套控件使用同一 token。
             // 新 UI 逐步接入 AntdUI 控件；存量原生窗体不受影响（两套体系分区共存）。
@@ -195,15 +195,14 @@ namespace Gdterm.UI
             var keybindPath = Path.Combine(configDir, "keybindings.json");
             var highlightPath = Path.Combine(configDir, "highlights.json");
 
-            MasterPasswordConfig savedPasswordConfig = null;
-            try
+            MasterPasswordConfig savedPasswordConfig;
+            try { savedPasswordConfig = MasterPasswordStore.Load(dataDir); }
+            catch (Exception ex)
             {
-                if (File.Exists(passwordConfigPath))
-                    savedPasswordConfig = ParsePasswordConfig(File.ReadAllText(passwordConfigPath));
-                else if (File.Exists(passwordConfigPathLegacy))
-                    savedPasswordConfig = ParsePasswordConfig(File.ReadAllText(passwordConfigPathLegacy));
+                DiagLog.Swallowed("Program.LoadPasswordConfig", ex);
+                MessageBox.Show(L10n.T("主密码配置损坏，请恢复备份后重试。"));
+                return;
             }
-            catch { }
 
             bool isFirstRun = savedPasswordConfig == null;
             var securityManager = new SecurityManager(
@@ -231,6 +230,7 @@ namespace Gdterm.UI
             var rdpFactory = new RdpClientFactory();
             var sftpFactory = new SftpServiceFactory();
             var keepassService = new KeePassService(keepassPath);
+            var rdpCredentials = new Gdterm.UI.Platform.WindowsRdpCredentialStore();
             // 首次运行（或 .kdbx 被删除）时，用主密码初始化 KeePass 密码库；否则尝试解锁，
             // 这样进入主界面后连接才不会因“密码库未解锁”而拿不到凭据。
             try
@@ -245,11 +245,11 @@ namespace Gdterm.UI
             // 异常退出时尽量清掉本进程注入的 TERMSRV 凭据
             AppDomain.CurrentDomain.ProcessExit += (s, e) =>
             {
-                DiagLog.Try("Program.ProcessExit.CleanupRdp", () => keepassService.CleanupAllRdpCredentials());
+                DiagLog.Try("Program.ProcessExit.CleanupRdp", () => rdpCredentials.CleanupAllRdpCredentials());
             };
             AppDomain.CurrentDomain.DomainUnload += (s, e) =>
             {
-                DiagLog.Try("Program.DomainUnload.CleanupRdp", () => keepassService.CleanupAllRdpCredentials());
+                DiagLog.Try("Program.DomainUnload.CleanupRdp", () => rdpCredentials.CleanupAllRdpCredentials());
             };
             // 试运行默认：连接/命令/安全/凭据使用全开，便于排查「点连接无反应」
             var auditConfig = new AuditLogConfig
@@ -340,6 +340,7 @@ namespace Gdterm.UI
                 TerminalFactory = terminalFactory,
                 SftpFactory = sftpFactory,
                 KeePassService = keepassService,
+                RdpCredentialStore = rdpCredentials,
                 AuditLogger = auditLogger,
                 AiService = aiService,
                 SecurityManager = securityManager,
@@ -388,137 +389,13 @@ namespace Gdterm.UI
 
         private static void SavePasswordConfig(MasterPasswordConfig config, string path)
         {
-            if (config == null) return;
-            try
-            {
-                var algorithm = string.IsNullOrEmpty(config.Algorithm) ? "pbkdf2" : config.Algorithm;
-                var iterations = config.Iterations > 0 ? config.Iterations : SecurityManager.DefaultPbkdf2Iterations;
-                // INI 人可读；hash/salt 仍是不可逆派生结果
-                var ini = string.Format(
-                    "[master]\r\npasswordHash={0}\r\nsalt={1}\r\nalgorithm={2}\r\niterations={3}\r\nlastChanged={4:O}\r\n",
-                    config.PasswordHash ?? "",
-                    config.Salt ?? "",
-                    algorithm,
-                    iterations,
-                    config.LastChanged);
-                // 始终写 .ini；若传入的是 legacy json 路径也改写为 ini 旁路
-                var iniPath = path;
-                if (iniPath != null && iniPath.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-                    iniPath = Path.ChangeExtension(iniPath, ".ini");
-                File.WriteAllText(iniPath ?? path, ini);
-            }
-            catch (Exception ex)
-            {
-                DiagLog.Swallowed("Program.SavePasswordConfig", ex);
-            }
+            if (config != null) MasterPasswordStore.Save(Path.GetDirectoryName(path), config);
         }
 
-        /// <summary>
-        /// 持久化主密码哈希到 data/master-password.ini。
-        /// 供 修改主密码 流程在 SecurityManager.SetMasterPassword 后调用。
-        /// </summary>
         public static void PersistMasterPasswordConfig(ISecurityManager securityManager)
         {
-            if (securityManager == null) return;
-            var dataDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
-            var iniPath = Path.Combine(dataDir, "master-password.ini");
-            SavePasswordConfig(securityManager.GetPasswordConfig(), iniPath);
-        }
-
-        private static MasterPasswordConfig ParsePasswordConfig(string text)
-        {
-            if (string.IsNullOrWhiteSpace(text)) return null;
-            var trimmed = text.TrimStart();
-            // INI（[master] 或 passwordHash=）优先；旧 JSON 以 { 开头
-            if (!trimmed.StartsWith("{", StringComparison.Ordinal))
-            {
-                var hash = ExtractIniValue(text, "passwordHash");
-                var salt = ExtractIniValue(text, "salt");
-                var algorithm = ExtractIniValue(text, "algorithm");
-                var lastChangedStr = ExtractIniValue(text, "lastChanged");
-                if (string.IsNullOrEmpty(hash) || string.IsNullOrEmpty(salt))
-                    return null;
-                var config = new MasterPasswordConfig
-                {
-                    PasswordHash = hash,
-                    Salt = salt,
-                    Algorithm = algorithm
-                };
-                var iterStr = ExtractIniValue(text, "iterations");
-                int iters;
-                if (!string.IsNullOrEmpty(iterStr) && int.TryParse(iterStr, out iters) && iters > 0)
-                    config.Iterations = iters;
-                DateTime dt;
-                if (DateTime.TryParse(lastChangedStr, out dt))
-                    config.LastChanged = dt;
-                return config;
-            }
-
-            // 旧 JSON 兼容
-            var jhash = ExtractJsonString(text, "passwordHash");
-            var jsalt = ExtractJsonString(text, "salt");
-            var jlast = ExtractJsonString(text, "lastChanged");
-            var jalg = ExtractJsonString(text, "algorithm");
-            if (string.IsNullOrEmpty(jhash) || string.IsNullOrEmpty(jsalt))
-                return null;
-            var jconfig = new MasterPasswordConfig
-            {
-                PasswordHash = jhash,
-                Salt = jsalt,
-                Algorithm = jalg
-            };
-            var jiter = ExtractJsonNumber(text, "iterations");
-            int jit;
-            if (!string.IsNullOrEmpty(jiter) && int.TryParse(jiter, out jit) && jit > 0)
-                jconfig.Iterations = jit;
-            DateTime jdt;
-            if (DateTime.TryParse(jlast, out jdt))
-                jconfig.LastChanged = jdt;
-            return jconfig;
-        }
-
-        private static string ExtractIniValue(string ini, string key)
-        {
-            if (string.IsNullOrEmpty(ini) || string.IsNullOrEmpty(key)) return null;
-            var lines = ini.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
-            var prefix = key + "=";
-            foreach (var raw in lines)
-            {
-                var line = raw.Trim();
-                if (line.StartsWith(";") || line.StartsWith("#") || line.StartsWith("[")) continue;
-                if (line.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-                    return line.Substring(prefix.Length).Trim();
-            }
-            return null;
-        }
-
-        private static string ExtractJsonNumber(string json, string key)
-        {
-            var pattern = "\"" + key + "\":";
-            int start = json.IndexOf(pattern, StringComparison.Ordinal);
-            if (start < 0) return null;
-            start += pattern.Length;
-            while (start < json.Length && char.IsWhiteSpace(json[start])) start++;
-            int end = start;
-            while (end < json.Length && (char.IsDigit(json[end]) || json[end] == '-')) end++;
-            if (end <= start) return null;
-            return json.Substring(start, end - start);
-        }
-
-        private static string ExtractJsonString(string json, string key)
-        {
-            var pattern = "\"" + key + "\":\"";
-            int start = json.IndexOf(pattern, StringComparison.Ordinal);
-            if (start < 0) return null;
-            start += pattern.Length;
-            int end = start;
-            while (end < json.Length)
-            {
-                if (json[end] == '\\') { end += 2; continue; }
-                if (json[end] == '"') break;
-                end++;
-            }
-            return json.Substring(start, end - start);
+            if (securityManager != null)
+                MasterPasswordStore.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"), securityManager.GetPasswordConfig());
         }
 
         /// <summary>

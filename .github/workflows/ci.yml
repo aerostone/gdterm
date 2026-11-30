@@ -39,6 +39,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Shared business layer boundaries
+        run: python tools/check-layer-boundaries.py --self-test
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: |
@@ -189,6 +191,34 @@ jobs:
           & $testExe 2>&1 | Tee-Object -FilePath test-run.log
           if ($LASTEXITCODE -ne 0) { throw "Tests failed exit=$LASTEXITCODE (test-run.log in evidence)" }
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Classic and modern vault bidirectional interoperability
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          dotnet build tools/zmodem-smoke -f net10.0 --nologo -v:minimal
+          if ($LASTEXITCODE -ne 0) { throw 'Modern interop host build failed' }
+          $classic = "src\Gdterm.Tests\bin\$env:CONFIGURATION\Gdterm.Tests.exe"
+          $modern = 'tools/zmodem-smoke/bin/Debug/net10.0/ZmodemSmoke.dll'
+          $vaultRoot = Join-Path $env:RUNNER_TEMP 'gdterm-vault-interop'
+          New-Item -ItemType Directory -Path $vaultRoot | Out-Null
+          $fromModern = Join-Path $vaultRoot 'modern.kdbx'
+          $fromClassic = Join-Path $vaultRoot 'classic.kdbx'
+          dotnet $modern --vault-interop write $fromModern
+          if ($LASTEXITCODE -ne 0) { throw 'Modern create failed' }
+          & $classic --vault-interop read-update $fromModern
+          if ($LASTEXITCODE -ne 0) { throw 'Classic reading modern vault failed' }
+          dotnet $modern --vault-interop read-update $fromModern
+          if ($LASTEXITCODE -ne 0) { throw 'Modern reading classic update failed' }
+          & $classic --vault-interop write $fromClassic
+          if ($LASTEXITCODE -ne 0) { throw 'Classic create failed' }
+          dotnet $modern --vault-interop read-update $fromClassic
+          if ($LASTEXITCODE -ne 0) { throw 'Modern reading classic vault failed' }
+          & $classic --vault-interop read-update $fromClassic
+          if ($LASTEXITCODE -ne 0) { throw 'Classic reading modern update failed' }
+
       - name: Verify classic distribution licenses and source
         shell: pwsh
         run: |
@@ -280,6 +310,8 @@ jobs:
           # 危险命令闸门结构门：`rm -rf /` 粘贴进来能绕过拦截这一类旁路，靠静态门长期守住
           python tools\check-sec-gate.py
           if ($LASTEXITCODE -ne 0) { throw "sec-gate failed exit=$LASTEXITCODE" }
+          python tools\check-layer-boundaries.py --self-test
+          if ($LASTEXITCODE -ne 0) { throw "layer boundaries failed exit=$LASTEXITCODE" }
           # i18n 词典门：新增 L10n.T 文案必须同步英文条目（"i18n 已完成"靠门守，不靠记性）
           python tools\check-i18n.py
           if ($LASTEXITCODE -ne 0) { throw "i18n gate failed exit=$LASTEXITCODE" }

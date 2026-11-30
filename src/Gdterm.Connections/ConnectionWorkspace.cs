@@ -25,7 +25,7 @@ namespace Gdterm.Connections
         }
         public void Delete(string id) { _store.Delete(id); }
 
-        public ConnectionConfig SaveSsh(ConnectionConfig draft)
+        public ConnectionConfig SaveSsh(ConnectionConfig draft, bool updateCredential = false)
         {
             if (draft == null) throw new ArgumentNullException(nameof(draft));
             var saved = string.IsNullOrEmpty(draft.Id) ? new ConnectionConfig { Protocol = ProtocolType.SSH } : _store.GetById(draft.Id);
@@ -34,6 +34,7 @@ namespace Gdterm.Connections
             // Read a separate object from the store, preserving fields outside this editor.
             saved.Name = draft.Name?.Trim(); saved.Host = draft.Host?.Trim(); saved.Port = draft.Port;
             saved.Username = draft.Username?.Trim(); saved.GroupPath = draft.GroupPath?.Trim().Trim('/');
+            if (updateCredential) saved.CredentialRefId = draft.CredentialRefId;
             Validate(saved);
             if (string.IsNullOrEmpty(saved.Id)) return _store.Add(saved);
             _store.Update(saved);

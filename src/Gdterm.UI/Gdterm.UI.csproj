@@ -54,6 +54,7 @@
     </Reference>
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Gdterm.Application\Gdterm.Application.csproj"><Project>{6BCDF613-7782-43D5-93B0-8E229B4E884B}</Project><Name>Gdterm.Application</Name></ProjectReference>
     <ProjectReference Include="..\Gdterm.Core\Gdterm.Core.csproj">
       <Project>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</Project>
       <Name>Gdterm.Core</Name>
@@ -100,6 +101,16 @@
     </ProjectReference>
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="Platform\WindowsRdpCredentialStore.cs" />
+    <Compile Include="Platform\WindowsAutoType.cs" />
+    <Compile Include="Tools\CertificateInstallerToolPanel.cs" />
+    <Compile Include="Tools\NetworkDiagnosticsToolPanel.cs" />
+    <Compile Include="Tools\NetworkScannerToolPanel.cs" />
+    <Compile Include="Tools\PortScannerToolPanel.cs" />
+    <Compile Include="Tools\RepoConfigToolPanel.cs" />
+    <Compile Include="Tools\TimeSyncToolPanel.cs" />
+    <Compile Include="Tools\ToolPanelFactory.cs" />
+    <Compile Include="Tools\ToolPanelHelper.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="Forms\MainForm.cs">
       <SubType>Form</SubType>
@@ -234,7 +245,6 @@
     <Compile Include="Diagnostics\GdtermColorTable.cs" />
     <Compile Include="Services\ActiveSessionBridge.cs" />
     <Compile Include="Services\UiDependencies.cs" />
-    <Compile Include="Services\CredentialResolver.cs" />
     <Compile Include="Services\FormFontPolicy.cs" />
     <Compile Include="Services\FormSettings.cs" />
     <Compile Include="Services\PaletteUsageStore.cs" />

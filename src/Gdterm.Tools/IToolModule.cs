@@ -19,9 +19,6 @@ namespace Gdterm.Tools
         /// <summary>分类（网络、系统、安全等）</summary>
         string Category { get; }
 
-        /// <summary>创建工具面板（WinForms Control）</summary>
-        System.Windows.Forms.Control CreatePanel();
-
         /// <summary>加载配置</summary>
         void LoadConfig();
 

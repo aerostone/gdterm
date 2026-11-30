@@ -8,7 +8,7 @@ GPL 允许商用、收费和修改；对外分发时必须同时履行相应的�
 
 经典 Windows 客户端直接使用 KeePassLib 2.30.0，其许可是 GPL-2.0-or-later。
 AntdUI 等组件采用 Apache-2.0；选择 GPLv3 或更高版本使这些组件可以组合分发。
-现代 Avalonia/.NET 客户端同样采用本项目许可，不构成另一套闭源授权。
+现代 Avalonia/.NET 客户端同样采用本项目许可，使用 GPL-2.0-or-later 的 KeePassLib.Standard 2.57.1 运行时移植版。两个目标编译同一业务服务，保留各自对应上游源码。
 本次保留密码库、SSH 和终端功能，无须替换 KeePassLib。
 
 ## 二进制包必须包含什么
@@ -19,6 +19,7 @@ AntdUI 等组件采用 Apache-2.0；选择 GPLv3 或更高版本使这些组件�
   源码快照包含本地未提交的产品修改、构建脚本、工程文件、随源码提供的资源和库。
 - 源码快照中的 `licenses/upstream/KeePass-2.30-Source.zip`：实际使用的 KeePass 版本源码，
   包括 KeePassLib 工程、构建输入及原始许可；上游 URL 和校验值在 `sources.json`。
+- 现代包源码快照还包含 `licenses/upstream/KeePassLib.Standard-2.57.1-source.zip`，对应 NuGet 仓库提交；其传递依赖也按实际还原图登记（包括 SharpZipLib 和 System.Drawing.Common）。
 - 若包含 FreeRDP，必须包含该构建的 FreeRDP、内嵌组件和 OpenSSL 许可证及 gdterm 修改说明。
 
 项目地址：<https://github.com/aerostone/gdterm>。

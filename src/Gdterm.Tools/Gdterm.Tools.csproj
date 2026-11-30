@@ -37,8 +37,6 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Management" />
-    <Reference Include="System.Drawing" />
-    <Reference Include="System.Windows.Forms" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="SSH.NET" Version="2026.0.0">
@@ -66,7 +64,6 @@
     <Compile Include="Scanning\WmiScanChannel.cs" />
     <Compile Include="ToolRegistry.cs" />
     <Compile Include="ToolConfigBase.cs" />
-    <Compile Include="ToolPanelHelper.cs" />
     <Compile Include="Models\RemoteCommandResult.cs" />
     <Compile Include="Models\SshRemoteFileTransfer.cs" />
     <Compile Include="Modules\CertificateInstallerTool.cs" />

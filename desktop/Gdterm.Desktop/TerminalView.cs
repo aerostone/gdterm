@@ -25,20 +25,22 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private readonly MouseWheelDeltaAccumulator wheel = new();
     private readonly TerminalProfile profile;
     private readonly TerminalImeClient ime;
+    private readonly Func<bool> canInteract;
     private bool disposed, waiting, selecting, reporting;
     private int reportButton;
 
     public TerminalView(TerminalSession session, Func<string, InputSource, Task<bool>> confirm,
-        Action<string> status, Action<string> recordCommand, TerminalProfile profile) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines))
+        Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines))
     {
         this.session = session; this.confirm = confirm; this.status = status; this.recordCommand = recordCommand;
         this.profile = profile;
+        this.canInteract = canInteract ?? (() => true);
         ime = new TerminalImeClient(this);
         AddHandler(TextInputMethodClientRequestedEvent, (_, e) => e.Client = ime);
         Engine.TerminalName = profile.TerminalType;
         Engine.SetCursorProfile(profile.CursorStyle, profile.CursorBlink);
         Focusable = true;
-        Engine.SendToHost += (_, bytes) => { if (!disposed && session.IsConnected) session.SendBytes(bytes); };
+        Engine.SendToHost += (_, bytes) => { if (!disposed && this.canInteract() && session.IsConnected) session.SendBytes(bytes); };
         session.OutputReceived += Output;
         timer.Tick += (_, _) => { if (!disposed) { ime.UpdateCursor(); InvalidateVisual(); } };
         AttachedToVisualTree += (_, _) => { if (!disposed) timer.Start(); };
@@ -85,7 +87,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         Engine.Feed(e.Text);
         Dispatcher.UIThread.Post(() => { if (!disposed) InvalidateVisual(); });
     }
-    private bool Available => !disposed && !waiting && session.IsConnected && !session.IsZmodemReceiving;
+    private bool Available => !disposed && canInteract() && !waiting && session.IsConnected && !session.IsZmodemReceiving;
     private bool Send(string text)
     {
         if (!Available) return false;

@@ -26,7 +26,7 @@ namespace Gdterm.Terminal
         public event Action<bool, string> Completed; // success, message
 
         /// <summary>执行登录脚本</summary>
-        public async Task ExecuteAsync(LogonScript script, ITerminalSession session)
+        public async Task ExecuteAsync(LogonScript script, ITerminalSession session, Func<bool> canContinue = null)
         {
             if (script == null || session == null || !session.IsConnected) return;
             if (_running) return;
@@ -41,7 +41,8 @@ namespace Gdterm.Terminal
 
                 for (int i = 0; i < steps.Count; i++)
                 {
-                    if (token.IsCancellationRequested) break;
+                    if (token.IsCancellationRequested || !session.IsConnected || (canContinue != null && !canContinue()))
+                        throw new OperationCanceledException();
 
                     var step = steps[i];
                     StepProgress?.Invoke(i + 1, steps.Count, step.Description ?? step.Value ?? step.Type.ToString());

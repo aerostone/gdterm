@@ -18,6 +18,8 @@ license files and their SHA-256 hashes for that build.
 | MicroCom | MIT | Copyright 2021 Nikita Tsukanov; https://github.com/kekekeks/MicroCom |
 | Tmds.DBus.Protocol | MIT | Tom Deseyn; https://github.com/tmds/Tmds.DBus |
 | KeePassLib 2.30.0 (classic Windows) | GPL-2.0-or-later | Copyright 2003-2015 Dominik Reichl; https://keepass.info/help/v2/license.html |
+| KeePassLib.Standard 2.57.1 (modern desktop) | GPL-2.0-or-later | Dominik Reichl; .NET port by Daniel Moriarty; https://github.com/dmoriarty/KeePassLib.Standard; pinned source in licenses/upstream |
+| SharpZipLib 1.4.2 | MIT | https://github.com/icsharpcode/SharpZipLib |
 | AntdUI 2.4.8 (classic Windows) | Apache-2.0 | https://github.com/AntdUI/AntdUI |
 | winpty (classic Windows) | MIT | Copyright 2011-2016 Ryan Prichard; https://github.com/rprichard/winpty |
 | fd 10.2.0 (bundled CLI) | MIT OR Apache-2.0 | https://github.com/sharkdp/fd/tree/v10.2.0 |

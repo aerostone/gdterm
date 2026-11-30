@@ -17,9 +17,10 @@ related_architecture: [ARCHITECTURE]
 ## 范围和验收
 
 1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
-2. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；首批连接管理和多标签已实现，凭据/锁定/SFTP 尚待接入。
-3. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。尚未开始。
-4. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
+2. **shared-application-boundaries**：共享凭据/锁定/登录脚本流程，工具执行与面板分离，Windows 凭据/输入适配隔离。本切片已完成，本地编译/共享契约/原生 SSH 回归通过。
+3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读待 Windows CI；工具/设置等仍需迁移。
+4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。尚未开始。
+5. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
 
 首项是研究路线中的最小闭环，不能用其完成替代整个产品支持状态。现代桌面当前为开发验证工程，不替换 Windows 成品。
 现代桌面验证端使用受支持的 .NET 10 LTS；net8 仅为既有传输测试宿主保留共享目标。Win7 继续 net462。
@@ -27,6 +28,7 @@ related_architecture: [ARCHITECTURE]
 ## 模块与共享契约
 
 - desktop/Gdterm.Shared 以 Compile Include 直接编译 src 中的 SSH、Transfer、VT、Core、安全和日志源码；禁止复制业务实现。
+- 共享应用源码归 Gdterm.Application；六个经典工具面板与 Windows RDP/按键能力归 UI/Tools、UI/Platform。现代端接入共享凭据库、锁定和登录脚本流程，表单和调度由 Avalonia 提供。
 - WinForms 与 Avalonia 的输入都使用 XtermKeys、TerminalProfile、TerminalPasteContent、CommandGate。
 - SshSessionFactory.Create(TerminalEndpoint) -> TerminalSession；真正连接时传 ConnectionConfig/CredentialPayload。
 - SshHostKeyGuard 必须由宿主 Configure(KnownHostsStore, IHostKeyPrompt)；无确认/拒绝必须失败。
@@ -42,3 +44,5 @@ related_architecture: [ARCHITECTURE]
 
 2026-11-30：首项本地验收完成；355 条共享断言、net462 编译检查、Linux 原生窗口及完整多跳传输通过。
 三 OS CI 矩阵已配置但未远端运行；Win7/macOS 真机和完整工作区按后续项验收。
+
+2026-11-30：共享应用层切片完成；两运行时各 604 条断言、14 工程 net462 编译检查、Linux 真实 SSH 登录脚本与工作区回归通过。完整工作区和平台真机验收保持未完成。

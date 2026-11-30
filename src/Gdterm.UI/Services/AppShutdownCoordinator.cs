@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Windows.Forms;
 using Gdterm.KeePass;
@@ -20,6 +21,7 @@ namespace Gdterm.UI.Services
         private readonly TabContainerControl _tabs;
         private readonly ITunnelManager _tunnels;
         private readonly IKeePassService _keepass;
+        private readonly IRdpCredentialStore _rdpCredentials;
         private readonly ISecurityManager _security;
         private readonly Gdterm.Tools.Scanning.ScanPluginStore _scanPlugins;
 
@@ -31,7 +33,8 @@ namespace Gdterm.UI.Services
             IKeePassService keepass,
             ISecurityManager security,
             Gdterm.Tools.Scanning.ScanPluginStore scanPlugins = null,
-            SidePanelFactory sidePanels = null)
+            SidePanelFactory sidePanels = null,
+            IRdpCredentialStore rdpCredentials = null)
         {
             _sessionState = sessionState;
             _sidePanels = sidePanels;
@@ -39,6 +42,7 @@ namespace Gdterm.UI.Services
             _tabs = tabs;
             _tunnels = tunnels;
             _keepass = keepass;
+            _rdpCredentials = rdpCredentials;
             _security = security;
             _scanPlugins = scanPlugins;
         }
@@ -54,6 +58,7 @@ namespace Gdterm.UI.Services
             DiagLog.Try("AppShutdown.PortForwards", () => _sidePanels?.Dispose());
             DiagLog.Try("AppShutdown.CloseTabs", () => _tabs?.CloseAllTabs());
             DiagLog.Try("AppShutdown.Tunnels", () => _tunnels?.Dispose());
+            DiagLog.Try("AppShutdown.RdpCredentials", () => _rdpCredentials?.Dispose());
             DiagLog.Try("AppShutdown.KeePass", () => _keepass?.Dispose());
             DiagLog.Try("AppShutdown.Security", () => _security?.Dispose());
             // finding-09：扫描插件仓库（FileSystemWatcher + 去抖 Timer）纳入关闭释放链

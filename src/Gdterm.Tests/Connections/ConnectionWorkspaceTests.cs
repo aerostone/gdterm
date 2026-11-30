@@ -38,6 +38,12 @@ namespace Gdterm.Tests.Connections
                 duplicate.Metadata["cursorStyle"] = "Underline";
                 Assert.Equal(1, workspace.Merge(new[] { duplicate }), "different advanced options must not be lost as duplicates");
                 workspace.Delete(duplicate.Id);
+                workspace.SaveSsh(new ConnectionConfig { Id = saved.Id, Name = edited.Name, Host = edited.Host, Port = edited.Port,
+                    Username = edited.Username, GroupPath = edited.GroupPath, CredentialRefId = "new-ref" }, true);
+                Assert.Equal("new-ref", store.GetById(saved.Id).CredentialRefId, "explicit credential selection persists");
+                workspace.SaveSsh(new ConnectionConfig { Id = saved.Id, Name = edited.Name, Host = edited.Host, Port = edited.Port,
+                    Username = edited.Username, GroupPath = edited.GroupPath, CredentialRefId = null }, true);
+                Assert.True(string.IsNullOrEmpty(store.GetById(saved.Id).CredentialRefId), "explicit automatic selection removes old reference");
                 var withProxy = store.GetById(saved.Id);
                 withProxy.Proxy = new ProxyConfig { Kind = ProxyKind.Socks5, Host = "proxy.test", Port = 1080, Username = "proxy-user", Password = "PrivateProxySecret123!" };
                 store.Update(withProxy);

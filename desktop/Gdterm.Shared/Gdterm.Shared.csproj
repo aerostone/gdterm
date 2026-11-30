@@ -6,19 +6,31 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(ProductSource)/Gdterm.Connections/*.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Application/*.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Tools/IToolModule.cs;$(ProductSource)/Gdterm.Tools/ToolRegistry.cs;$(ProductSource)/Gdterm.Tools/ToolConfigBase.cs;$(ProductSource)/Gdterm.Tools/ISshRemoteSession.cs;$(ProductSource)/Gdterm.Tools/Models/*.cs;$(ProductSource)/Gdterm.Tools/Modules/*.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Terminal/LogonScriptEngine.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.KeePass/*.cs;$(ProductSource)/Gdterm.KeePass/Models/*.cs" />
     <InternalsVisibleTo Include="ZmodemSmoke" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalEndpoint.cs;$(ProductSource)/Gdterm.Terminal/SshSessionFactory.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Security/CommandGate.cs;$(ProductSource)/Gdterm.Security/InputSource.cs;$(ProductSource)/Gdterm.Security/DangerousCommandDetector.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Security/ISecurityManager.cs;$(ProductSource)/Gdterm.Security/SecurityManager.cs;$(ProductSource)/Gdterm.Security/MasterPasswordStore.cs;$(ProductSource)/Gdterm.Security/Models/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Logging/*.cs;$(ProductSource)/Gdterm.Logging/Models/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.UI/Services/DangerousCommandPrompt.Policy.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Core/**/*.cs" Exclude="$(ProductSource)/Gdterm.Core/Properties/**;$(ProductSource)/Gdterm.Core/obj/**;$(ProductSource)/Gdterm.Core/bin/**" />
     <Compile Include="$(ProductSource)/Gdterm.Tunnel/SshConnectionInfoFactory.cs;$(ProductSource)/Gdterm.Tunnel/SshHostKeyGuard.cs;$(ProductSource)/Gdterm.Tunnel/SshKeepAlive.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Tunnel/SshPrivateKeyValidator.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Tunnel/TunnelManager.cs;$(ProductSource)/Gdterm.Tunnel/ITunnelManager.cs;$(ProductSource)/Gdterm.Tunnel/Models/*.cs;$(ProductSource)/Gdterm.Tunnel/Exceptions/*.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Sftp/*.cs;$(ProductSource)/Gdterm.Sftp/Models/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalSession.cs;$(ProductSource)/Gdterm.Terminal/ITerminalSession.cs;$(ProductSource)/Gdterm.Terminal/XtermKeys.cs;$(ProductSource)/Gdterm.Terminal/TerminalInteraction.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/Models/*.cs;$(ProductSource)/Gdterm.Terminal/Diagnostics/*.cs;$(ProductSource)/Gdterm.Terminal/Transfer/*.cs;$(ProductSource)/Gdterm.Terminal/Rendering/Vt/*.cs" />
     <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/portable-sz.py" LogicalName="Gdterm.PortableSz" />
     <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/session-loader.py" LogicalName="Gdterm.SessionLoader" />
     <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/session-files.py" LogicalName="Gdterm.SessionFiles" />
     <PackageReference Include="SSH.NET" Version="2026.0.0" />
+    <PackageReference Include="KeePassLib.Standard" Version="2.57.1" />
+    <!-- Override the port's vulnerable transitive crypto versions for both runtimes. -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="8.0.2" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="8.0.5" />
     <PackageReference Include="System.IO.Ports" Version="8.0.0" />
     <PackageReference Include="VtNetCore" Version="1.0.30" />
   </ItemGroup>

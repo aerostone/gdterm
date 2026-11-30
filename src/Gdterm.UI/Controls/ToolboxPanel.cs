@@ -386,7 +386,7 @@ namespace Gdterm.UI.Controls
             _lblDescription.Text = tool.Description;
 
             // 如果工具有面板，显示面板
-            var panel = tool.CreatePanel();
+            var panel = Gdterm.UI.Tools.ToolPanelFactory.Create(tool);
             if (panel != null)
             {
                 panel.Dock = DockStyle.Fill;

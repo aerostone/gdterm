@@ -24,6 +24,21 @@ namespace Gdterm.UI.Controls
         private AntdUI.Button _unlockButton;
         private AntdUI.Label _messageLabel;
         private Panel _centerPanel;
+        private bool _unlocking;
+
+        public void SetUnlocking(bool busy)
+        {
+            _unlocking = busy;
+            _passwordBox.Enabled = !busy;
+            _unlockButton.Enabled = !busy;
+            _unlockButton.Text = busy ? L10n.T("解锁中...") : L10n.T("解锁");
+        }
+
+        public void ShowUnlockFailure()
+        {
+            _messageLabel.Text = L10n.T("密码错误或密码库文件损坏");
+            _messageLabel.ForeColor = GdtermColorTable.Danger;
+        }
 
         public LockOverlayControl(ISecurityManager securityManager)
         {
@@ -167,6 +182,7 @@ namespace Gdterm.UI.Controls
 
         private void OnUnlock()
         {
+            if (_unlocking) return;
             var password = _passwordBox.Text;
             if (string.IsNullOrEmpty(password))
             {
@@ -176,11 +192,11 @@ namespace Gdterm.UI.Controls
                 return;
             }
 
+            _messageLabel.Text = L10n.T("请输入主密码解锁");
+            _messageLabel.ForeColor = GdtermColorTable.Muted;
             if (_securityManager.Unlock(password))
             {
                 _passwordBox.Text = "";
-                _messageLabel.Text = L10n.T("请输入主密码解锁");
-                _messageLabel.ForeColor = Gdterm.UI.Diagnostics.GdtermColorTable.Muted;
             }
             else
             {

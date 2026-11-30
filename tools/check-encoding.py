@@ -53,12 +53,17 @@ def list_files(root):
     """优先用 git 跟踪清单；非 git 目录则回退为文件系统遍历。"""
     try:
         out = subprocess.run(
-            ["git", "-C", root, "ls-files", "-z"],
+            ["git", "-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z"],
             capture_output=True, check=True,
         ).stdout
         files = [p for p in out.decode("utf-8", "surrogateescape").split("\0") if p]
+        deleted = subprocess.run(
+            ["git", "-C", root, "ls-files", "--deleted", "-z"],
+            capture_output=True, check=True,
+        ).stdout.decode("utf-8", "surrogateescape").split("\0")
+        files = sorted(set(files) - set(deleted))
         if files:
-            return files, "git"
+            return files, "git (working tree)"
     except (OSError, subprocess.CalledProcessError):
         pass
 

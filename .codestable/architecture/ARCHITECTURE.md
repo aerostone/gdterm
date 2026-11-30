@@ -12,10 +12,10 @@ implements: []
 
 # gdterm 架构总入口
 
-> 状态：已回填（与 2026-07-25 代码现状对齐）  
+> 状态：已回填（2026-11-30 共享应用层增量更新）
 > 创建日期：2026-07-24  
 > 回填日期：2026-07-25  
-> 依据：`src/` 13 个 csproj（12 个生产项目 + `Gdterm.Tests`）、`Program.cs` 组合根、近期 audit 修复
+> 依据：`src/` 14 个 csproj（13 个生产项目 + `Gdterm.Tests`）、`Program.cs` 组合根、近期 audit 修复
 
 ## 1. 项目简介
 
@@ -81,11 +81,12 @@ gdterm 是 **Windows 绿色便携** 运维客户端，目标环境含 **Win7 / S
 | **Gdterm.Terminal** | 会话、渲染、多通道、健康、重连、宏 | `ITerminalSession`, `TerminalSessionFactory`, `MultiChannelManager`, `AutoReconnectWatchdog`, `LightweightRenderer` | Core, Tunnel（`SshConnectionInfoFactory` 在 Tunnel） |
 | **Gdterm.Sftp** | SFTP 传输与增强 | `ISftpService`, `SftpServiceFactory`, `SftpEnhancements` | Core, Tunnel |
 | **Gdterm.Rdp** | RDP ActiveX 封装 | `IRdpClient`, `RdpClient`, `RdpOptions` | Core, Tunnel |
-| **Gdterm.KeePass** | .kdbx、健康分析、RDP CredWrite | `IKeePassService`, `PasswordStrengthValidator` | Core, KeePassLib |
+| **Gdterm.KeePass** | .kdbx、健康分析（系统凭据操作已移入 UI/Platform） | `IKeePassService`, `PasswordStrengthValidator` | Core, KeePassLib |
 | **Gdterm.Logging** | 审计 JSONL、命令历史、脱敏 | `IAuditLogger`, `AuditLogger`, `CommandHistoryStore` | Core |
 | **Gdterm.Security** | 主密码、闲锁、危险命令、密文扫描；OTP 领域（生成 + 条目存储） | `ISecurityManager`, `DangerousCommandDetector`, `SecretScanner`, `Otp/*`（含 `IOtpStore`/`OtpStoreJson`） | Core |
 | **Gdterm.AI** | OpenAI 兼容对话/流式/多模型 | `IAiAssistantService`, `AiModelStore` | Core, Terminal |
-| **Gdterm.Tools** | 内置运维工具模块 | `IToolModule`, `IRemoteToolModule`, `ISshRemoteSession`, `ToolRegistry`, 5 个 Modules | Core（远程面经 `ISshRemoteSession`，不再直接暴露给 UI） |
+| **Gdterm.Tools** | 内置运维工具模块 | `IToolModule`, `IRemoteToolModule`, `ISshRemoteSession`, `ToolRegistry`, 6 个 Modules | Core（远程面经 `ISshRemoteSession`，不再直接暴露给 UI） |
+| **Gdterm.Application** | 凭据解析/构造、锁定副作用、登录脚本编排、Auto-Type 序列 | `CredentialResolver`, `SessionLockWorkflow`, `LogonScriptWorkflow`, `IRdpCredentialStore`, `AutoTypeSequence` | Core, Connections, KeePass 契约, Logging, Terminal 会话契约/引擎 |
 | **Gdterm.UI** | 壳、菜单、标签、对话框、诊断 | `Program`, `MainForm`, `TabContainerControl`, `TerminalControl`, `Services/*`, panels/forms | 全部库 |
 
 ### 3.1 组合根（`Program.cs`）
@@ -126,9 +127,8 @@ ConnectionTree 双击
 
 | 类型 | 职责 |
 |------|------|
-| `CredentialResolver` | 三档凭据解析 + SSH 私钥附件 |
 | `ProtocolTabOpener` | 按协议建造 `TabPage` + `TabSessionState`（SSH/RDP/Serial/Local/SFTP/分屏终端） |
-| `TabSessionLifecycle` | 登录脚本、健康监控/Watch、隧道最后用户关闭、Close 审计 |
+| `TabSessionLifecycle` | 登录脚本 UI 预审适配、健康监控/Watch、隧道最后用户关闭、Close 审计 |
 | `TabSessionState` / `OpenedTab` | 标签会话状态模型 |
 | `TabCloseService` | 关签编排 / 隧道最后用户 / RDP 清理 |
 | `TabReconnectService` | 重连后凭据回填 + 懒连接就绪轮询 |
@@ -150,7 +150,7 @@ ConnectionTree 双击
 | `ActiveSessionBridge` | 活动会话 → Toolbox 绑定；按规则 ConnectionId 查询当前 SSH 转发宿主 |
 | `AiCommandGateBinder` | AI Run-this → 危险命令确认 |
 | `ConnectionOpenCoordinator` | 双击打开/新建连接/SFTP + 最近记录 |
-| `LockStateCoordinator` | 锁屏遮罩 + KeePass 锁库/解锁 |
+| `LockStateCoordinator` | 锁屏 UI/线程适配，共用 SessionLockWorkflow；解锁成功才开放遮罩/会话 |
 | `AppShutdownCoordinator` | 窗体关闭有序释放 |
 | `MasterPasswordPrompt` | 敏感操作主密码再验证 |
 | `ConnectionImportExportUi` | 连接导入/导出文件对话框与 merge |
@@ -210,7 +210,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
   `TerminalCanvas` 将 VT 快照映射到像素，`TerminalView` 适配键鼠/剪贴板，
   `TerminalImeClient` 适配输入法组合文本。平台界面没有独立的 SSH/传输协议解析器。
 - 两种 UI 的具体键盘事件和表单挂接尚未全部收敛为完整共享工作区；不能因核心同源就推断所有操作已一致。
-  现代端尚无连接树、KeePass、锁定、SFTP 完整页面、本地 PTY、RDP，以及终端图像绘制。
+  现代端已具备连接树和多标签；尚无 KeePass、锁定、SFTP 完整页面、本地 PTY、RDP，以及终端图像绘制。
 - 现代端可写根由 `--data-dir` 指定，默认 LocalApplicationData/gdterm；
   系统 known_hosts 仅读。旧便携产品的数据布局不变，现代端不迁移或保存登录密码。
 - `tools/zmodem-smoke` 引用 Shared，运行原测试和实际多跳传输；
@@ -224,7 +224,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 |----|------|------|
 | D1 | .NET 4.6.2 + WinForms，非 .NET Core/WPF | Win7/2008；GDI 低配友好 |
 | D2 | 手写 JSON，禁止 Newtonsoft/STJ | 绿色依赖面最小 |
-| D3 | 库内置模块 `IToolModule`，非插件加载 | 无反射插件攻击面；Win7 简单。已知债（2026-08-25 审计 F11）：`IToolModule.CreatePanel()` 返回 WinForms `Control`，Gdterm.Tools 反向耦合 UI 技术栈；扫描中心已插件化（ScanPluginStore），工具箱仍内置 |
+| D3 | 库内置模块 `IToolModule`，非插件加载 | 无反射插件攻击面；Win7 简单。2026-11-30 已移除 `IToolModule.CreatePanel()`，六个面板归 UI/Tools；扫描中心已插件化（ScanPluginStore），工具箱仍内置 |
 | D4 | 手动 hop 链，非自动 ProxyJump 魔法 | 运维显式可控 |
 | D5 | 终端渲染可替换（`IRenderer`），UI 当前钉死 LightweightRenderer | 内存优先；专业库可后换 |
 | D6 | 审计与崩溃双通道 | `IAuditLogger` 业务事件；`CrashLog` 保证早期/晚期也能写 |
@@ -336,4 +336,35 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 `ConnectionWorkspace` 编排原存储/导入器的编辑保留与合并去重；数据事实源仍是 ConnectionStoreJson。
 编辑只修改名称/地址/端口/用户/分组，保留已有高级配置。导入先完整验证后合并，冲突 ID 不覆盖；
 去重使用同一个序列化器的完整非 ID 数据并排序元数据键，避免不同跳板/终端设置被误删。导出先写独立副本再替换目标，现代端解析文件和目录链接，拒绝覆盖当前连接库。工作区补显示无分组条目，
-经典 GetGroupTree 原行为保持不变。自动跳板、KeePass、锁定与 SFTP UI 尚未迁移，不归入本批完成状态。
+经典 GetGroupTree 原行为保持不变。后续安全工作区已接入自动跳板、KeePass、锁定及 SFTP UI，见下节。
+
+## 共享应用与 Windows 能力隔离（2026-11-30）
+
+- 经典组合：`Program` → `UiDependencies` → `MainForm`/`TabContainerControl` → `Gdterm.ApplicationServices` → 原业务模块。
+  `Gdterm.Application.csproj` 为 net462；`Gdterm.Shared.csproj` 链接同源 `.cs`，没有复制第二套业务实现。
+- `CredentialResolver` 从 UI/Services 移至 Application，保持显式凭据→分组继承→智能匹配及跳板预解析；
+  临时密码/私钥读取共用 `CreateRuntimeCredential`。现代端通过 WorkspaceSecurity 消费同一凭据解析、临时凭据及密码库。
+- `SessionLockWorkflow` 通过 `ISessionLockActions` 清缓存/暂停/恢复/重武装，revision 使重锁后的旧解锁失效；
+  `LockStateCoordinator` 保管遮罩、重复提交与线程调度。成功前不恢复启动会话，关闭时使待完成请求失效。
+- `LogonScriptWorkflow` 执行匹配连接的启用脚本，批量预审与执行共用同一快照；
+  `TabSessionLifecycle` 与 `SshPane` 分别提供确认 UI 和宿主授权回调。`LogonScriptEngine` 每步检查连接/授权，
+  锁屏、关闭或断线后不继续发送剩余步骤。现代脚本从 `config/logon-scripts.json` 读取，尚无编辑页面。
+- `IToolModule` 仅保管业务配置和生命周期；六个面板与 `ToolPanelHelper` 归 `Gdterm.UI/Tools`，
+  `ToolboxPanel` 使用 `ToolPanelFactory`。`NetworkDiagnosticsTool.RunAsync` 管单任务子进程、输出和取消。
+- `KeePassService` 不再引用 Forms 或 advapi32。`Program` 创建单一 `WindowsRdpCredentialStore`，
+  经 ProtocolTabOpener、TabCloseService、AppShutdownCoordinator 和退出钩子注入/清理；
+  `WindowsAutoType` 负责系统按键，共享 `AutoTypeSequence` 只解释模板并转义秘密。
+- `tools/check-layer-boundaries.py --self-test` 对九个业务模块检查直接 UI/凭据 API 依赖，并有反例夹具，
+  在经典与现代 CI 中执行。它不扫描经典 Terminal 的全部平台实现，也不是传递依赖证明；
+  Terminal 的 GDI/本地终端、RDP 及未来 Unix PTY 仍属于平台适配切片。现代锁屏/凭据库 UI 已接入；平台真机矩阵仍待验。
+
+决定留痕：同源应用规则负责流程，具体界面和 OS API 归宿主；不为复用逻辑把 WinForms 类型塞回业务契约，
+也不因接口进入现代编译就宣称对应现代页面已交付。验收用共享契约、分程序集 net462 编译和真实 SSH 窗口分别举证。
+
+## 现代安全与文件工作区（2026-11-30）
+
+`Workspace/Security/WorkspaceSecurity.cs` 组合共享 SecurityManager、SessionLockWorkflow、CredentialResolver 与 KeePassService。共享 MasterPasswordStore 统一主密码 ini/旧 json；损坏配置不触发重新初始化。LockScreen 仅负责输入与遮罩，CredentialsWindow/CredentialEditor 负责表单，连接只存凭据引用。锁定撤销传输、禁用终端输入与脚本并关闭敏感窗口；重开保留原 SSH 会话。
+
+经典端仍使用 KeePassLib 2.30；现代 Gdterm.Shared 编译同一 KeePassService，运行时依赖为 KeePassLib.Standard 2.57.1，固定导出 KDBX 3.1。CRUD 落盘失败恢复内存，库读写与锁定串行。该第三方库自定义图标支持间接带入 System.Drawing.Common，直接业务边界检查不能推导传递依赖图没有 Drawing。源码/许可钉住并随包提供。Windows CI 用两个独立运行时进程执行新旧库双向读取和更新，本地格式/往返断言不代替该证据。
+
+`Workspace/Files/SftpWindow.cs` 适配原 SftpService、同步规划器和路径检查；SSH/SFTP 使用原 TunnelManager 解析已有自动跳板，凭据仍由共享 resolver 提供。SFTP 连接配置目标，终端手动多跳文件操作走原当前会话协议，两种远端落点不混同。Unix PTY、RDP 与工具/设置等尚未迁移能力继续沿平台路线实施。

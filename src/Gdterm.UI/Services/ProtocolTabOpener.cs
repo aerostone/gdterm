@@ -1,3 +1,4 @@
+using Gdterm.ApplicationServices;
 using System;
 using System.Windows.Forms;
 using Gdterm.Core;
@@ -48,6 +49,7 @@ namespace Gdterm.UI.Services
         private readonly DangerousCommandDetector _dangerousDetector;
         private readonly CommandGate _gate;
         private readonly CredentialResolver _credentialResolver;
+        private readonly IRdpCredentialStore _rdpCredentials;
 
         /// <summary>
         /// 终端连接成功后回调：参数为 (page, terminal, config)。
@@ -70,7 +72,8 @@ namespace Gdterm.UI.Services
             IKeePassService keepassService,
             DangerousCommandDetector dangerousDetector,
             CredentialResolver credentialResolver,
-            CommandGate commandGate = null)
+            CommandGate commandGate = null,
+            IRdpCredentialStore rdpCredentials = null)
         {
             _tunnelManager = tunnelManager;
             _terminalFactory = terminalFactory;
@@ -82,6 +85,7 @@ namespace Gdterm.UI.Services
             // 共享闸门：会话级豁免跨标签页生效；没传就按检测器自建
             _gate = commandGate ?? (dangerousDetector != null ? new CommandGate(dangerousDetector) : null);
             _credentialResolver = credentialResolver;
+            _rdpCredentials = rdpCredentials;
         }
 
         public CredentialPayload ResolveCredential(ConnectionConfig config)
@@ -251,7 +255,7 @@ namespace Gdterm.UI.Services
             {
                 try
                 {
-                    _keepassService?.InjectRdpCredential(
+                    _rdpCredentials?.InjectRdpCredential(
                         connectConfig.Host, credential.Username, credential.Password);
                 }
                 catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("ProtocolTabOpener", exSwallowed); } catch { } }
