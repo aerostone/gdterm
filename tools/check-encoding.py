@@ -33,7 +33,7 @@ BINARY_EXT = {
 }
 
 # BOM 允许的前缀：第三方源码与随包二进制目录
-ALLOW_BOM_PREFIX = ("third_party/", "lib/", "vendor/")
+ALLOW_BOM_PREFIX = ("third_party/", "lib/", "vendor/", "licenses/third-party/")
 
 
 def bom_allowed(rel):
