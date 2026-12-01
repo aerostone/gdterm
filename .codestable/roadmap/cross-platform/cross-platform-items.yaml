@@ -81,3 +81,10 @@ items:
     status: done
     feature: 2026-12-01-desktop-terminal-macro-parity
     minimal_loop: false
+
+  - slug: desktop-terminal-images
+    description: 现代终端消费同源 Sixel/Kitty 图像事件并绘制和释放位图
+    depends_on: [shared-ssh-desktop]
+    status: in-progress
+    feature: 2026-12-02-desktop-terminal-images
+    minimal_loop: false

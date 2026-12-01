@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Input;
 using Gdterm.Core;
 using Gdterm.Core.Security;
 using Gdterm.Tunnel;
@@ -114,7 +115,65 @@ internal sealed class TerminalShowcaseWindow : Window
         engine.Feed("\u001b[38;5;214m256-color palette\u001b[0m\r\n");
         // Reference marker at column 6; the next line must put its cursor directly below it.
         engine.Feed("      \u001b[48;2;17;211;103m \u001b[0m\r\n中A😀B\u001b[2 q");
-        Content = new Border { Padding = new Thickness(12), Child =
-            new TerminalCanvas(engine) };
+        var canvas = new TerminalCanvas(engine);
+        Closed += (_, _) => { canvas.Dispose(); engine.Dispose(); };
+        Content = new Border { Padding = new Thickness(12), Child = canvas };
+        KeyDown += async (_, e) =>
+        {
+            // Deterministic renderer fixture. These keys exist only in --ui-smoke.
+            switch (e.Key)
+            {
+                case Key.F1:
+                    await System.Threading.Tasks.Task.Run(() =>
+                    {
+                        engine.FullReset(); engine.Feed("\u001b[?25l\u001b[6;6H");
+                        FeedPixel(engine, 101, 13, 151, 243);
+                        engine.Feed("\u001b[6;16H");
+                        byte[] png = {137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,2,0,0,0,2,8,6,0,0,0,114,182,13,36,0,0,0,17,73,68,65,84,120,156,99,120,109,124,244,63,8,51,192,24,0,102,62,11,137,120,202,13,138,0,0,0,0,73,69,78,68,174,66,96,130};
+                        engine.Feed("\u001b_Ga=T,f=100,i=102,c=4,r=2;" + Convert.ToBase64String(png) + "\u001b\\");
+                        engine.Feed("\u001b[6;26H");
+                        engine.Feed("\u001bPq#1;2;20;80;20!24~\u001b\\");
+                        engine.Feed("\u001b[6;36H"); FeedPixel(engine, 103, 240, 80, 160, alpha: 128);
+                    });
+                    break;
+                case Key.F2:
+                    engine.Feed("\u001b[" + engine.Rows + ";1H\r\n\r\n"); break;
+                case Key.F3: engine.ScrollViewport(-2); break;
+                case Key.F4:
+                    engine.Feed("\u001b[6;6H"); FeedPixel(engine, 101, 241, 133, 19); break;
+                case Key.F5: engine.Feed("\u001b_Ga=d,i=101;\u001b\\"); break;
+                case Key.F6: engine.Feed("\u001b_Ga=d;\u001b\\"); break;
+                case Key.F7:
+                    engine.Feed("\u001b_Ga=T,f=100,i=110;AQID\u001b\\");
+                    engine.Feed("\u001b[6;6H"); FeedPixel(engine, 111, 13, 151, 243); break;
+                case Key.F8:
+                    canvas.ClearImages();
+                    for (int i = 0; i < 25; i++)
+                    {
+                        engine.Feed("\u001b[6;" + (i + 1) + "H");
+                        if (i == 0) FeedPixel(engine, 200, 13, 151, 243, 1, 1);
+                        else FeedPixel(engine, 200 + i, 235, 51, 197, 1, 1);
+                    }
+                    break;
+                case Key.F9:
+                    engine.Feed("\u001b[6;25H");
+                    for (int i = 0; i < 30; i++) FeedPixel(engine, 224, 241, 133, 19, 1, 1);
+                    break;
+                case Key.F10:
+                    // Events queued before a playback reset must not resurrect stale images.
+                    System.Threading.Tasks.Task.Run(() => FeedPixel(engine, 300, 13, 151, 243)).GetAwaiter().GetResult();
+                    canvas.ClearImages(); engine.FullReset(); engine.Feed("\u001b[?25l"); break;
+                case Key.F11:
+                    canvas.Dispose();
+                    await System.Threading.Tasks.Task.Run(() => FeedPixel(engine, 301, 13, 151, 243)); break;
+                default: return;
+            }
+            canvas.InvalidateVisual(); e.Handled = true;
+        };
     }
+
+    private static void FeedPixel(Gdterm.Terminal.Rendering.Vt.VtTerminalEngine engine, int id, byte red, byte green, byte blue,
+        int columns = 4, int rows = 2, byte alpha = 255) =>
+        engine.Feed("\u001b_Ga=T,f=32,s=1,v=1,i=" + id + ",c=" + columns + ",r=" + rows + ";" +
+            Convert.ToBase64String(new byte[] { red, green, blue, alpha }) + "\u001b\\");
 }

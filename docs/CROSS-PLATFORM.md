@@ -11,7 +11,7 @@ Win7、Win10/11 的经典入口仍是 `gdterm.sln`（net462 / WinForms / AntdUI�
 | SSH 认证和会话 | SshSessionFactory、TerminalSession、SshConnectionInfoFactory | 主机、端口、用户名、密码/私钥及口令；支持在终端手动继续 SSH 跳转 |
 | Telnet / 串口 | DeviceSessionFactory、TelnetSession、SerialSession、SerialConfig | 新建编辑、同源 VT 输入/缓冲、断开与重新连接、串口 Break；Telnet 支持已有 SSH 跳板 |
 | 主机密钥 | SshHostKeyGuard、KnownHostsStore、HostKeyVerifier | 拒绝、仅本次信任、信任并保存；已变更密钥展示旧指纹 |
-| 终端模型 | VtTerminalEngine、XtermKeys、TerminalProfile、TerminalSelection、TerminalPasteContent | ANSI/真彩/256 色、宽字符列、光标、选区、剪贴板、滚轮、鼠标上报；平台渲染单独适配 |
+| 终端模型 | VtTerminalEngine、XtermKeys、TerminalProfile、TerminalSelection、TerminalPasteContent | ANSI/真彩/256 色、宽字符列、光标、选区、剪贴板、滚轮、鼠标上报和现有 Sixel/Kitty 图像子集；平台渲染单独适配 |
 | 危险命令 | CommandGate、DangerousCommandPrompt.Policy | 两个界面共用检测、审计、豁免和拒绝策略；确认次数来自同一决策 |
 | 当前会话传输 | SessionFileTransfer、PortableDownloadCommand、ZMODEM 和原 Python 资源 | 选择本机文件上传、选择目录接收远端文件/目录、免安装单文件下载、sz/rz 请求与取消 |
 | 连接工作区 | ConnectionStoreJson、ExternalFormatImporter、ConnectionWorkspace、ConnectionHostProtection | 分组树/搜索、新建编辑删除、原生和 Xshell/MobaXterm/WindTerm 导入、去重合并、导出；同格式重开回读 |
@@ -82,7 +82,7 @@ bash tools/csc-check.sh
 原生验证运行真实 Avalonia 窗口，通过 X11 键盘事件操作连接表单、树、原生导入导出选择器和标签。
 验证新增/编辑/删除的确认与取消、重启回读、导入预览和导出文件，双 SSH 会话独立执行命令；
 还验证主机密钥拒绝后再信任、危险确认取消后恢复输入、已保存连接的自动登录脚本真实执行，凭据库私钥登录、锁定输入拦截和会话恢复、SFTP 文件字节往返及改名/权限/建目录/删除确认，以及正常关闭。隔离 sshd、临时密钥和测试文件会清理。
-像素断言检查真彩、256 色和 `中A😀B` 后的块光标位置；只有所有断言成功才输出 `result.json`。
+像素断言检查真彩、256 色和 `中A😀B` 后的块光标位置，以及后台输出产生的 Sixel、Kitty RGBA/PNG、透明像素、滚动/回看、替换、删除、有界缓存和画布重置/释放；只有所有断言成功才输出 `result.json`。
 JSON 含测试构建 SHA256，截图和日志保留在证据目录。
 这不是对所有字体、全部 Unicode 组合、所有终端应用的视觉保证。
 
@@ -101,7 +101,7 @@ Linux 任务另跑原生窗口和多跳传输。提交 8b63868 的五个 CI 任�
 
 现代端已接入连接树、多标签、凭据管理、SFTP 和锁屏；终端设置、登录脚本、工具、宏管理、文本日志与终端输出录制也已接入。日志录制批次已通过76d2a01的三平台CI、Windows界面矩阵及Linux完整原生回归。
 Unix/Windows 现代本地 PTY 已接入并通过 Linux 原生测试；RDP、其余系统集成、安装/签名/升级继续由平台适配里程碑处理。
-高级路由及目录/sudo/命令输出传输表单已接入；Sixel/Kitty 图像绘制等尚未接入现代界面；
+高级路由及目录/sudo/命令输出传输表单、现有 Sixel/Kitty 图像绘制已接入现代界面；
 共享核心已支持的能力不等于界面入口已经齐全。
 路线图见 `.codestable/roadmap/cross-platform/`。
 

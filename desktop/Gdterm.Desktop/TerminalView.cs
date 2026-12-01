@@ -278,5 +278,5 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         e.Handled = true; InvalidateVisual(); await Task.CompletedTask;
     }
     private void HidePointer() { if (profile.HideMousePointerWhileTyping) Cursor = new Cursor(StandardCursorType.None); }
-    public void Dispose() { disposed = true; Macros.Dispose(); timer.Stop(); session.OutputReceived -= Output; session.Disconnected -= CaptureDisconnected; Capture.Dispose(); Engine.Dispose(); }
+    public override void Dispose() { disposed = true; Macros.Dispose(); timer.Stop(); session.OutputReceived -= Output; session.Disconnected -= CaptureDisconnected; Capture.Dispose(); base.Dispose(); Engine.Dispose(); }
 }

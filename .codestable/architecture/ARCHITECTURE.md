@@ -210,7 +210,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
   `TerminalCanvas` 将 VT 快照映射到像素，`TerminalView` 适配键鼠/剪贴板，
   `TerminalImeClient` 适配输入法组合文本。平台界面没有独立的 SSH/传输协议解析器。
 - 两种 UI 的具体键盘事件和表单挂接尚未全部收敛为完整共享工作区；不能因核心同源就推断所有操作已一致。
-  现代端已具备连接树和多标签；KeePass、锁定、SFTP 及本地 PTY 已接入并在下文记录；RDP 和终端图像绘制仍未接入。
+  现代端已具备连接树和多标签；KeePass、锁定、SFTP、本地 PTY 及终端图像绘制已接入并在下文记录；RDP 仍未接入。
 - 现代端可写根由 `--data-dir` 指定，默认 LocalApplicationData/gdterm；
   系统 known_hosts 仅读。旧便携产品的数据布局不变，现代端不迁移或保存登录密码。
 - `tools/zmodem-smoke` 引用 Shared，运行原测试和实际多跳传输；
@@ -441,3 +441,9 @@ ConnectionStoreJson实例接收动态主密码提供者，真正保存代理pass
 `SessionPlayback` 只接收本地输出和reset回调，不引用ITerminalSession。WinForms SessionRecordingsForm与Avalonia录制中心用Stopwatch实际耗时推进相同时间轴，暂停保持进度、seek从头重建VT，仅喂Output帧。现代播放舞台固定录制初始网格且不订阅SendToHost，终端查询和输入审计帧都不能访问真实主机。GTR1没有动态尺寸帧，不将该回放描述为完整像素录像。
 
 可复用约束：录制启停必须在确认后重验原会话；同一秒连续记录不能覆盖文件；SSH输出事件是分块数据而非行；回放与宏执行的发送边界应由类型和挂接保证。原生recordings专项保存实际文件、窗口截图和像素状态，覆盖文件往返、锁定收尾及本地输入隔离。
+
+### 现代终端图像绘制（2026-12-02）
+
+`TerminalCanvas` 消费与经典 `CellGdiRenderer` 相同的 `VtTerminalEngine.ImageReceived/ImageDeleted`；Sixel/Kitty 的解析、RGBA 像素和放置位置仍归共享 VT，Avalonia 宿主只负责 PNG/像素到位图的转换和绘制。图像在文字之上，按 `AbsoluteRow - ViewportTopRow`、列、格数和像素偏移定位；当前沿用经典的接收顺序与既有删除事件语义，不扩大协议支持子集。
+
+位图表仅在 UI 线程操作，RGBA 使用 Avalonia 的复制型构造，不保留传输缓冲或 GDI 对象。PNG 在平台解码前校验签名、IHDR 和最大 4096×4096 尺寸；无效数据记录诊断并跳过。缓存保留最多 24 项且最多 64 MiB 解码像素；同一非零图像/放置被替换或被删除、淘汰、关闭时释放。回放 seek 清空画布并推进事件代次，旧队列不能把上次播放的图像放回新舞台；切换和关闭录制也释放画布。SSH、本地PTY、Telnet和串口使用同一个现代画布。

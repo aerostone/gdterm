@@ -144,7 +144,7 @@ internal sealed class RecordingsWindow : Window
     }
     private void ClearStage()
     {
-        playback?.Pause(); playback = null; loaded = null; canvas = null;
+        playback?.Pause(); playback = null; loaded = null; canvas?.Dispose(); canvas = null;
         engine?.Dispose(); engine = null; stage.Content = null; UpdatePlayback();
     }
     private async Task LoadSelected()
@@ -171,7 +171,7 @@ internal sealed class RecordingsWindow : Window
         canvas = new TerminalCanvas(engine) { AutoResizeGrid = false };
         canvas.Width = recording.Header.Columns * canvas.CellWidth; canvas.Height = recording.Header.Rows * canvas.CellHeight;
         stage.Content = new ScrollViewer { Content = canvas, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
-        playback = new SessionPlayback(recording, bytes => engine.Feed(bytes), () => engine.FullReset()) { Speed = SelectedSpeed };
+        playback = new SessionPlayback(recording, bytes => engine.Feed(bytes), () => { canvas.ClearImages(); engine.FullReset(); }) { Speed = SelectedSpeed };
         playback.Seek(0); UpdatePlayback();
         status.Text = System.IO.Path.GetFileName(item.Path) + " · " + recording.Header.Columns + "×" + recording.Header.Rows + " · " + recording.Frames.Count
             + (recording.SkippedLines > 0 ? " · " + L10n.Tf("已跳过 {0} 个损坏帧", recording.SkippedLines) : "");

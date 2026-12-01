@@ -269,6 +269,65 @@ def capture_renderer(evidence, home):
         window, _ = wait_window("VT rendering smoke")
         xdo = Xdo()
         try:
+            xdo.focus(window)
+            colors = {"rgba": (13, 151, 243), "png": (235, 51, 197), "sixel": (51, 204, 51),
+                      "replacement": (241, 133, 19), "alpha": (120, 40, 80)}
+            def image_frame(name, expected):
+                path = evidence / ("terminal-images-" + name + ".png")
+                deadline = time.monotonic() + 8
+                while True:
+                    subprocess.run(["import", "-window", str(window), str(path)], check=True, timeout=10)
+                    with Image.open(path).convert("RGB") as frame:
+                        points = {key: [(x, y) for y in range(frame.height) for x in range(frame.width)
+                                        if frame.getpixel((x, y)) == color] for key, color in colors.items()}
+                    counts = {key: len(value) for key, value in points.items()}
+                    if all((counts[key] >= 100 if visible else counts[key] == 0) for key, visible in expected.items()):
+                        return counts, {key: [min(y for _, y in value), max(y for _, y in value)] for key, value in points.items() if value}
+                    if time.monotonic() >= deadline:
+                        raise AssertionError("Terminal image pixels did not reach %s: actual=%s expected=%s" % (name, counts, expected))
+                    time.sleep(.15)
+            xdo.key(window, "F1")
+            initial, bounds = image_frame("formats", {"rgba": True, "png": True, "sixel": True, "alpha": True})
+            xdo.key(window, "F2")
+            _, scrolled = image_frame("scrolled", {"rgba": True, "png": True, "sixel": True})
+            # Wait for the actual pixel location to change, not merely for a new capture.
+            deadline = time.monotonic() + 5
+            while scrolled["rgba"] == bounds["rgba"] and time.monotonic() < deadline:
+                time.sleep(.1); _, scrolled = image_frame("scrolled", {"rgba": True, "png": True, "sixel": True})
+            displacement = bounds["rgba"][0] - scrolled["rgba"][0]
+            if abs(displacement - 2 * marker_height) > 2:
+                raise AssertionError("Image did not scroll by two terminal cells: " + str(displacement))
+            xdo.key(window, "F3")
+            deadline = time.monotonic() + 5
+            while True:
+                _, restored = image_frame("restored", {"rgba": True, "png": True, "sixel": True})
+                if restored == bounds: break
+                if time.monotonic() >= deadline: raise AssertionError("Viewport history did not restore the image position")
+                time.sleep(.1)
+            xdo.key(window, "F4")
+            image_frame("replaced", {"rgba": False, "replacement": True, "png": True, "sixel": True})
+            xdo.key(window, "F5")
+            image_frame("delete-id", {"replacement": False, "png": True, "sixel": True})
+            xdo.key(window, "F6")
+            image_frame("delete-all", {key: False for key in colors})
+            xdo.key(window, "F7")
+            image_frame("invalid-png-recovery", {"rgba": True, "png": False, "sixel": False})
+            xdo.key(window, "F8")
+            capped, _ = image_frame("cache-cap", {"rgba": False, "png": True})
+            xdo.key(window, "F9")
+            repeated, _ = image_frame("repeat-placement", {"rgba": False, "png": True, "replacement": True})
+            # Replacing the last placement many times must preserve the other 23 images.
+            if not .90 < repeated["png"] / capped["png"] < .99:
+                raise AssertionError("Repeated placement evicted unrelated images: " + str((capped, repeated)))
+            xdo.key(window, "F10")
+            image_frame("reset", {key: False for key in colors})
+            xdo.key(window, "F11")
+            image_frame("disposed", {key: False for key in colors})
+            result["terminal_images"] = {"format_pixels": initial, "scroll_displacement": displacement,
+                                         "viewport_restore": True, "replacement": True, "delete_id": True,
+                                         "delete_all": True, "invalid_png_recovery": True, "background_output": True,
+                                         "cache_cap_pixels": capped, "repeat_placement_pixels": repeated,
+                                         "playback_reset": True, "disposed_output_ignored": True}
             xdo.close_window(window)
         finally:
             xdo.close()
