@@ -96,6 +96,23 @@ namespace Gdterm.Tests.Connections
                 catch (ArgumentException) { rejected = true; }
                 Assert.True(rejected, "locked or malformed host rejected");
                 Assert.Equal(1, store.LoadAll().Count, "invalid batch leaves store unchanged");
+                var serial = workspace.SaveDevice(new ConnectionConfig { Name = "serial", Protocol = ProtocolType.Serial, Serial = new SerialConfig { PortName = "COM3", DtrEnable = true, NewLine = "\n" } });
+                serial.Metadata = new Dictionary<string, string> { { "notes", "keep" } }; serial.CredentialRefId = "keep-ref"; store.Update(serial);
+                var serialEdit = new ConnectionConfig { Id = serial.Id, Name = "changed", Protocol = ProtocolType.Serial, Serial = serial.Serial };
+                workspace.SaveDevice(serialEdit);
+                var serialReload = store.GetById(serial.Id);
+                Assert.True(serialReload.Metadata["notes"] == "keep" && serialReload.CredentialRefId == "keep-ref" && serialReload.Serial.DtrEnable && serialReload.Serial.NewLine == "\n", "device editing preserves unrelated configuration and complete serial settings");
+                string beforeDevice = File.ReadAllText(Path.Combine(root, "connections.json"));
+                bool invalidDevice = false;
+                try { serialEdit.Serial.DataBits = 3; workspace.SaveDevice(serialEdit); } catch (ArgumentException) { invalidDevice = true; }
+                Assert.True(invalidDevice && File.ReadAllText(Path.Combine(root, "connections.json")) == beforeDevice, "invalid serial edit cannot change persisted data");
+                invalidDevice = false;
+                try { workspace.SaveDevice(new ConnectionConfig { Id = saved.Id, Name = "wrong protocol", Protocol = ProtocolType.Telnet, Host = "localhost", Port = 23 }); } catch (ArgumentException) { invalidDevice = true; }
+                Assert.True(invalidDevice, "device editor cannot change an SSH protocol");
+                workspace.Delete(serial.Id);
+                var telnet = workspace.SaveDevice(new ConnectionConfig { Name = "telnet", Protocol = ProtocolType.Telnet, Host = "localhost", Port = 23 });
+                Assert.True(store.GetById(telnet.Id).Protocol == ProtocolType.Telnet, "shared workspace creates Telnet configuration");
+                workspace.Delete(telnet.Id);
                 var ungrouped = workspace.SaveSsh(new ConnectionConfig { Name = "ungrouped", Host = "root.test", Port = 22 });
                 Assert.True(workspace.GetGroupTree().Count == 2 && workspace.GetGroupTree()[1].Connections.Count == 1,
                     "workspace includes ungrouped rows without changing classic tree contract");

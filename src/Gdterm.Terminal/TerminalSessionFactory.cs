@@ -15,12 +15,12 @@ namespace Gdterm.Terminal
 
         public ITerminalSession CreateSerial()
         {
-            return new SerialSession();
+            return (SerialSession)DeviceSessionFactory.Create(Gdterm.Core.Enums.ProtocolType.Serial);
         }
 
         public ITerminalSession CreateTelnet()
         {
-            return new TelnetSession();
+            return DeviceSessionFactory.Create(Gdterm.Core.Enums.ProtocolType.Telnet);
         }
 
         public ITerminalSession CreateLocal(string shellPath = null, string workingDirectory = null)
@@ -31,7 +31,7 @@ namespace Gdterm.Terminal
         /// <summary>兼容旧静态调用</summary>
         public static SerialSession CreateSerialStatic()
         {
-            return new SerialSession();
+            return (SerialSession)DeviceSessionFactory.Create(Gdterm.Core.Enums.ProtocolType.Serial);
         }
 
         /// <summary>兼容旧静态调用</summary>

@@ -9,6 +9,7 @@ Win7、Win10/11 的经典入口仍是 `gdterm.sln`（net462 / WinForms / AntdUI�
 | 能力 | 共用实现 | 现代端现状 |
 | --- | --- | --- |
 | SSH 认证和会话 | SshSessionFactory、TerminalSession、SshConnectionInfoFactory | 主机、端口、用户名、密码/私钥及口令；支持在终端手动继续 SSH 跳转 |
+| Telnet / 串口 | DeviceSessionFactory、TelnetSession、SerialSession、SerialConfig | 新建编辑、同源 VT 输入/缓冲、断开与重新连接、串口 Break；Telnet 支持已有 SSH 跳板 |
 | 主机密钥 | SshHostKeyGuard、KnownHostsStore、HostKeyVerifier | 拒绝、仅本次信任、信任并保存；已变更密钥展示旧指纹 |
 | 终端模型 | VtTerminalEngine、XtermKeys、TerminalProfile、TerminalSelection、TerminalPasteContent | ANSI/真彩/256 色、宽字符列、光标、选区、剪贴板、滚轮、鼠标上报；平台渲染单独适配 |
 | 危险命令 | CommandGate、DangerousCommandPrompt.Policy | 两个界面共用检测、审计、豁免和拒绝策略；确认次数来自同一决策 |
@@ -114,7 +115,7 @@ macOS 文件传输只豁免实际指向对应 `/private` 目录的系统 `/var`�
 经典 gdh1、明文及使用当前主密码保护的旧 gdh2 字段均可读取；损坏或主密码不匹配时拒绝编辑/连接并保留原值。
 SSH/SFTP 已通过原 TunnelManager 消费已有自动跳板配置；连接编辑中的 SSH 路由窗口可增删排序跳板并选择已保存凭据，也可设置 HTTP/SOCKS 代理；终端内仍可手动跳转。
 导入先预览再合并，同 ID 不覆盖，完整配置相同的重复项跳过；元数据键顺序不影响去重，不同高级设置会保留。
-非 SSH 配置可以存储、导出，但暂不由现代端打开。导出文件包含连接地址等配置，需自行保管。
+Telnet 和串口配置可在现代端创建、编辑并打开；其他非 SSH 协议仍可存储、导出。导出文件包含连接地址等配置，需自行保管。
 导出不包含代理密码，不会覆盖当前连接库；现代端同时检查文件和目录的符号链接别名，已有导出文件通过临时副本替换。
 
 快捷键：Ctrl+Shift+N 新建、Ctrl+Shift+T 快速连接、Ctrl+Shift+F 搜索、
@@ -186,6 +187,18 @@ xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suit
 ```
 
 PTY 契约检查真实 tty、尺寸变化、Ctrl+C、跨读取块中文/Emoji、普通换行、最后输出与退出码、忽略 SIGHUP 的进程清理及缺失 shell 拒绝。Windows/macOS 的该契约由 CI 执行，不能代替目标系统的界面/输入法真机验收。
+
+## Telnet 和串口设备
+
+工具栏“新建设备连接”提供 Telnet / 串口选项，已有连接在树中按 F2 编辑、Enter 打开。已有连接的协议固定，避免把协议切换误当成字段编辑。Telnet 默认 23 端口，认证仍由远端提示完成；凭据选择用于既有 SSH 路由，不会自动向明文终端发送密码。配置了代理但没有 SSH 跳板时明确拒绝直连。
+
+串口保存端口、波特率、数据位、停止位、校验、流控、超时、DTR/RTS 和换行配置。设备页复用共享 VT 引擎、终端设置、命令闸门、缓冲搜索/导出；断开后可重新连接，串口可显式发送 Break。锁定时断开设备并释放端口，解锁后需重新连接。
+
+```sh
+xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suite devices --evidence-dir /tmp/gdterm-devices
+```
+
+共享契约使用真实 TCP 验证 Telnet 分包、协商、中文和 IAC 转义；Linux 串口使用 Unix PTY 验证双向字节传输。原生套件检查表单提交/取消和设备输入。PTY 结果不代表物理串口硬件、驱动或 Win/macOS 真机已完成验收。
 
 
 ## 修改主密码

@@ -60,6 +60,7 @@ namespace Gdterm.Tests.Connections
                 added.Serial = new SerialConfig
                 {
                     PortName = "COM3",
+                    ReadTimeout = 1234, WriteTimeout = 2345, DtrEnable = true, RtsEnable = true, NewLine = "\n",
                     BaudRate = 115200,
                     DataBits = 8,
                     StopBits = System.IO.Ports.StopBits.One,
@@ -77,6 +78,8 @@ namespace Gdterm.Tests.Connections
                 Assert.Equal("32", reloaded.Metadata["rdp_colordepth"], "metadata value round-trip");
                 Assert.True(reloaded.Serial != null && reloaded.Serial.PortName == "COM3"
                     && reloaded.Serial.BaudRate == 115200, "serial config survives save/load");
+
+                Assert.True(reloaded.Serial.ReadTimeout == 1234 && reloaded.Serial.WriteTimeout == 2345 && reloaded.Serial.DtrEnable && reloaded.Serial.RtsEnable && reloaded.Serial.NewLine == "\n", "all serial options survive disk roundtrip");
 
                 Assert.Equal(2, reloaded.JumpChain.Hops.Count, "all jump hops survive disk round-trip");
                 Assert.Equal("hop-key", reloaded.JumpChain.Hops[0].CredentialRefId, "first hop private-key reference survives");

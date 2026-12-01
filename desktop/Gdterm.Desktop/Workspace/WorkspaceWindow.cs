@@ -52,6 +52,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         ScrollViewer.SetHorizontalScrollBarVisibility(tree, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         var toolbar = new WrapPanel { Margin = new Thickness(5) };
         Add(toolbar, L10n.T("新建连接"), NewConnection);
+        Add(toolbar, L10n.T("新建设备连接"), NewDeviceConnection);
         Add(toolbar, L10n.T("快速连接"), () => { Open(null); return Task.CompletedTask; });
         Add(toolbar, L10n.T("本地终端"), () => { OpenLocal(); return Task.CompletedTask; });
         Add(toolbar, L10n.T("打开连接"), ConnectSelected);
@@ -184,10 +185,21 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         var saved = await ConnectionEditor.Show(this, workspace, null, security);
         if (saved != null) { Refresh(saved.Id); FocusSelection(); }
     }
+    private async Task NewDeviceConnection()
+    {
+        var saved = await DeviceConnectionEditor.Show(this, workspace, null, security);
+        if (saved != null) { Refresh(saved.Id); FocusSelection(); }
+    }
     private async Task EditSelected()
     {
         var config = Selected;
         if (config == null) { status.Text = L10n.T("请先选择连接。"); return; }
+        if (config.Protocol == ProtocolType.Telnet || config.Protocol == ProtocolType.Serial)
+        {
+            var device = await DeviceConnectionEditor.Show(this, workspace, config, security);
+            if (device != null) { Refresh(device.Id); FocusSelection(); }
+            return;
+        }
         if (config.Protocol != ProtocolType.SSH) { status.Text = L10n.T("此编辑器仅支持 SSH；其他协议的导入配置会保留。"); return; }
         if (ConnectionWorkspace.IsOpaque(config.Host) || ConnectionWorkspace.IsOpaque(config.Username))
         { status.Text = L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。"); return; }
@@ -248,7 +260,14 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     {
         var config = Selected;
         if (config == null) status.Text = L10n.T("请先选择连接。");
-        else if (config.Protocol != ProtocolType.SSH) status.Text = L10n.T("现代工作区暂只打开 SSH 会话，其他协议配置已保留。");
+        else if (config.Protocol == ProtocolType.Telnet || config.Protocol == ProtocolType.Serial)
+        {
+            if (config.Protocol == ProtocolType.Telnet &&
+                (ConnectionWorkspace.IsOpaque(config.Host) || ConnectionWorkspace.IsOpaque(config.Username)))
+                status.Text = L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。");
+            else OpenDevice(config);
+        }
+        else if (config.Protocol != ProtocolType.SSH) status.Text = L10n.T("现代工作区暂不支持打开此协议配置。");
         else if (ConnectionWorkspace.IsOpaque(config.Host) || ConnectionWorkspace.IsOpaque(config.Username)) status.Text = L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。");
         else Open(config);
         return Task.CompletedTask;
@@ -261,6 +280,11 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private void OpenLocal()
     {
         if (!closed && !security.IsLocked) AddPage(new LocalPane(detector, audit, security), L10n.T("本地终端"));
+    }
+    private void OpenDevice(ConnectionConfig config)
+    {
+        if (closed || security.IsLocked) return;
+        AddPage(new DevicePane(detector, audit, config, security), config.Name);
     }
     private void AddPage(ISessionPane pane, string title)
     {

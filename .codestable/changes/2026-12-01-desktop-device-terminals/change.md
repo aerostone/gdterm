@@ -1,0 +1,73 @@
+---
+doc_type: change
+kind: feature
+slug: 2026-12-01-desktop-device-terminals
+status: in-progress
+mode: standard
+summary: 两宿主同源 Telnet 和串口终端及现代设备连接工作流
+risk: {level: high, reasons: [network_protocol, hardware_io, cross_module, session_lifecycle]}
+contract:
+  include: [src/Gdterm.Terminal/**, src/Gdterm.Core/Models/SerialConfig.cs, src/Gdterm.Core/L10n/L10n.cs, src/Gdterm.Connections/**, src/Gdterm.Tests/**, desktop/**, tools/**, .github/workflows/ci.yml, docs/CROSS-PLATFORM.md, .codestable/architecture/**, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-01-desktop-device-terminals/**, .codestable/changes/2026-12-01-shared-otp/**]
+  exclude: []
+  architecture_impact: update
+  architecture_reason: 现代端复用既有Telnet/Serial会话和协议工厂，输入仍经共享TerminalView和CommandGate
+  architecture_refs: [ARCHITECTURE.md]
+  requirement_impact: unchanged
+  requirement_reason: 补齐既有设备终端的跨平台工作区和存储完整性
+  requirement_refs: []
+  context_refs:
+    design: [src/Gdterm.Terminal/TelnetSession.cs, src/Gdterm.Terminal/SerialSession.cs, src/Gdterm.Core/Models/SerialConfig.cs]
+    impl: [src/Gdterm.Terminal/TelnetSession.cs, src/Gdterm.Terminal/SerialSession.cs, src/Gdterm.Connections/ConnectionWorkspace.cs]
+  accept: [tools/cross-platform-smoke/run.py, tools/cross-platform-smoke/devices.py, src/Gdterm.Tests/Connections/ConnectionStoreJsonTests.cs]
+  artifacts: []
+  evidence_ledger: false
+  preexisting_changes: [.codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md, .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
+  baseline:
+    git_head: dabc70427f558ef07114942854a274084864124b
+    dirty_hashes:
+      .codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md: 18d29903f8022a659e539e5409e3976e3c410aafe0c70d978f17d7700e0a8c42
+      .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md: d5c9fc90fe329fec2292201b19b7c3fc867f120d3b43d871b19cfe2896fe9ef2
+---
+# 同源设备终端
+
+## 目标与边界
+
+用户已授权按推荐值连续完成和验证。OTP提交dabc704自己的CI仍在跑，尚不提前验收。本包复用原Telnet/Serial源码，修复分包/编码/生命周期/串口字段丢失，再接现代界面。RDP与发布、宏日志等工作区继续后续迁移。
+
+## 行为增量
+
+- MODIFIED：Telnet IAC协商与子协商跨包保留，UTF-8/配置编码增量解码、IAC转义、读写错误退出且仅一次断开。
+- MODIFIED：串口增量编码解码、失败资源回收和断开竞态保护；串口完整选项保存重开不丢失。
+- ADDED：现代Telnet/Serial新建编辑、已有配置打开、终端输入/缓冲搜索、手动重连/断开、串口Break及锁定控制。
+
+## 设计与契约
+
+Telnet保持原最小NVT策略：DO回WONT、WILL回DONT，DONT/WONT不循环应答；IAC/SB/SE/转义状态跨字节块保留，未知单字节命令不吞随后文本。现有配置编码提供Decoder，双字节中文不得变Latin1或半字符；SendBytes的IAC数据字节转义，发送失败不可吞掉。Connect/Dispose互斥安装资源，网络等待不占UI锁；关闭/连接失败回收socket/串口，断开只通知一次，后台读取不从被清空的字段取资源。输出缓存有界并包含未换行尾部，不在持锁状态调用事件。
+
+新增DeviceSessionFactory只负责Telnet/Serial选择，经典TerminalSessionFactory与现代DevicePane共用，避免把Windows本地PTY代码链接到现代端。串口校验归SerialConfig.Validate，两宿主及ConnectionWorkspace调用；完整保留port/baud/data/stop/parity/handshake/read/write/dtr/rts/newline。ConnectionWorkspace.SaveDevice在不改变已有协议的前提下保存，保留凭据/路由/metadata，输入错误不落盘；Telnet已有跳板继续沿TunnelManager和CredentialResolver，不把有路由配置默默改直连。
+
+现代新增设备编辑入口，协议只提供Telnet/Serial，SSH编辑继续原入口；设备页只做布局与调度，真正会话沿原ITerminalSession。TerminalView仍负责VT、键鼠和CommandGate；Telnet明示明文连接，串口权限/不存在端口给出真实错误。配置/会话锁定重验，连接中关闭不留下后台已连接会话。串口Break显式按钮，无法由普通按键误触。手动重连创建新session，不复用已Dispose对象。串口硬件测试通过Unix伪终端进行实际双向字节往返，不能代替各OS物理设备验收。
+
+## 执行计划
+
+- [x] D1：Telnet/Serial共享传输修复、增量协议/编码与失败/关闭/真实网络回归。
+- [x] D2：串口完整持久化、共享设备保存/校验、现代编辑/会话/路由适配。
+- [ ] D3：两运行时契约、经典构建、真实TCP/伪串口与原生保存/取消/锁定/重开、CI和独立验收。
+
+## 验收契约
+
+Telnet每种分包边界、协商不循环、SB与IAC转义、中文编码、真实socket双向与断开；串口实际PTY中文分包和回写、读写失败与释放。所有串口属性磁盘往返，坏数据拒绝不覆盖，已有其他字段不丢；现代UI创建/重开/取消/真实设备页和锁定通过。原有SSH/传输等回归、net462编译和五项CI均有结果，未验硬件平台保留。
+
+## 执行证据
+
+Astrolabe find_refs已调用，当前无C# LSP且词法漏调用；按项目约定回退源码和项目工具。SerialConfig原有ReadTimeout/WriteTimeout/DtrEnable/RtsEnable/NewLine均未参与ConnectionStoreJson序列化；Telnet FilterIac丢截断IAC、逐字节转char，SerialSession逐包UTF8.GetString，已确认根因。
+
+- D1/D2 RED：`/tmp/gdterm-devices-red1.log` 的 `all serial options survive disk roundtrip` 失败；新增传输回归确认旧单包 IAC/UTF-8 模型不满足分包契约。修复后真实 TCP 协商/中文/IAC 转义、Linux Unix PTY 中文和反向输入均通过。
+- 原生输入失败 `/tmp/gdterm-device-native8/devices.log` 显示全部键盘字符已进入会话；测试服务端误把 TCP `recv` 当成完整消息。改成累积字节后 `/tmp/gdterm-device-native9/result.json` 退出 0。临时逐键日志已移除，产品不记录输入内容。
+- 编辑器 RED：`/tmp/gdterm-device-protocol-red2` 尝试切换已有协议后保存，窗口未关闭；已有连接协议在共享保存层固定，现编辑器同步禁用切换。GREEN：`/tmp/gdterm-device-complete2/result.json` 退出 0，包含新建取消/无效输入/真实提交、已有协议固定、串口完整字段保存、Telnet/串口真实输入、串口锁定阻止输入并释放端口、解锁重开及正常退出。
+- 最终 net8/net10 共享契约各 1203 条断言通过，退出 0：`/tmp/gdterm-device-contracts-net8-final.log`、`/tmp/gdterm-device-contracts-net10.log`。现代桌面与 DesktopContracts 构建退出 0；`tools/csc-check.sh` 退出 0，经典 441 个源文件和 14 个工程清单通过。
+- 分层门及九项反例、i18n、命令闸门、编码、UI 规范、token 和功能映射检查退出 0。未运行物理串口、Win7 VM 和 Win/macOS 原生 UI；这些不纳入本包的硬件完成声明。
+- 全量原生首次在 GTK 目录选择器文本读取处失败，截图显示路径已正确输入但 CLIPBOARD 仍是 sentinel；增加对实际选中文本 PRIMARY 的精确核对，仍校验选择器提交后返回路径。`/tmp/gdterm-device-routes2/result.json` 专项退出 0；完整原生复跑中，不把首跑失败标为通过。
+- 旧 OTP 提交 dabc704 的五项 Actions 中四项通过，Windows verify 因 UI smoke 外层 6 分钟超时失败；日志确认前 5 分钟重复运行单测、余下仍有采集进展。专用 `--ui-smoke`/`--ui-matrix` 路由提前，单测由独立步骤执行，外层兜底 15 分钟，保留内部无进度看门狗。AppVeyor 55198057 的 UI 和测试通过，但 FreeRDP NOTICE 由 PS5.1 写入 BOM 后被编码门拒绝；改为显式无 BOM UTF-8，并归一化缓存中的同一 NOTICE。均等待新提交 CI 复验。
+
+- 完整原生最终 `/tmp/gdterm-device-all-final/result.json` 退出 0；渲染像素、SSH、主机密钥、凭据、SFTP、登录脚本、路由/代理、目录和命令输出传输、工具/缓冲、本地 PTY、设备、选择器锁定、OTP、主密码修改全部通过。结果与构建摘要留存在 `evidence/native-result.json`。经典 14 工程分别编译退出 0（`/tmp/gdterm-device-projects-final.log`）；14 项许可回归退出 0（`/tmp/gdterm-device-license-tests.log`）。CI 和独立验收待完成，因此 D3 仍不勾选。

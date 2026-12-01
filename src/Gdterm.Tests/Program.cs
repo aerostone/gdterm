@@ -87,8 +87,27 @@ namespace Gdterm.Tests
                 return PerfBench.Run(perfOut);
             }
 
-            Console.WriteLine("=== gdterm unit tests (zero-NuGet runner) ===");
+            // 专用 UI 模式直接进入各自宿主；CI 的 Unit tests 步骤单独验证共享逻辑。
             Assert.Reset();
+            // L2 矩阵：--ui-matrix [outDir] 才跑（DPI × 字号 × 主题，要桌面会话；比冒烟更慢）
+            int mxIdx = Array.IndexOf(args, "--ui-matrix");
+            if (mxIdx >= 0)
+            {
+                string[] mxArgs = new string[args.Length - mxIdx - 1];
+                Array.Copy(args, mxIdx + 1, mxArgs, 0, mxArgs.Length);
+                return RunUiHost(() => UiMatrixSmoke.Run(mxArgs));
+            }
+
+            // UI 冒烟：--ui-smoke [outDir] 才跑（要桌面会话，默认单元测试不跑）
+            int uiIdx = Array.IndexOf(args, "--ui-smoke");
+            if (uiIdx >= 0)
+            {
+                string[] smokeArgs = new string[args.Length - uiIdx - 1];
+                Array.Copy(args, uiIdx + 1, smokeArgs, 0, smokeArgs.Length);
+                return RunUiHost(() => UiSmokeRunner.Run(smokeArgs));
+            }
+
+            Console.WriteLine("=== gdterm unit tests (zero-NuGet runner) ===");
 
             // 单测抛异常不允许拖死整个进程——GHA 实证（0.1.4xx）：一个测试的
             // IndexOutOfRange 未捕获，后续全部测试未跑、证据只剩第一个失败。
@@ -150,6 +169,7 @@ namespace Gdterm.Tests
             RunTest("TriggerAndLimits", TriggerAndLimitsTests.Run);
             RunTest("ZmodemReceiver", ZmodemReceiverTests.Run);
             RunTest("PortableDownload", PortableDownloadTests.Run);
+            RunTest("DeviceSessions", DeviceSessionTests.Run);
             RunTest("SessionTransfer", SessionTransferTests.Run);
             RunTest("MacroRecorder", MacroRecorderTests.Run);
             RunTest("ScanPlugin", ScanPluginTests.Run);
@@ -163,24 +183,6 @@ namespace Gdterm.Tests
 
             // 可观测性失败信号（A4/A5/A8/A9）——依赖 CrashLog.Initialize 改写全局路径，必须最后跑
             RunTest("Observability", ObservabilityTests.Run);
-
-            // L2 矩阵：--ui-matrix [outDir] 才跑（DPI × 字号 × 主题，要桌面会话；比冒烟更慢）
-            int mxIdx = Array.IndexOf(args, "--ui-matrix");
-            if (mxIdx >= 0)
-            {
-                string[] mxArgs = new string[args.Length - mxIdx - 1];
-                Array.Copy(args, mxIdx + 1, mxArgs, 0, mxArgs.Length);
-                return RunUiHost(() => UiMatrixSmoke.Run(mxArgs));
-            }
-
-            // UI 冒烟：--ui-smoke [outDir] 才跑（要桌面会话，默认单元测试不跑）
-            int uiIdx = Array.IndexOf(args, "--ui-smoke");
-            if (uiIdx >= 0)
-            {
-                string[] smokeArgs = new string[args.Length - uiIdx - 1];
-                Array.Copy(args, uiIdx + 1, smokeArgs, 0, smokeArgs.Length);
-                return RunUiHost(() => UiSmokeRunner.Run(smokeArgs));
-            }
 
             Console.WriteLine();
             Console.WriteLine("Passed: {0}  Failed: {1}", Assert.Passes, Assert.Failures);

@@ -156,6 +156,7 @@
     <Compile Include="Terminal\MouseWheelDeltaAccumulatorTests.cs" />
     <Compile Include="Terminal\ZmodemReceiverTests.cs" />
     <Compile Include="Terminal\PortableDownloadTests.cs" />
+    <Compile Include="Terminal\DeviceSessionTests.cs" />
     <Compile Include="Terminal\SessionTransferTests.cs" />
     <Compile Include="Terminal\MacroRecorderTests.cs" />
     <Compile Include="Terminal\MultiSessionTests.cs" />

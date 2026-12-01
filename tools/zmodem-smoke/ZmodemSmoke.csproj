@@ -9,6 +9,7 @@
     <Compile Include="../../src/Gdterm.Tests/Assert.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/ZmodemReceiverTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/PortableDownloadTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Terminal/DeviceSessionTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/SessionTransferTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/VtTerminalEngineTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/ReverseVideoTests.cs" />

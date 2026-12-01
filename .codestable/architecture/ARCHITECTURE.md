@@ -202,7 +202,7 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 这是同源投影构建，不是业务代码的第二份拷贝。
 
 - `SshSessionFactory.Create` 是不依赖桌面技术的 SSH 工厂。经典 `TerminalSessionFactory`
-  的 SSH 分支委托它，串口和本地终端仍由经典工厂创建。
+  的 SSH 分支委托它，Telnet/串口分支与现代端共用 `DeviceSessionFactory`；本地终端由宿主的平台后端创建。
 - `DangerousCommandPrompt.Policy.cs` 提供两个界面共用的异步确认策略；经典
   `DangerousCommandPrompt.cs` 只负责 WinForms 弹窗适配。Critical 规则的不可豁免约束由共享策略执行，
   其他豁免只接受本次命中规则。现代端每次连接创建新 gate，避免上一会话的豁免泄漏到下一个连接。
@@ -219,6 +219,8 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
 
 选择独立工程是为了避免把现代桌面依赖引入 Win7 构建。现代端使用 .NET 10 LTS；平台打包和功能一致性验收仍在 cross-platform roadmap 后续项。
 当前运行方式和证据边界见 `docs/CROSS-PLATFORM.md`。
+
+设备终端（2026-12-01）：现代 `DevicePane` 组合共享 `TelnetSession` / `SerialSession` 和 `TerminalView`，没有第二套协议实现。Telnet 协商状态跨读取块保留，接收经配置编码的增量 Decoder，输出 IAC 转义；串口也使用增量 Decoder。传输资源在连接/关闭时互斥安装与回收，断开通知去重。`DeviceConnectionEditor` 只收集草稿，`ConnectionWorkspace.SaveDevice` 负责校验及保留已有未编辑字段，`ConnectionStoreJson` 完整往返串口选项。Telnet 跳板仍经 `TunnelManager`，无跳板的直接代理不支持。设备锁定断开并释放端口；Linux 真实 TCP/Unix PTY 证据不代替物理硬件验收。
 
 | ID | 决定 | 理由 |
 |----|------|------|

@@ -1,4 +1,5 @@
 using System.IO.Ports;
+using System;
 
 namespace Gdterm.Core.Models
 {
@@ -7,6 +8,15 @@ namespace Gdterm.Core.Models
     /// </summary>
     public class SerialConfig
     {
+        public void Validate()
+        {
+            if (string.IsNullOrWhiteSpace(PortName) || PortName.IndexOfAny(new[] { '\r', '\n', '\0' }) >= 0 ||
+                BaudRate <= 0 || DataBits < 5 || DataBits > 8 || StopBits == StopBits.None ||
+                !Enum.IsDefined(typeof(StopBits), StopBits) || !Enum.IsDefined(typeof(Parity), Parity) || !Enum.IsDefined(typeof(Handshake), Handshake) ||
+                (ReadTimeout != -1 && ReadTimeout <= 0) || (WriteTimeout != -1 && WriteTimeout <= 0) || string.IsNullOrEmpty(NewLine))
+                throw new ArgumentException(Gdterm.Core.L10n.T("串口配置无效。"));
+        }
+
         /// <summary>
         /// 串口名称（COM1, COM2, /dev/ttyS0 等）
         /// </summary>

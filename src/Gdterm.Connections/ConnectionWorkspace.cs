@@ -72,6 +72,36 @@ namespace Gdterm.Connections
             return saved;
         }
 
+        public ConnectionConfig SaveDevice(ConnectionConfig draft)
+        {
+            if (draft == null || (draft.Protocol != ProtocolType.Telnet && draft.Protocol != ProtocolType.Serial))
+                throw new ArgumentException(L10n.T("连接配置无效。"));
+            var saved = string.IsNullOrEmpty(draft.Id) ? new ConnectionConfig { Protocol = draft.Protocol } : _store.GetById(draft.Id);
+            if (saved == null) throw new KeyNotFoundException(L10n.T("连接已不存在，请刷新后重试。"));
+            if (saved.Protocol != draft.Protocol) throw new ArgumentException(L10n.T("连接配置无效。"));
+            saved.Name = draft.Name?.Trim(); saved.GroupPath = draft.GroupPath?.Trim().Trim('/');
+            if (draft.Protocol == ProtocolType.Serial)
+                saved.Serial = ConnectionConfigCopy.Clone(draft, draft.Name).Serial;
+            else
+            {
+                saved.Host = draft.Host?.Trim(); saved.Port = draft.Port; saved.Username = draft.Username?.Trim();
+                saved.CredentialRefId = draft.CredentialRefId;
+                ValidateRoute(draft.JumpChain, draft.Proxy);
+                saved.JumpChain = draft.JumpChain == null ? null : new JumpChainConfig
+                {
+                    Hops = draft.JumpChain.Hops.Select(h => new JumpHop
+                    {
+                        Host = h.Host.Trim(), Port = h.Port, Username = h.Username?.Trim(), CredentialRefId = h.CredentialRefId
+                    }).ToList()
+                };
+                saved.Proxy = draft.Proxy?.Kind == ProxyKind.None ? null : draft.Proxy?.Clone();
+                if (saved.Proxy != null) { saved.Proxy.Host = saved.Proxy.Host.Trim(); saved.Proxy.Username = saved.Proxy.Username?.Trim(); }
+            }
+            Validate(saved);
+            if (string.IsNullOrEmpty(saved.Id)) return _store.Add(saved);
+            _store.Update(saved); return saved;
+        }
+
         public static void ValidateRoute(JumpChainConfig chain, ProxyConfig proxy)
         {
             if (chain != null)
@@ -155,7 +185,11 @@ namespace Gdterm.Connections
             if (row == null || !Enum.IsDefined(typeof(ProtocolType), row.Protocol)) throw new ArgumentException(L10n.T("连接配置无效。"));
             if (string.IsNullOrWhiteSpace(row.Name) || HasControl(row.Name) || HasControl(row.GroupPath))
                 throw new ArgumentException(L10n.T("请填写有效的连接名称和分组。"));
-            if (row.Protocol == ProtocolType.Serial) return;
+            if (row.Protocol == ProtocolType.Serial)
+            {
+                if (row.Serial == null) throw new ArgumentException(L10n.T("串口配置无效。"));
+                row.Serial.Validate(); return;
+            }
             if (string.IsNullOrWhiteSpace(row.Host) || HasControl(row.Host) || HasControl(row.Username) || row.Port < 1 || row.Port > 65535)
                 throw new ArgumentException(L10n.T("请填写主机、端口和用户名。"));
             if (IsOpaque(row.Host) || IsOpaque(row.Username))

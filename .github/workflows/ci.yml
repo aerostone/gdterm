@@ -245,7 +245,9 @@ jobs:
         shell: pwsh
         # 看门狗在 Gdterm.Tests 里（120s 无进度即退出 3 并写 progress.log）；
         # 这层是兜底：进程被 Windows 弹窗/模态卡死时，PowerShell 这层也不能陪它等半小时。
-        timeout-minutes: 6
+        # MainForm smoke has its own 8-minute watchdog; the outer step must leave
+        # room for the side-panel and dialog passes before it can reach that case.
+        timeout-minutes: 15
         run: |
           $ErrorActionPreference = 'Continue'
           $testExe = "src\Gdterm.Tests\bin\$env:CONFIGURATION\Gdterm.Tests.exe"

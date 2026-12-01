@@ -55,3 +55,9 @@ items:
     status: in-progress
     feature: 2026-12-01-shared-otp
     minimal_loop: false
+  - slug: desktop-device-terminals
+    description: 同源 Telnet/串口会话、完整配置与现代设备工作区
+    depends_on: [desktop-local-pty]
+    status: in-progress
+    feature: 2026-12-01-desktop-device-terminals
+    minimal_loop: false

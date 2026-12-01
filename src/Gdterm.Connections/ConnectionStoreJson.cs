@@ -330,7 +330,12 @@ namespace Gdterm.Connections
             sb.Append($"\"dataBits\": {serial.DataBits}, ");
             sb.Append($"\"stopBits\": \"{serial.StopBits}\", ");
             sb.Append($"\"parity\": \"{serial.Parity}\", ");
-            sb.Append($"\"handshake\": \"{serial.Handshake}\"");
+            sb.Append($"\"handshake\": \"{serial.Handshake}\", ");
+            sb.Append("\"readTimeout\": " + serial.ReadTimeout + ", ");
+            sb.Append("\"writeTimeout\": " + serial.WriteTimeout + ", ");
+            sb.Append("\"dtrEnable\": " + (serial.DtrEnable ? "true" : "false") + ", ");
+            sb.Append("\"rtsEnable\": " + (serial.RtsEnable ? "true" : "false") + ", ");
+            sb.Append("\"newLine\": \"" + Escape(serial.NewLine) + "\"");
             sb.Append("}");
         }
 
@@ -433,9 +438,14 @@ namespace Gdterm.Connections
                         PortName = ExtractString(serialStr, "portName") ?? "COM1",
                         BaudRate = ExtractInt(serialStr, "baudRate"),
                         DataBits = ExtractInt(serialStr, "dataBits"),
-                        StopBits = ParseEnum<System.IO.Ports.StopBits>(ExtractString(serialStr, "stopBits")),
+                        StopBits = ParseEnum<System.IO.Ports.StopBits>(ExtractString(serialStr, "stopBits") ?? "One"),
                         Parity = ParseEnum<System.IO.Ports.Parity>(ExtractString(serialStr, "parity")),
-                        Handshake = ParseEnum<System.IO.Ports.Handshake>(ExtractString(serialStr, "handshake"))
+                        Handshake = ParseEnum<System.IO.Ports.Handshake>(ExtractString(serialStr, "handshake")),
+                        ReadTimeout = serialStr.Contains("\"readTimeout\"") ? ExtractInt(serialStr, "readTimeout") : 500,
+                        WriteTimeout = serialStr.Contains("\"writeTimeout\"") ? ExtractInt(serialStr, "writeTimeout") : 500,
+                        DtrEnable = ExtractBool(serialStr, "dtrEnable"),
+                        RtsEnable = ExtractBool(serialStr, "rtsEnable"),
+                        NewLine = ExtractString(serialStr, "newLine") ?? "\r\n"
                     };
                     if (conn.Serial.BaudRate <= 0) conn.Serial.BaudRate = 9600;
                     if (conn.Serial.DataBits < 5 || conn.Serial.DataBits > 8) conn.Serial.DataBits = 8;
@@ -515,6 +525,12 @@ namespace Gdterm.Connections
         {
             if (value == null) return null;
             return Gdterm.Core.JsonText.Unescape(value);
+        }
+
+        private static bool ExtractBool(string json, string key)
+        {
+            var match = System.Text.RegularExpressions.Regex.Match(json, "\"" + key + "\"\\s*:\\s*(true|false)");
+            return match.Success && match.Groups[1].Value == "true";
         }
 
         private int ExtractInt(string json, string key)

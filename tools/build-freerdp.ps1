@@ -11,6 +11,9 @@ if ((Test-Path (Join-Path $frBin 'wfreerdp.exe')) -and
     (Test-Path (Join-Path $frBin 'licenses\OpenSSL')) -and
     (Test-Path (Join-Path $frBin 'NOTICE.gdterm.txt'))) {
   Write-Host "FreeRDP cache hit: $frBin"
+  # Normalize caches written by Windows PowerShell 5.1 (UTF8 adds a BOM).
+  $noticePath = Join-Path $frBin 'NOTICE.gdterm.txt'
+  [IO.File]::WriteAllText($noticePath, [IO.File]::ReadAllText($noticePath), (New-Object Text.UTF8Encoding($false)))
   return
 }
 New-Item -ItemType Directory -Path $frBin -Force | Out-Null
@@ -502,7 +505,7 @@ foreach ($pair in @(@($root, 'FreeRDP'), @($ossl, 'OpenSSL'))) {
     Copy-Item $file.FullName $destination -Force
   }
 }
-@'
+$notice = @'
 FreeRDP 2.11.7 is distributed under Apache-2.0 and its bundled component licenses.
 This build includes gdterm modifications to RDP redirection, security negotiation,
 wire encoding, channel options and diagnostic output. It is not an unmodified
@@ -510,7 +513,8 @@ upstream binary. The exact patches and build instructions are in
 tools/build-freerdp.ps1 in the accompanying SOURCE-CODE.zip.
 Upstream: https://github.com/FreeRDP/FreeRDP/releases/tag/2.11.7
 Original FreeRDP and OpenSSL notices are preserved under licenses/.
-'@ | Set-Content (Join-Path $frBin 'NOTICE.gdterm.txt') -Encoding UTF8
+'@
+[IO.File]::WriteAllText((Join-Path $frBin 'NOTICE.gdterm.txt'), $notice, (New-Object Text.UTF8Encoding($false)))
 Write-Host "===== FreeRDP engine ready: $((Get-ChildItem $frBin -File).Count) files ====="
 
 # classic csproj + PackageReference：先 nuget restore，再 MSBuild Restore

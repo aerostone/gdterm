@@ -11,6 +11,7 @@
     <Compile Include="$(ProductSource)/Gdterm.Tools/IToolModule.cs;$(ProductSource)/Gdterm.Tools/ToolRegistry.cs;$(ProductSource)/Gdterm.Tools/ToolConfigBase.cs;$(ProductSource)/Gdterm.Tools/ISshRemoteSession.cs;$(ProductSource)/Gdterm.Tools/Models/*.cs;$(ProductSource)/Gdterm.Tools/Modules/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Tools/SshNetRemoteSession.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Tools/LocalToolProcess.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Terminal/DeviceSessionFactory.cs;$(ProductSource)/Gdterm.Terminal/TelnetSession.cs;$(ProductSource)/Gdterm.Terminal/SerialSession.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/LogonScriptEngine.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalSearchEngine.cs;$(ProductSource)/Gdterm.Terminal/TerminalBufferExport.cs" />
     <Compile Include="$(ProductSource)/Gdterm.KeePass/*.cs;$(ProductSource)/Gdterm.KeePass/Models/*.cs" />

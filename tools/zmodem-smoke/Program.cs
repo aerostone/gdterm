@@ -39,6 +39,7 @@ internal static class Program
         Gdterm.Tests.Connections.ExternalFormatImporterTests.Run();
         Gdterm.Tests.Terminal.ZmodemReceiverTests.Run();
         Gdterm.Tests.Terminal.PortableDownloadTests.Run();
+        Gdterm.Tests.Terminal.DeviceSessionTests.Run();
         Gdterm.Tests.Terminal.SessionTransferTests.Run();
         Gdterm.Tests.Terminal.VtTerminalEngineTests.Run();
         Gdterm.Tests.Terminal.ReverseVideoTests.Run();
