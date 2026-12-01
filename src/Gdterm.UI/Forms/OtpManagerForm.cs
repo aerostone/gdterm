@@ -5,6 +5,8 @@ using System.Linq;
 using System.Windows.Forms;
 using Gdterm.Connections;
 using Gdterm.Security.Otp;
+using Gdterm.Security;
+using Gdterm.Security.Models;
 using Gdterm.UI.Controls;
 using Gdterm.UI.Diagnostics;
 using Gdterm.UI.Services;
@@ -14,7 +16,7 @@ namespace Gdterm.UI.Forms
 {
     /// <summary>
     /// OTP 动态码管理器（nyaterm 对比吸收 B1）：TOTP 条目列表 + 实时倒计时码 + 复制/添加/删除。
-    /// 密钥落盘为主密码 AES（gdo1:）；应用未解锁时条目显示锁定态（码不可用）。
+    /// 密钥落盘为主密码认证加密（gdo2:）；应用未解锁时条目显示锁定态（码不可用）。
     /// </summary>
     public sealed class OtpManagerForm : AntdUI.Window
     {
@@ -24,9 +26,14 @@ namespace Gdterm.UI.Forms
         private EmptyStateView _empty;
         private readonly Timer _timer;
 
-        public OtpManagerForm(IOtpStore store)
+        private readonly ISecurityManager _security;
+        private IList<OtpEntry> _entries = new List<OtpEntry>();
+        private readonly Label _error = new Label { AutoSize = true, Dock = DockStyle.Top, Visible = false };
+        private bool IsLocked => _security != null && _security.IsLocked;
+
+        public OtpManagerForm(IOtpStore store, ISecurityManager security = null)
         {
-            _store = store;
+            _store = store; _security = security;
             Text = L10n.T("OTP 动态码管理");
             FormBorderStyle = FormBorderStyle.Sizable;
             StartPosition = FormStartPosition.CenterParent;
@@ -139,10 +146,12 @@ namespace Gdterm.UI.Forms
             // Fill 控件先加、边缘 Dock 后加（WinForms 反向 Z 序布局）；
             // 空态与列表互斥可见（都 Dock Fill，不可见者不占布局）。
             _shell = new ListShell(_list, L10n.T("过滤名称…"));
+            _shell.AddAction(L10n.T("下一码"), (s2, e2) => AdvanceCounter()).Name = "OtpNextCodeButton";
             _shell.AddAction(L10n.T("导出"), (s2, e2) => _shell.ExportCsv(this, "otp-codes")).Name = "OtpExportButton";
 
             Controls.Add(_shell);
             Controls.Add(bottom);
+            Controls.Add(_error);
             _list.AccessibleName = L10n.T("OTP 条目列表");
             _list.AccessibleDescription = L10n.T("名称/动态码/剩余秒数");
             // 无障碍名称回填：ListView/Table 本身没有 Text，AutoName 只补有文本的控件，
@@ -170,15 +179,46 @@ namespace Gdterm.UI.Forms
             _timer.Tick += (s, e) => RefreshCodes();
             Load += (s, e) =>
             {
-                RefreshList();
+                SafeRefresh();
                 _timer.Start();
             };
+            if (_security != null) _security.LockStateChanged += SecurityChanged;
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
-            try { _timer?.Stop(); } catch { }
+            _timer?.Stop(); _timer?.Dispose();
+            if (_security != null) _security.LockStateChanged -= SecurityChanged;
+            foreach (var entry in _entries) entry.Secret = null;
+            _entries.Clear(); _list.Items.Clear();
             base.OnFormClosed(e);
+        }
+
+        private void SecurityChanged(object sender, LockStateChangedEventArgs e)
+        {
+            if (!e.IsLocked || IsDisposed) return;
+            if (InvokeRequired) { BeginInvoke(new Action(() => SecurityChanged(sender, e))); return; }
+            foreach (Form form in OwnedForms) form.Close();
+            Close();
+        }
+        private void ShowError(Exception ex)
+        {
+            _error.Text = ex.Message; _error.Visible = true;
+        }
+        private void SafeRefresh()
+        {
+            try { RefreshList(); _error.Visible = false; }
+            catch (Exception ex) { _entries.Clear(); _list.Items.Clear(); ShowError(ex); }
+        }
+        private void AdvanceCounter()
+        {
+            if (IsLocked || _list.SelectedItems.Count == 0) return;
+            string id = _list.SelectedItems[0].Tag as string;
+            var entry = _entries.FirstOrDefault(e => e.Id == id);
+            if (entry == null || entry.IsTotp) return;
+            if (MessageBox.Show(this, L10n.T("推进 HOTP 计数器后无法撤销，继续吗？"), L10n.T("下一码"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK || IsLocked) return;
+            try { _store.AdvanceCounter(id); SafeRefresh(); }
+            catch (Exception ex) { ShowError(ex); }
         }
 
         /// <summary>重载条目（增删后 / 解锁后调用）。</summary>
@@ -188,7 +228,9 @@ namespace Gdterm.UI.Forms
             if (_list.SelectedItems.Count > 0)
                 selectedId = _list.SelectedItems[0].Tag as string;
 
+            if (IsLocked) return;
             var entries = _store.LoadAll();
+            _entries = entries;
             using (BusyScope.Begin(this, L10n.T("正在读取 OTP 条目…"), false))
             {
             var rows = new List<ListViewItem>(entries.Count);
@@ -228,7 +270,8 @@ namespace Gdterm.UI.Forms
 
         private void RefreshCodes()
         {
-            foreach (var en in _store.LoadAll())
+            if (IsLocked) { foreach (ListViewItem item in _list.Items) item.SubItems[1].Text = L10n.T("已锁定"); return; }
+            foreach (var en in _entries)
             {
                 foreach (ListViewItem it in _list.Items)
                 {
@@ -245,8 +288,8 @@ namespace Gdterm.UI.Forms
             var code = en.CodeAt();
             if (code == null)
             {
-                // gdo1: 前缀 = 未解锁；其余 = 密钥损坏
-                return en.Secret != null && en.Secret.StartsWith("gdo1:", StringComparison.Ordinal)
+                // 已保护前缀 = 未解锁；其余 = 密钥损坏
+                return OtpSecretProtection.IsProtected(en.Secret)
                     ? L10n.T("已锁定")
                     : L10n.T("密钥无效");
             }
@@ -262,9 +305,9 @@ namespace Gdterm.UI.Forms
 
         private void CopySelectedCode()
         {
-            if (_list.SelectedItems.Count == 0) return;
+            if (IsLocked || _list.SelectedItems.Count == 0) return;
             var id = _list.SelectedItems[0].Tag as string;
-            var entry = _store.LoadAll().FirstOrDefault(e => Equals(e.Id, id));
+            var entry = _entries.FirstOrDefault(e => Equals(e.Id, id));
             if (entry == null) return;
             var code = entry.CodeAt();
             if (code == null)
@@ -275,7 +318,7 @@ namespace Gdterm.UI.Forms
             }
             try
             {
-                Clipboard.SetText(code);
+                ClipboardProtector.SetTextWithTtl(code);
                 ToastNotifier.Success(L10n.T("已复制 ") + entry.Title + L10n.T(" 的动态码"));
             }
             catch (Exception ex)
@@ -286,23 +329,25 @@ namespace Gdterm.UI.Forms
 
         private void AddEntry()
         {
+            if (IsLocked) return;
             try
             {
-                using (var dlg = new AddOtpForm())
+                using (var dlg = new AddOtpForm(entry => { if (IsLocked) throw new InvalidOperationException(L10n.T("应用已锁定，请先解锁")); _store.Add(entry); }))
                 {
                     if (dlg.ShowDialog(this) != DialogResult.OK) return;
-                    _store.Add(dlg.Entry);
+                    if (IsLocked) return;
                     RefreshList();
                 }
             }
             catch (Exception ex)
             {
-                try { DiagLog.Swallowed("OtpManager.Add", ex); } catch { }
+                ShowError(ex);
             }
         }
 
         private void DeleteSelected()
         {
+            if (IsLocked) return;
             var ids = new List<string>();
             foreach (var it in _shell.SelectedOrChecked())
             {
@@ -311,7 +356,8 @@ namespace Gdterm.UI.Forms
             }
             if (ids.Count == 0) return;
 
-            var all = _store.LoadAll();
+            IList<OtpEntry> all;
+            try { all = _store.LoadAll(); } catch (Exception ex) { ShowError(ex); return; }
             string first = ids.Count == 1
                 ? (all.FirstOrDefault(e => Equals(e.Id, ids[0]))?.Title ?? ids[0])
                 : null;
@@ -319,7 +365,7 @@ namespace Gdterm.UI.Forms
                     ? L10n.T("删除 OTP 条目「") + first + L10n.T("」？\n删除后可在「工具 → 回收站」恢复（应用重启后清空）。")
                     : L10n.T("删除选中的 ") + ids.Count + L10n.T(" 个 OTP 条目？\n删除后可在「工具 → 回收站」恢复（应用重启后清空）。"),
                 L10n.T("删除确认"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning);
-            if (res != DialogResult.OK) return;
+            if (res != DialogResult.OK || IsLocked) return;
             int ok = 0;
             try
             {
@@ -339,7 +385,7 @@ namespace Gdterm.UI.Forms
             }
             catch (Exception ex)
             {
-                try { DiagLog.Swallowed("OtpManager.Delete", ex); } catch { }
+                ShowError(ex);
             }
         }
     }

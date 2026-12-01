@@ -91,8 +91,8 @@ namespace Gdterm.ApplicationServices
                 key.Equals("username", StringComparison.OrdinalIgnoreCase) || key.Equals("password", StringComparison.OrdinalIgnoreCase)) &&
                 value.StartsWith("gdh2:", StringComparison.Ordinal))
                 return "gdh2:" + PasswordCipher.Encrypt(PasswordCipher.Decrypt(value.Substring(5), oldPassword, false), newPassword, false);
-            if (path == "otp-entries.json" && key.Equals("secret", StringComparison.OrdinalIgnoreCase) && value.StartsWith("gdo1:", StringComparison.Ordinal))
-                return "gdo1:" + PasswordCipher.Encrypt(PasswordCipher.Decrypt(value.Substring(5), oldPassword, false), newPassword, false);
+            if (path == "otp-entries.json" && key.Equals("secret", StringComparison.OrdinalIgnoreCase))
+                return Gdterm.Security.Otp.OtpSecretProtection.Protect(Gdterm.Security.Otp.OtpSecretProtection.Unprotect(value, oldPassword), newPassword);
             if (path == "config/ai-models.json" && key.Equals("ApiKey", StringComparison.OrdinalIgnoreCase))
             {
                 if (value.StartsWith("gdk3:", StringComparison.Ordinal))

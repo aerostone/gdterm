@@ -1,10 +1,11 @@
 using System;
+using Gdterm.Core;
 
 namespace Gdterm.Security.Otp
 {
     /// <summary>
-    /// 一条 OTP 凭据（TOTP 为主，HOTP 预留）。Secret 为 Base32 明文（内存态）；
-    /// 落盘由 OtpStoreJson 的 protector 处理（gdo1: AES 主密码加密）。
+    /// 一条 OTP 凭据（支持 TOTP 和 HOTP）。Secret 为 Base32 明文（内存态）；
+    /// 落盘由 OtpStoreJson 的 protector 处理（gdo2: 认证加密）。
     /// </summary>
     public sealed class OtpEntry
     {
@@ -35,11 +36,11 @@ namespace Gdterm.Security.Otp
             }
         }
 
-        /// <summary>当前（或指定时刻）的动态码。Secret 未解密（gdo1: 前缀）时返回 null。</summary>
+        /// <summary>当前（或指定时刻）的动态码。Secret 未解密（gdo1/gdo2 前缀）时返回 null。</summary>
         public string CodeAt(DateTimeOffset? atUtc = null)
         {
             if (string.IsNullOrEmpty(Secret)) return null;
-            if (Secret.StartsWith("gdo1:", StringComparison.Ordinal)) return null; // 未解锁
+            if (OtpSecretProtection.IsProtected(Secret)) return null; // 未解锁
             try
             {
                 if (IsTotp)
@@ -50,6 +51,28 @@ namespace Gdterm.Security.Otp
             {
                 return null; // 密钥损坏
             }
+        }
+
+        public void Validate()
+        {
+            if (Digits < 6 || Digits > 8 || Period < 1 || Period > 300 || Counter < 0 || !Enum.IsDefined(typeof(OtpAlgorithm), Algorithm))
+                throw new FormatException(L10n.T("OTP 参数无效"));
+            if (OtpSecretProtection.IsProtected(Secret)) return;
+            if (string.IsNullOrWhiteSpace(Secret) || Base32.Decode(Secret).Length < 10)
+                throw new FormatException(L10n.T("密钥太短（Base32 解码后需 ≥10 字节，常见为 20）"));
+        }
+
+        public static OtpEntry FromInput(string input, string issuer, string account, string digits, string period)
+        {
+            string text = (input ?? "").Trim();
+            var entry = text.StartsWith("otpauth://", StringComparison.OrdinalIgnoreCase)
+                ? FromUri(OtpAuthUri.Parse(text)) : new OtpEntry { Secret = text, IsTotp = true, Algorithm = OtpAlgorithm.Sha1 };
+            if (!int.TryParse(digits, out int parsedDigits) || !int.TryParse(period, out int parsedPeriod))
+                throw new FormatException(L10n.T("OTP 参数无效"));
+            entry.Issuer = issuer; entry.Account = account; entry.Digits = parsedDigits; entry.Period = parsedPeriod;
+            if (string.IsNullOrWhiteSpace(entry.Title)) throw new FormatException(L10n.T("请填写发行方或账户（至少一项），便于日后识别。"));
+            if (OtpSecretProtection.IsProtected(entry.Secret)) throw new FormatException(L10n.T("OTP 参数无效"));
+            entry.Validate(); return entry;
         }
 
         /// <summary>从解析后的 otpauth URI 建条目（Id 由 store 分配）。</summary>

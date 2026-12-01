@@ -248,9 +248,8 @@ namespace Gdterm.UI
 
             // connections.json 主机/用户名：有主密码时用 gdk2 风格可逆保护（无主密码则明文兼容）
             WireConnectionHostProtection(securityManager);
-            // nyaterm 对比 B1：OTP 密钥为真机密，设主密码时 AES（gdo1:），无主密码明文兼容
-            WireOtpSecretProtection(securityManager);
-            var otpStore = new OtpStoreJson(Path.Combine(dataDir, "otp-entries.json"));
+            // OTP 使用实例主密码提供者，认证加密失败不得回退明文。
+            var otpStore = new OtpStoreJson(Path.Combine(dataDir, "otp-entries.json"), securityManager.GetMasterPassword);
             var connectionStore = new ConnectionStoreJson(connectionsPath, securityManager.GetMasterPassword);
             var tunnelManager = new TunnelManager();
             var terminalFactory = new TerminalSessionFactory();
@@ -437,58 +436,10 @@ namespace Gdterm.UI
                 stored => ConnectionHostProtection.Unprotect(stored, securityManager.GetMasterPassword()));
         }
 
-        /// <summary>
-        /// nyaterm 对比 B1：OTP 密钥落盘保护接线。设主密码时 gdo1: AES（未解锁时保持密文 → UI 锁定态）；
-        /// 无主密码时明文（v1 兼容）。
-        /// </summary>
-        private static void WireOtpSecretProtection(SecurityManager securityManager)
-        {
-            if (securityManager == null) return;
-            OtpStoreJson.SetSecretProtector(
-                plain => ProtectOtpField(securityManager, plain),
-                stored => UnprotectOtpField(securityManager, stored));
-        }
-
-        private static string ProtectOtpField(SecurityManager security, string plain)
-        {
-            if (string.IsNullOrEmpty(plain)) return plain;
-            if (plain.StartsWith("gdo1:", StringComparison.Ordinal)) return plain;
-            var master = security != null ? security.GetMasterPassword() : null;
-            if (string.IsNullOrEmpty(master)) return plain; // 未设主密码：明文（v1 兼容）
-            try { return "gdo1:" + AesProtect(plain, master); } catch { return plain; }
-        }
-
-        private static string UnprotectOtpField(SecurityManager security, string stored)
-        {
-            if (string.IsNullOrEmpty(stored)) return stored;
-            try
-            {
-                if (stored.StartsWith("gdo1:", StringComparison.Ordinal))
-                {
-                    var master = security != null ? security.GetMasterPassword() : null;
-                    if (!string.IsNullOrEmpty(master))
-                        return AesUnprotect(stored.Substring(5), master);
-                    return stored; // 未解锁：保持密文 → 条目显示锁定态
-                }
-                return stored; // 明文兼容
-            }
-            catch { return stored; }
-        }
-
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true,
             CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
         [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
         private static extern bool SetDllDirectory(string lpPathName);
-
-        private static string AesProtect(string plain, string master)
-        {
-            return Gdterm.Core.PasswordCipher.Encrypt(plain, master, false);
-        }
-
-        private static string AesUnprotect(string payload, string master)
-        {
-            return ConnectionHostProtection.DecryptLegacy(payload, master);
-        }
 
         /// <summary>全局外观，供新开终端读取。</summary>
         internal static Gdterm.UI.Forms.AppearanceSettings GlobalAppearance { get; set; }

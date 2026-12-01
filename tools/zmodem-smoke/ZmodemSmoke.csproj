@@ -15,6 +15,7 @@
     <Compile Include="../../src/Gdterm.Tests/Terminal/TerminalSelectionTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Terminal/TerminalPasteContentTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Core/TerminalProfileTests.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Security/OtpTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Security/CommandGateTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Security/CommandPromptPolicyTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Core/L10nDictionaryTests.cs" />

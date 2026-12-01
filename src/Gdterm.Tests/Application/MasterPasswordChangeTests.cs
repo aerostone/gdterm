@@ -54,7 +54,9 @@ namespace Gdterm.Tests.ApplicationServices
                 Assert.True(connections.Contains("9007199254740993") && connections.Contains("unknown"), "unknown fields and large numeric precision preserved");
                 Assert.Equal("proxy-test-value", Gdterm.Connections.ProxyPasswordProtection.Unprotect(JsonText.ExtractString(connections, "password"), New), "proxy secret survives master password transaction");
                 string otp = File.ReadAllText(Path.Combine(root, "otp-entries.json"));
-                Assert.Equal("JBSWY3DPEHPK3PXP", PasswordCipher.Decrypt(JsonText.ExtractString(otp, "Secret").Substring(5), New, false), "OTP secret rewrapped with new password");
+                var otpReloaded = new Gdterm.Security.Otp.OtpStoreJson(Path.Combine(root, "otp-entries.json"), () => New).LoadAll();
+                Assert.True(otpReloaded.Count == 3 && otpReloaded.All(e => e.Secret == Gdterm.Security.Otp.Base32.Encode(System.Text.Encoding.ASCII.GetBytes("12345678901234567890"))), "real OTP store reads legacy/plain/current secrets after password change");
+                Assert.True(!otp.Contains("gdo1:") && !otp.Contains(otpReloaded[0].Secret), "password change upgrades every OTP format to authenticated encryption");
                 string ai = File.ReadAllText(Path.Combine(root, "config/ai-models.json"));
                 foreach (var model in JsonText.SplitObjects(ai))
                     Assert.Equal("api-test-value", PasswordCipher.Decrypt(JsonText.ExtractString(model, "ApiKey").Substring(5), New), "legacy/current AI keys remain readable");
@@ -137,7 +139,7 @@ namespace Gdterm.Tests.ApplicationServices
                     if (stage == "committed")
                     {
                         string otp = File.ReadAllText(Path.Combine(root, "otp-entries.json"));
-                        Assert.Equal("JBSWY3DPEHPK3PXP", PasswordCipher.Decrypt(JsonText.ExtractString(otp, "Secret").Substring(5), New, false), "committed recovery keeps rewrapped dependent secrets");
+                        Assert.Equal(Gdterm.Security.Otp.Base32.Encode(System.Text.Encoding.ASCII.GetBytes("12345678901234567890")), Gdterm.Security.Otp.OtpSecretProtection.Unprotect(JsonText.ExtractString(otp, "secret"), New), "committed recovery keeps rewrapped dependent secrets");
                         Assert.True(!File.Exists(Path.Combine(root, "master-password.json")), "committed recovery keeps stale legacy hash removed");
                     }
                 });
@@ -205,7 +207,17 @@ namespace Gdterm.Tests.ApplicationServices
                     File.WriteAllText(Path.Combine(root, "master-password.json"), "{\"passwordHash\":\"" + config.PasswordHash + "\",\"salt\":\"" + config.Salt + "\",\"algorithm\":\"pbkdf2\",\"iterations\":100000}");
                     vault.CreateEntry(new KeePassEntry { Title = "kept", Password = "credential-test" });
                     File.WriteAllText(Path.Combine(root, "connections.json"), "{\"unknown\":9007199254740993,\"host\":\"gdh2:" + PasswordCipher.Encrypt("host.test", initialPassword, false) + "\",\"proxy\":{\"password\":\"" + Gdterm.Connections.ProxyPasswordProtection.Protect("proxy-test-value", initialPassword) + "\"}}");
-                    File.WriteAllText(Path.Combine(root, "otp-entries.json"), "{\"entries\":[{\"Secret\":\"gdo1:" + PasswordCipher.Encrypt("JBSWY3DPEHPK3PXP", initialPassword, false) + "\"}]}");
+                    var otpStore = new Gdterm.Security.Otp.OtpStoreJson(Path.Combine(root, "otp-entries.json"), () => initialPassword);
+                    var otpEntries = new List<Gdterm.Security.Otp.OtpEntry>();
+                    for (int i = 0; i < 3; i++) otpEntries.Add(new Gdterm.Security.Otp.OtpEntry { Id = "otp" + i, Account = "OTP" + i, Secret = Gdterm.Security.Otp.Base32.Encode(System.Text.Encoding.ASCII.GetBytes("12345678901234567890")), Digits = 6, Period = 30, IsTotp = true });
+                    otpStore.SaveAll(otpEntries);
+                    int secretIndex = 0;
+                    string otpPath = Path.Combine(root, "otp-entries.json");
+                    File.WriteAllText(otpPath, JsonText.TransformStringProperties(File.ReadAllText(otpPath), (key, value) => {
+                        if (key != "secret") return value;
+                        string plain = Gdterm.Security.Otp.OtpSecretProtection.Unprotect(value, initialPassword);
+                        switch (secretIndex++) { case 0: return "gdo1:" + PasswordCipher.Encrypt(plain, initialPassword, false); case 1: return plain; default: return value; }
+                    }));
                     File.WriteAllText(Path.Combine(root, "config/ai-models.json"), "[{\"ApiKey\":\"gdk2:" + PasswordCipher.Encrypt("api-test-value", initialPassword, false) + "\"},{\"ApiKey\":\"gdk3:" + PasswordCipher.Encrypt("api-test-value", initialPassword) + "\"}]");
                     check(root, security, vault);
                 }

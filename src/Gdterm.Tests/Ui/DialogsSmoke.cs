@@ -45,6 +45,7 @@ namespace Gdterm.Tests.Ui
                 }
             });
             CheckMasterPasswordWorkflow(check);
+            CheckOtpWorkflow(tmp, check);
             ShowConnectionVariants(keepass, outDir, log, check);
             Show("dangerous-cmd", () => (Form)new DangerousCommandConfigForm(detector), outDir, log, check);
             Show("keepass-picker", () => (Form)new KeePassEntryPicker(keepass), outDir, log, check);
@@ -430,6 +431,38 @@ namespace Gdterm.Tests.Ui
             {
                 _oneFails++;
                 log("[FAIL-ONE] dialog-" + name + "-failed: " + UiSmokeRunner.FlatEx(ex));
+            }
+        }
+
+        private static void CheckOtpWorkflow(string directory, Action<bool, string> check)
+        {
+            using (var security = new SecurityManager())
+            {
+                security.Unlock("OtpDialog!43859");
+                string path = Path.Combine(directory, "otp-actions.json");
+                var store = new OtpStoreJson(path, security.GetMasterPassword);
+                string secret = Base32.Encode(System.Text.Encoding.ASCII.GetBytes("12345678901234567890"));
+                using (var form = new AddOtpForm(entry => store.Add(entry)))
+                {
+                    form.Show(); Application.DoEvents();
+                    GetField<AntdUI.Input>(form, "_uri").Text = "otpauth://hotp/Original:original?secret=" + secret + "&counter=4294967297&algorithm=SHA256";
+                    GetField<AntdUI.Input>(form, "_issuer").Text = "Edited";
+                    GetField<AntdUI.Input>(form, "_account").Text = "edited";
+                    form.GetType().GetMethod("OnOk", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).Invoke(form, null);
+                    Application.DoEvents();
+                    var saved = store.LoadAll()[0];
+                    check(form.DialogResult == DialogResult.OK && saved.Title == "Edited edited", "otp-classic-save-persists-edited-uri-labels");
+                    check(!saved.IsTotp && saved.Counter == 4294967297L && saved.Algorithm == OtpAlgorithm.Sha256, "otp-classic-uri-preserves-hotp-counter-algorithm");
+                    check(File.ReadAllText(path).Contains("gdo2:") && !File.ReadAllText(path).Contains(secret), "otp-classic-save-authenticates-secret");
+                }
+                using (var manager = new OtpManagerForm(store, security))
+                {
+                    manager.Show(); Application.DoEvents();
+                    var list = GetField<ListView>(manager, "_list");
+                    check(list.Items.Count == 1 && list.Items[0].SubItems[1].Text == store.LoadAll()[0].CodeAt(), "otp-classic-manager-shows-persisted-code");
+                    security.LockNow(); Application.DoEvents();
+                    check(manager.IsDisposed || !manager.Visible, "otp-classic-lock-closes-manager");
+                }
             }
         }
 

@@ -59,6 +59,7 @@
     <Compile Include="Otp/OtpEntry.cs" />
     <Compile Include="Otp/OtpGenerator.cs" />
     <Compile Include="Otp/OtpStoreJson.cs" />
+    <Compile Include="Otp/OtpSecretProtection.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />

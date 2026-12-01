@@ -81,12 +81,13 @@ namespace Gdterm.UI.Services
         /// <summary>打开 OTP 动态码管理器（nyaterm 对比 B1）。</summary>
         public void OpenOtpManager()
         {
+            if (_isSessionLocked()) return;
             if (_otpStore == null)
             {
                 MessageBox.Show(_owner, L10n.T("OTP 存储未初始化。"), "OTP", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-            using (var form = new OtpManagerForm(_otpStore))
+            using (var form = new OtpManagerForm(_otpStore, _securityManager))
                 form.ShowDialog(_owner);
         }
 

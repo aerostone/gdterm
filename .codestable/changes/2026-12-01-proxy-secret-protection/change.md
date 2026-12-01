@@ -2,7 +2,7 @@
 doc_type: change
 kind: issue
 slug: 2026-12-01-proxy-secret-protection
-status: in-progress
+status: accepted
 phase: analyzed
 mode: standard
 summary: 两宿主共享代理密码认证加密及旧数据安全迁移
@@ -54,7 +54,7 @@ ConnectionStoreJson实例接受可选主密码提供者；生产两宿主显式�
 
 - [x] P1：实例代理秘密编解码、失败不降级、原子保存、导入与路由密文防误用。
 - [x] P2：两宿主注入、主密码重包及成功/失败/锁定/旧数据/导出回归。
-- [ ] P3：编译、共享契约、原生路由与主密码回归、五CI及独立验收。
+- [x] P3：编译、共享契约、原生路由与主密码回归、五CI及独立验收。
 
 ## 验收契约
 
@@ -67,7 +67,16 @@ Astrolabe无C#语言服务器，find_refs结果漏跨文件调用；直接源码
 - net8/net10共享各1016断言退出0：`/tmp/gdterm-proxy-final-contracts8.log`、`/tmp/gdterm-proxy-final-contracts10.log`。覆盖真实Store的旧明文/XOR/AES读取及升级、gdp1往返、未配置提供者拒绝明文、锁定保存旧密文、新秘密失败且原字节不变、错误密码/篡改、真实目标目录IO失败、导出排除秘密、导入和SSH认证拒绝未解锁密文。原主密码全阶段失败/子进程中断夹具包含gdp1附属字段。
 - 经典14工程编译及新增网络夹具编译退出0：`/tmp/gdterm-proxy-fixture-classic.log`；现代DesktopContracts/产品build退出0：`/tmp/gdterm-proxy-final-desktop-build.log`。
 - i18n、层边界自测、编码、危险命令、源码清单、功能映射、UI规范、14项许可回归退出0。完整原生all加入真实SOCKS5密码认证到隔离SSH执行命令、路由密码保存与主密码改后读取，继续验证。
+- `41ac475`最终完整原生`/tmp/gdterm-proxy-all1/result.json`退出0；产品/共享/平台程序集摘要已核对一致。SOCKS5夹具确实要求用户名密码认证、只转发隔离本机SSH，实际验证主机密钥并运行远端命令；路由窗口输入密码后落盘gdp1、同源Store重读值一致，主密码窗口修改后gdp1仍能解密。全部既有SSH/SFTP/传输/脚本/本地PTY/锁定场景一起通过。仓内留native-ui-result.json。
+- 已推送41ac475，CI run 46554606183继续监控，尚不以本地成功替代远端验收。
 
 ## 遗留事项
 
 本包不把主机名混淆称为加密，不修改OTP旧格式；不替代各平台真机与剩余现代工作区迁移。
+
+## 验收结果
+
+41ac475 / CI run 46554606183 五个任务全部 success：经典 verify、ssh-jump 和 Windows/Linux/macOS 现代契约/发布。实现、安全格式、失败不降级、主密码重包与真实 SOCKS5/SSH 认证契约一致。native-ui-result.json 保存最终同摘要原生 all 证据。
+
+命中项：代理密码真实认证加密、旧格式安全升级、失败原字节保留与锁定密文防误用。留痕位置：ARCHITECTURE.md、docs/CROSS-PLATFORM.md。
+判定：非平凡安全改动已记录当前边界，baseline_mode=off。Win7 VM 和 Windows/macOS 真机、剩余工作区沿路线图继续。

@@ -63,6 +63,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         Add(toolbar, L10n.T("登录脚本"), OpenScripts);
         Add(toolbar, L10n.T("终端设置"), OpenTerminalSettings);
         Add(toolbar, L10n.T("工具箱"), OpenTools);
+        Add(toolbar, L10n.T("OTP 管理器"), OpenOtp);
         Add(toolbar, L10n.T("锁定"), () => { security.Lock(); return Task.CompletedTask; });
         var imports = new WrapPanel { Margin = new Thickness(5) };
         Add(imports, L10n.T("导入"), Import);
@@ -116,6 +117,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             else if (e.Key == Key.K) { e.Handled = true; await Run(() => new CredentialsWindow(security).ShowDialog(this)); }
             else if (e.Key == Key.J) { e.Handled = true; await Run(OpenScripts); }
             else if (e.Key == Key.P) { e.Handled = true; await Run(OpenTerminalSettings); }
+            else if (e.Key == Key.G) { e.Handled = true; await Run(OpenOtp); }
             else if (e.Key == Key.U) { e.Handled = true; await Run(OpenTools); }
             else if (e.Key == Key.PageUp || e.Key == Key.PageDown)
             {
@@ -230,6 +232,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         return Task.CompletedTask;
     }
     private Task OpenScripts() => new ScriptsWindow(new LogonScriptStore(Path.Combine(root, "config", "logon-scripts.json")), workspace.LoadAll(), security).ShowDialog(this);
+    private Task OpenOtp() => new OtpWindow(new Gdterm.Security.Otp.OtpStoreJson(Path.Combine(root, "otp-entries.json"), () => security.MasterPassword), security).ShowDialog(this);
     private Task OpenTools()
     {
         var pane = tabs.SelectedItem is TabItem item && pages.TryGetValue(item, out var selected) ? selected : null;

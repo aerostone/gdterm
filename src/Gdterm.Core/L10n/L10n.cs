@@ -54,6 +54,10 @@ namespace Gdterm.Core
         public static readonly Dictionary<string, string> En =
             new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["剪贴板不可用"] = "Clipboard unavailable",
+            ["OTP 参数无效"] = "Invalid OTP parameters",
+            ["下一码"] = "Next code",
+            ["推进 HOTP 计数器后无法撤销，继续吗？"] = "Advancing the HOTP counter cannot be undone. Continue?",
             ["跳板配置无效，请检查主机、端口和凭据。"] = "Invalid jump host configuration; check the host, port and credential.",
             ["代理配置无效，请检查地址、端口和认证信息。"] = "Invalid proxy configuration; check its address, port and credentials.",
             ["SSH 路由"] = "SSH routing",

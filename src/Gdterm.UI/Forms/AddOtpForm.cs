@@ -22,8 +22,11 @@ namespace Gdterm.UI.Forms
         /// <summary>OK 后的新条目（Id 为空，由 store 分配）。</summary>
         public OtpEntry Entry { get; private set; }
 
-        public AddOtpForm()
+        private readonly Action<OtpEntry> _persist;
+
+        public AddOtpForm(Action<OtpEntry> persist = null)
         {
+            _persist = persist;
             Text = L10n.T("添加 OTP 条目");
             FormBorderStyle = FormBorderStyle.FixedToolWindow;
             Resizable = false;
@@ -195,8 +198,8 @@ namespace Gdterm.UI.Forms
                 var u = OtpAuthUri.Parse(text);
                 if (!string.IsNullOrEmpty(u.Issuer)) _issuer.Text = u.Issuer;
                 if (!string.IsNullOrEmpty(u.Account)) _account.Text = u.Account;
-                if (u.Digits != 6) _digits.Text = u.Digits.ToString();
-                if (u.Period != 30) _period.Text = u.Period.ToString();
+                _digits.Text = u.Digits.ToString();
+                _period.Text = u.Period.ToString();
             }
             catch
             {
@@ -206,86 +209,28 @@ namespace Gdterm.UI.Forms
 
         private void OnOk()
         {
-            var text = (_uri.Text ?? "").Trim();
-            OtpAuthUri parsed = null;
-            if (text.StartsWith("otpauth://", StringComparison.OrdinalIgnoreCase))
-            {
-                try { parsed = OtpAuthUri.Parse(text); }
-                catch (FormatException ex)
-                {
-                    MessageBox.Show(this, L10n.T("OTP URI 解析失败：\n") + ex.Message, L10n.T("添加 OTP"),
-                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-            }
-
-            var secret = parsed != null ? parsed.Secret : text;
-            if (string.IsNullOrWhiteSpace(secret))
-            {
-                MessageBox.Show(this, L10n.T("请粘贴 otpauth:// URI 或 Base32 密钥。"), L10n.T("添加 OTP"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
             try
             {
-                var key = Base32.Decode(secret);
-                if (key.Length < 10)
-                    throw new FormatException(L10n.T("密钥太短（Base32 解码后需 ≥10 字节，常见为 20）"));
+                Entry = OtpEntry.FromInput(_uri.Text, (_issuer.Text ?? "").Trim(), (_account.Text ?? "").Trim(), _digits.Text, _period.Text);
             }
             catch (FormatException ex)
             {
-                MessageBox.Show(this, L10n.T("密钥不是合法的 Base32：\n") + ex.Message, L10n.T("添加 OTP"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, ex.Message, L10n.T("添加 OTP"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-
-            int digits, period;
-            if (!int.TryParse((_digits.Text ?? "").Trim(), out digits) || digits < 6 || digits > 8)
-            {
-                MessageBox.Show(this, L10n.T("位数需为 6-8。"), L10n.T("添加 OTP"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-            if (!int.TryParse((_period.Text ?? "").Trim(), out period) || period <= 0 || period > 300)
-            {
-                MessageBox.Show(this, L10n.T("周期需为 1-300 秒。"), L10n.T("添加 OTP"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            if (parsed != null)
-            {
-                Entry = OtpEntry.FromUri(parsed);
-                Entry.Digits = digits;
-                Entry.Period = period;
-            }
-            else
-            {
-                Entry = new OtpEntry
-                {
-                    Issuer = (_issuer.Text ?? "").Trim(),
-                    Account = (_account.Text ?? "").Trim(),
-                    Secret = secret.ToUpperInvariant(),
-                    Digits = digits,
-                    Period = period,
-                    Algorithm = OtpAlgorithm.Sha1,
-                    IsTotp = true
-                };
-            }
-
-            if (string.IsNullOrEmpty(Entry.Title))
-            {
-                MessageBox.Show(this, L10n.T("请填写发行方或账户（至少一项），便于日后识别。"), L10n.T("添加 OTP"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
+            int digits = Entry.Digits, period = Entry.Period;
 
             // 表单偏好：记住位数/周期/发行方（不存密钥/账户）
             FormSettings.Set("add-otp", "digits", digits.ToString());
             FormSettings.Set("add-otp", "period", period.ToString());
             FormSettings.Set("add-otp", "issuer", (_issuer.Text ?? "").Trim());
 
+            try { _persist?.Invoke(Entry); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, L10n.T("添加 OTP"), MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
             DialogResult = DialogResult.OK;
             Close();
         }

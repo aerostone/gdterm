@@ -16,6 +16,7 @@
     <Compile Include="$(ProductSource)/Gdterm.KeePass/*.cs;$(ProductSource)/Gdterm.KeePass/Models/*.cs" />
     <InternalsVisibleTo Include="ZmodemSmoke" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalEndpoint.cs;$(ProductSource)/Gdterm.Terminal/SshSessionFactory.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Security/Otp/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Security/CommandGate.cs;$(ProductSource)/Gdterm.Security/InputSource.cs;$(ProductSource)/Gdterm.Security/DangerousCommandDetector.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Security/ISecurityManager.cs;$(ProductSource)/Gdterm.Security/SecurityManager.cs;$(ProductSource)/Gdterm.Security/MasterPasswordStore.cs;$(ProductSource)/Gdterm.Security/Models/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Logging/*.cs;$(ProductSource)/Gdterm.Logging/Models/*.cs" />

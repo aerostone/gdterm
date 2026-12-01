@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Globalization;
 using Gdterm.Core;
 
 namespace Gdterm.Security.Otp
@@ -87,7 +88,14 @@ namespace Gdterm.Security.Otp
 
             long? counter = null;
             if (type == "hotp")
+            {
                 counter = GetLong(params_, "counter", 0);
+                if (counter < 0) throw new FormatException(L10n.T("OTP 参数无效"));
+            }
+            string algorithm = GetParam(params_, "algorithm");
+            if (algorithm != null && algorithm.ToUpperInvariant().Replace("-", "") != "SHA1" &&
+                algorithm.ToUpperInvariant().Replace("-", "") != "SHA256" && algorithm.ToUpperInvariant().Replace("-", "") != "SHA512")
+                throw new FormatException(L10n.T("OTP 参数无效"));
 
             return new OtpAuthUri
             {
@@ -158,16 +166,18 @@ namespace Gdterm.Security.Otp
         {
             var v = GetParam(dict, key);
             int n;
-            if (v != null && int.TryParse(v, out n)) return n;
-            return fallback;
+            if (v == null) return fallback;
+            if (int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) return n;
+            throw new FormatException(L10n.T("OTP 参数无效"));
         }
 
         private static long GetLong(Dictionary<string, string> dict, string key, long fallback)
         {
             var v = GetParam(dict, key);
             long n;
-            if (v != null && long.TryParse(v, out n)) return n;
-            return fallback;
+            if (v == null) return fallback;
+            if (long.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out n)) return n;
+            throw new FormatException(L10n.T("OTP 参数无效"));
         }
     }
 }
