@@ -100,14 +100,25 @@ def check(api, evidence, home):
         path = directory / (name + '.json'); until(path.exists, 'Macro not saved: ' + name)
         return path
 
-    def write_macro(name, text, delay=0):
+    def write_macro(name, text, delay=0, first=None):
         path = directory / (name + '.json')
-        path.write_text(json.dumps({'version': 1, 'steps': [{'delay': delay, 'type': 0, 'input': text}]}))
+        steps = ([{'delay': 0, 'type': 0, 'input': first}] if first else [])
+        steps.append({'delay': delay, 'type': 0, 'input': text})
+        path.write_text(json.dumps({'version': 1, 'steps': steps}))
         return path
 
-    def replay_file(name, text, delay=0):
-        path = write_macro('aaa-' + name, text, delay)
+    def replay_file(name, text, delay=0, first=None):
+        path = write_macro('aaa-' + name, text, delay, first)
         window = manager(); x.key(window, 'Home'); x.key(window, 'Return')
+        return window, path
+
+    def delayed_replay(kind, purpose, text):
+        ready = home / ('replay-ready-' + kind + '-' + purpose)
+        marker = ready.name
+        first = 'printf ready > ' + str(ready) if kind == 'local' else marker
+        window, path = replay_file(kind + '-' + purpose, text + '\r', 6000, first + '\r')
+        until(lambda: ready.exists() if kind == 'local' else marker.encode() in received[kind],
+              'Native replay never started before ' + purpose + ' on ' + kind)
         return window, path
 
     def open_device(kind):
@@ -140,6 +151,7 @@ def check(api, evidence, home):
             if kind == 'local': until(lambda: marker.exists() and marker.read_text() == kind, 'Local recorded command did not execute')
             else: until(lambda: text.encode() in received[kind], 'Recorded device paste was not delivered')
             path = save(owner, kind)
+            (evidence / ('macro-recorded-' + kind + '.json')).write_bytes(path.read_bytes())
             contents = json.loads(path.read_text())
             recorded = ''.join(step.get('input') or '' for step in contents['steps'])
             if contents['version'] != 1 or text not in recorded or '\x15' not in recorded or '\r' not in recorded:
@@ -161,11 +173,17 @@ def check(api, evidence, home):
                 toggle_capture(False)
                 recordings = list((data / 'recordings').glob('*.gtr'))
                 if len(recordings) != 1: raise AssertionError('Macro capture did not produce one session recording')
-                content = recordings[0].read_text()
-                inputs = b''.join(base64.b64decode(line.split(' ', 2)[2]) for line in content.splitlines() if line.startswith('i '))
-                if (text + '\r').encode() not in inputs or '# end ' not in content:
-                    raise AssertionError('Successful native macro replay was missing from session input audit')
                 (evidence / 'macro-replay-session.gtr').write_bytes(recordings[0].read_bytes())
+                content = recordings[0].read_text()
+                inputs = [base64.b64decode(line.split(' ', 2)[2]) for line in content.splitlines() if line.startswith('i ')]
+                # Modern bash enables bracketed paste, unlike some older local
+                # shells. Compare actual recorded steps, including their wrappers,
+                # rather than assuming the pasted text is adjacent to Enter.
+                remaining = iter(inputs)
+                audited = all(any(frame == step['input'].encode() for frame in remaining)
+                              for step in contents['steps'] if step['type'] == 0)
+                if not audited or '# end ' not in content:
+                    raise AssertionError('Successful native macro replay was missing from session input audit')
             denied = home / ('macro-' + kind + '-denied')
             danger = 'echo rm -rf /' + (' > ' + str(denied) if kind == 'local' else '')
             window, fixture_path = replay_file(kind + '-danger', danger + '\r')
@@ -176,24 +194,28 @@ def check(api, evidence, home):
             # Input attempted during a delayed replay must never interleave.
             blocked = home / ('macro-' + kind + '-blocked')
             bad = 'printf forbidden > ' + str(blocked) if kind == 'local' else 'forbidden-' + kind
-            window, fixture_path = replay_file(kind + '-cancel', bad + '\r', 2200)
+            window, fixture_path = delayed_replay(kind, 'cancel', bad)
+            cancel_started = time.monotonic()
             if kind == 'telnet':
                 replies = len(re.findall(rb'\x1b\[\d+;\d+R', received[kind]))
                 clients[-1].sendall(b'\x1b[6n')
                 until(lambda: len(re.findall(rb'\x1b\[\d+;\d+R', received[kind])) > replies,
                       'Macro replay blocked an automatic terminal protocol reply')
             focus_terminal(); x.type(main, 'interleaved-input'); x.key(main, 'Return')
-            x.focus(window); x.key(window, 'ctrl+shift+x'); time.sleep(2.3)
+            x.focus(window); x.key(window, 'ctrl+shift+x')
+            cancel_latency = time.monotonic() - cancel_started
+            if cancel_latency >= 5.5: raise AssertionError('Native cancellation exceeded the fixture delay budget')
+            time.sleep(6.2)
             if blocked.exists() or (kind != 'local' and (bad.encode() in received[kind] or b'interleaved-input' in received[kind])):
-                raise AssertionError('Cancelled macro or manual input reached ' + kind)
+                raise AssertionError('Cancelled macro or manual input reached ' + kind + '; cancel latency=' + str(cancel_latency))
             # A local shell must also have no leftover interleaved partial command.
             if kind == 'local':
                 focus_terminal(); x.type(main, 'printf intact >> ' + str(marker)); x.key(main, 'Return')
                 until(lambda: marker.read_text() == kind * 2 + 'intact', 'Replay allowed stray manual input into local shell')
             close_manager(window); fixture_path.unlink()
-            window, fixture_path = replay_file(kind + '-lock', bad + '\r', 2200)
+            window, fixture_path = delayed_replay(kind, 'lock', bad)
             x.focus(window); x.key(window, 'ctrl+shift+l'); api.wait_gone('Macro manager')
-            api.unlock_workspace(data, evidence); time.sleep(2.3)
+            api.unlock_workspace(data, evidence); time.sleep(6.2)
             if blocked.exists() or (kind != 'local' and bad.encode() in received[kind]):
                 raise AssertionError('Lock/unlock revived delayed input on ' + kind)
             fixture_path.unlink()
@@ -209,13 +231,15 @@ def check(api, evidence, home):
             close_manager(owner)
             results[kind] = {'real_record_save_reopen': True, 'real_replay_effect_or_bytes': True,
                              'dangerous_macro_denied': True, 'manual_input_blocked_during_replay': True,
-                             'cancel_and_lock_stop_delayed_input': True, 'lock_discards_unsaved_recording': True}
+                             'cancel_and_lock_stop_delayed_input': True, 'lock_discards_unsaved_recording': True,
+                             'native_cancel_latency_seconds': round(cancel_latency, 3), 'fixture_delay_seconds': 6}
         # A peer disconnect during replay cannot redirect its remaining input to
         # the newly connected Telnet session, even with the same saved config.
         open_device('telnet')
-        window, path = replay_file('disconnect', 'after-disconnect\r', 2200)
+        window, path = replay_file('disconnect', 'after-disconnect\r', 4000, 'disconnect-replay-ready\r')
+        until(lambda: b'disconnect-replay-ready' in received['telnet'], 'Replay did not start before peer disconnect')
         active = clients[-1]; active.shutdown(socket.SHUT_RDWR); active.close()
-        time.sleep(.4); close_manager(window); open_device('telnet'); time.sleep(2.3)
+        time.sleep(.4); close_manager(window); open_device('telnet'); time.sleep(4.2)
         if b'after-disconnect' in received['telnet']: raise AssertionError('Replay survived peer disconnect and reconnect')
         path.unlink(); results['disconnect_reconnect_does_not_retarget'] = True
         owner = manager(); start(owner); focus_terminal(); x.type(main, 'fixed-telnet-source'); x.key(main, 'Return')
@@ -235,6 +259,7 @@ def check(api, evidence, home):
         if process.returncode: raise AssertionError('Terminal macro workspace failed to exit')
         return {**results, 'serial_coverage': 'Unix PTY; no physical serial hardware claim', 'exit_code': process.returncode}
     except Exception:
+        (evidence / 'terminal-macro-received.json').write_text(json.dumps({key: bytes(value).hex() for key, value in received.items()}, indent=2))
         capture('terminal-macros-failure.png'); raise
     finally:
         stop.set(); listener.close()

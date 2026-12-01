@@ -30,23 +30,33 @@
       "real_replay_effect_or_bytes": true,
       "dangerous_macro_denied": true,
       "manual_input_blocked_during_replay": true,
-      "cancel_and_lock_stop_delayed_input": true
+      "cancel_and_lock_stop_delayed_input": true,
+      "lock_discards_unsaved_recording": true,
+      "native_cancel_latency_seconds": 1.56,
+      "fixture_delay_seconds": 6
     },
     "telnet": {
       "real_record_save_reopen": true,
       "real_replay_effect_or_bytes": true,
       "dangerous_macro_denied": true,
       "manual_input_blocked_during_replay": true,
-      "cancel_and_lock_stop_delayed_input": true
+      "cancel_and_lock_stop_delayed_input": true,
+      "lock_discards_unsaved_recording": true,
+      "native_cancel_latency_seconds": 1.623,
+      "fixture_delay_seconds": 6
     },
     "serial": {
       "real_record_save_reopen": true,
       "real_replay_effect_or_bytes": true,
       "dangerous_macro_denied": true,
       "manual_input_blocked_during_replay": true,
-      "cancel_and_lock_stop_delayed_input": true
+      "cancel_and_lock_stop_delayed_input": true,
+      "lock_discards_unsaved_recording": true,
+      "native_cancel_latency_seconds": 1.62,
+      "fixture_delay_seconds": 6
     },
     "disconnect_reconnect_does_not_retarget": true,
+    "record_source_fixed_across_protocol_tabs": true,
     "protocol_replies_excluded_from_macro_and_live_during_replay": true,
     "native_macro_replay_captured_as_session_input": true,
     "serial_coverage": "Unix PTY; no physical serial hardware claim",

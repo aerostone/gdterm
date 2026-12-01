@@ -1,0 +1,46 @@
+{
+  "commit": "fadd54c",
+  "checks": [
+    {
+      "command": "dotnet build desktop/Gdterm.Desktop/Gdterm.Desktop.csproj --no-restore",
+      "exit_code": 0,
+      "log": "/tmp/gdterm-macro-parity-build-final.log"
+    },
+    {
+      "command": "python3 /tmp/gdterm-project-compile.py",
+      "exit_code": 0,
+      "separate_classic_projects": 14,
+      "log": "/tmp/gdterm-macro-parity-classic.log"
+    },
+    {
+      "command": "dotnet run --project tools/zmodem-smoke -f net8.0 -- --contracts",
+      "exit_code": 0,
+      "assertions": 1365,
+      "log": "/tmp/gdterm-macro-parity-contracts-net8.log"
+    },
+    {
+      "command": "dotnet run --project tools/zmodem-smoke -f net10.0 -- --contracts",
+      "exit_code": 0,
+      "assertions": 1365,
+      "log": "/tmp/gdterm-macro-parity-contracts-net10.log"
+    },
+    {
+      "command": "python3 tools/test-package-licenses.py",
+      "exit_code": 0,
+      "tests": 14,
+      "log": "/tmp/gdterm-macro-parity-licenses.log"
+    },
+    {
+      "commands": [
+        "check-layer-boundaries.py --self-test",
+        "check-sec-gate.py",
+        "check-i18n.py",
+        "check-encoding.py",
+        "ui-ux-lint.py",
+        "gen-tokens.py --check",
+        "feature-map.py --check --ascii"
+      ],
+      "exit_code": 0
+    }
+  ]
+}
