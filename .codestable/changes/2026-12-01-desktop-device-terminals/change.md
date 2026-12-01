@@ -73,3 +73,5 @@ Astrolabe find_refs已调用，当前无C# LSP且词法漏调用；按项目约�
 - 完整原生最终 `/tmp/gdterm-device-all-final/result.json` 退出 0；渲染像素、SSH、主机密钥、凭据、SFTP、登录脚本、路由/代理、目录和命令输出传输、工具/缓冲、本地 PTY、设备、选择器锁定、OTP、主密码修改全部通过。结果与构建摘要留存在 `evidence/native-result.json`。经典 14 工程分别编译退出 0（`/tmp/gdterm-device-projects-final.log`）；14 项许可回归退出 0（`/tmp/gdterm-device-license-tests.log`）。CI 和独立验收待完成，因此 D3 仍不勾选。
 
 - CI 38ad1f5：三个 OS 契约/PTY/许可发布与 Linux 完整原生/多跳集成通过；AppVeyor 55198823 / 0.1.620 通过，NOTICE 无 BOM 修复有效。Windows verify 的构建、单测、UI/tree 和八格矩阵通过，仅像素门 notification-center 一张失败：专用 UI 路由不再执行 ObservabilityTests，原基线隐式依赖该单测的两条随机通知。测试侧增加锁内快照/替换/恢复的固定通知夹具，有数据场景保持原像素基线，并独立覆盖空态与对应已审图基线；不修改产品清空接口或放宽像素阈值。旧有数据截图与新空态截图分别匹配基线；等待新提交真实 Windows UI 复验，D3 继续保持未完成。
+
+- AppVeyor a5f997a / 55198984 单测失败，不能标绿：主密码真实中断子进程超过 30 秒时调用 Kill 后未 WaitForExit，Windows 异步退出仍持有 `.master-password-change.lock`，finally 清理目录异常掩盖超时原因。将正常等待改为有界 60 秒，终止后再有界等待 10 秒回收，并在错误中记录中断阶段；保持测试失败真实可见，不捕获后当通过。仅修测试进程生命周期，主密码产品事务不变。GitHub 同提交已通过对应单测，继续等待通知像素结果后推送此修复。

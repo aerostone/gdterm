@@ -127,7 +127,15 @@ namespace Gdterm.Tests.ApplicationServices
                         "--password-change-interrupt " + Quote(root) + " " + stage;
                     using (var child = Process.Start(start))
                     {
-                        if (!child.WaitForExit(30000)) { child.Kill(); throw new Exception("Interrupted transaction child timed out."); }
+                        if (!child.WaitForExit(60000))
+                        {
+                            child.Kill();
+                            // Kill is asynchronous on Windows. Reap the process before
+                            // WithWorkspace removes files that the child still owns.
+                            if (!child.WaitForExit(10000))
+                                throw new TimeoutException("Interrupted transaction child did not exit after termination at " + stage + ".");
+                            throw new TimeoutException("Interrupted transaction child timed out at " + stage + ".");
+                        }
                         Assert.Equal(37, child.ExitCode, "real child stopped at transaction boundary " + stage);
                     }
                     Assert.True(Directory.Exists(Path.Combine(root, ".master-password-change")), "interrupted transaction retained journal " + stage);
