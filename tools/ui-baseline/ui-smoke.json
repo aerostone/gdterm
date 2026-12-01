@@ -1267,6 +1267,18 @@
   "w": 360,
   "whiteShare": 0.0562
  },
+ "notification-center-empty": {
+  "blackShare": 0.9657,
+  "dominant": {
+   "#001010": 0.95,
+   "#101010": 0.015,
+   "#202020": 0.017
+  },
+  "h": 480,
+  "meanLum": 0.0736,
+  "w": 360,
+  "whiteShare": 0.0022
+ },
  "otp-manager": {
   "blackShare": 0.97,
   "dominant": {

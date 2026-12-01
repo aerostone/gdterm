@@ -120,9 +120,11 @@ namespace Gdterm.Tests.Ui
                     t.Track(new Gdterm.Connections.HighlightStore(t.Path_("highlight.json")))));
             Add(list, "transfer-center", "表格/空态", PanelEmptyExpect.Visible,
                 t => new Gdterm.UI.Controls.TransferCenterPanel());
-            // 通知中心用进程级静态缓冲，前面用例可能已写入 → 空态不可控，只 dump 不判
-            Add(list, "notification-center", "列表", PanelEmptyExpect.Ignore,
-                t => new Gdterm.UI.Controls.NotificationCenterPanel());
+            // 每页独立设置并恢复进程缓冲，不能依赖前置单测或上一矩阵格留下的数据。
+            Add(list, "notification-center", "列表/有数据", PanelEmptyExpect.Hidden,
+                t => NotificationPanel(t, false));
+            Add(list, "notification-center-empty", "列表/空态", PanelEmptyExpect.Visible,
+                t => NotificationPanel(t, true));
             Add(list, "multi-channel", "多行输入/表格", PanelEmptyExpect.Visible,
                 t => new Gdterm.UI.Controls.MultiChannelPanel(t.Track(new Gdterm.Terminal.MultiChannelManager())));
             Add(list, "batch-command", "多行输入", PanelEmptyExpect.Visible,
@@ -193,6 +195,48 @@ namespace Gdterm.Tests.Ui
             Add(list, "terminal-search", "搜索条", PanelEmptyExpect.Ignore,
                 t => new Gdterm.UI.Controls.TerminalSearchBar());
             return list;
+        }
+
+        private static Control NotificationPanel(UiTempScope scope, bool empty)
+        {
+            scope.Track(new NotificationBufferScope(empty));
+            return new Gdterm.UI.Controls.NotificationCenterPanel();
+        }
+
+        /// <summary>测试侧隔离静态缓冲；不为截图向产品暴露清空或替换接口。</summary>
+        private sealed class NotificationBufferScope : IDisposable
+        {
+            private readonly object _sync;
+            private readonly List<string> _buffer;
+            private readonly string[] _previous;
+
+            public NotificationBufferScope(bool empty)
+            {
+                var type = typeof(Gdterm.UI.Controls.NotificationCenterPanel);
+                const System.Reflection.BindingFlags flags =
+                    System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic;
+                _sync = type.GetField("Sync", flags).GetValue(null);
+                _buffer = (List<string>)type.GetField("Buffer", flags).GetValue(null);
+                lock (_sync)
+                {
+                    _previous = _buffer.ToArray();
+                    _buffer.Clear();
+                    if (!empty)
+                    {
+                        _buffer.Add("02:25:12 [WARNING] probe-toast-0c9f9ea9");
+                        _buffer.Add("02:25:12 [PROBE] probe-direct-4ab70fba");
+                    }
+                }
+            }
+
+            public void Dispose()
+            {
+                lock (_sync)
+                {
+                    _buffer.Clear();
+                    _buffer.AddRange(_previous);
+                }
+            }
         }
 
         /// <summary>

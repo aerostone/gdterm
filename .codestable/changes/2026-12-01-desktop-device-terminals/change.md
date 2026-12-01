@@ -71,3 +71,5 @@ Astrolabe find_refs已调用，当前无C# LSP且词法漏调用；按项目约�
 - 旧 OTP 提交 dabc704 的五项 Actions 中四项通过，Windows verify 因 UI smoke 外层 6 分钟超时失败；日志确认前 5 分钟重复运行单测、余下仍有采集进展。专用 `--ui-smoke`/`--ui-matrix` 路由提前，单测由独立步骤执行，外层兜底 15 分钟，保留内部无进度看门狗。AppVeyor 55198057 的 UI 和测试通过，但 FreeRDP NOTICE 由 PS5.1 写入 BOM 后被编码门拒绝；改为显式无 BOM UTF-8，并归一化缓存中的同一 NOTICE。均等待新提交 CI 复验。
 
 - 完整原生最终 `/tmp/gdterm-device-all-final/result.json` 退出 0；渲染像素、SSH、主机密钥、凭据、SFTP、登录脚本、路由/代理、目录和命令输出传输、工具/缓冲、本地 PTY、设备、选择器锁定、OTP、主密码修改全部通过。结果与构建摘要留存在 `evidence/native-result.json`。经典 14 工程分别编译退出 0（`/tmp/gdterm-device-projects-final.log`）；14 项许可回归退出 0（`/tmp/gdterm-device-license-tests.log`）。CI 和独立验收待完成，因此 D3 仍不勾选。
+
+- CI 38ad1f5：三个 OS 契约/PTY/许可发布与 Linux 完整原生/多跳集成通过；AppVeyor 55198823 / 0.1.620 通过，NOTICE 无 BOM 修复有效。Windows verify 的构建、单测、UI/tree 和八格矩阵通过，仅像素门 notification-center 一张失败：专用 UI 路由不再执行 ObservabilityTests，原基线隐式依赖该单测的两条随机通知。测试侧增加锁内快照/替换/恢复的固定通知夹具，有数据场景保持原像素基线，并独立覆盖空态与对应已审图基线；不修改产品清空接口或放宽像素阈值。旧有数据截图与新空态截图分别匹配基线；等待新提交真实 Windows UI 复验，D3 继续保持未完成。
