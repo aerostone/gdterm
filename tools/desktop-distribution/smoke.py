@@ -83,10 +83,9 @@ def native_linux(root, evidence, env):
             child = None
         subprocess.run([str(installer), '--install'], env=env, check=True, capture_output=True, timeout=10)
         (evidence / 'installed-menu.desktop').write_bytes(entry.read_bytes())
-        if shutil.which('desktop-file-validate'):
-            validation = subprocess.run(['desktop-file-validate', str(entry)], capture_output=True, text=True, timeout=10)
-            (evidence / 'desktop-file-validation.log').write_text(validation.stdout + validation.stderr, encoding='utf-8')
-            validation.check_returncode()
+        with (evidence / 'desktop-entry-validation.log').open('wb') as log:
+            subprocess.run([sys.executable, str(package.HERE / 'menu_validation.py'), str(entry)],
+                           env=env, check=True, stdout=log, stderr=subprocess.STDOUT, timeout=10)
         with (evidence / 'native-menu.log').open('wb') as log:
             subprocess.run(['gtk-launch', 'gdterm'], env=env, cwd=evidence, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=15)
             window, _ = native.wait_window('gdterm', timeout=20)

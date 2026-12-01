@@ -63,6 +63,8 @@ contract:
 
 Linux启动器只定位自身app目录并透传参数；菜单脚本只写当前用户applications目录，不复制程序、不用sudo、不注册URL协议、不隐式改PATH。已存在其他内容的菜单项拒绝覆盖；重复安装幂等，卸载仅删除与当前包路径匹配的菜单项。
 
+Exec依次经过key-file字符串解码和参数解析，引号、美元和反引号必须覆盖两层转义，字面反斜线四层。验收用Linux菜单相同的GLib API加载原始文件、确认Exec存在，再真实启动；不能以desktop-file-validate对原始Exec的静态判定代替系统菜单解析。旧GLib 2.64接受了未覆盖两层的字符串，但2.80起实测无法读取Exec；该兼容差异以两版真实解析/启动回归及Ubuntu CI校验。
+
 macOS使用标准Contents/MacOS与Resources容器，apphost及其依赖留在同目录；从现有256px PNG生成ICNS，保留同源商标素材。Windows为现有apphost设置已有ICO资源。包版本来自明确的构建版本参数，不以本机时间推测。仅接受明确支持的六种RID（win/linux/osx的x64/arm64），CI当前仍验证win-x64/linux-x64/osx-arm64。
 
 ### 2. 名词与编排
@@ -114,3 +116,7 @@ macOS使用标准Contents/MacOS与Resources容器，apphost及其依赖留在同
 用户已授权按推荐值继续全部实现、无需逐项询问；本设计沿已批准跨平台路线落实分发切片，范围和常规实现选择按现有授权推进。
 
 - 最终本地：publish-final源码校验退出0；packages-final归档重建后，evidence-final原生专项退出0并确认菜单应用进程在关闭后结束。401文件完整性、执行位、系统菜单实际启动和数据保留通过，详见local-validation.json。
+
+- 首轮远端9d006d8：GitHub 46770333721的经典Windows和三平台现代任务均成功；ssh-jump的完整原生all成功，但新增菜单专项gtk-launch退出2（no such application）。Ubuntu24.04/GLib2.80容器复现原文件Exec无法读取；全量双层转义后2.64/2.80均能实际启动特殊路径中的脚本。契约测试据此增加系统GLib解析/实际子进程及参数数量断言，保留原安装/冲突/卸载验证；静态工具对Exec和实际GLib解析不一致，不再将它用作该项的验收事实源。规范参考：https://specifications.freedesktop.org/desktop-entry/1.5/exec-variables.html 。容器默认seccomp因宿主close_range返回EPERM阻止子进程，独立验证容器使用seccomp=unconfined、无网络和只读仓库挂载后12项退出0；本机12项也退出0。修复后完整原生与远端重跑待确认，首轮失败不记作完成。
+
+- 修复后本地：重发linux-arm64包并校验当前源码，evidence-glib-fixed-02原生专项退出0；GLib加载原文件、gtk-launch真实启动、401文件权限/哈希、171参考像素、正常关闭、进程结束及卸载保留密码库均通过。此前一次Xvfb被根分区满阻断，已将本任务旧验证缓存移动到/data并保留，释放空间后完整重跑成功；不把环境失败算通过。当前local-validation.json为修复后的包及结果，远端完整重跑待确认。

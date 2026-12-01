@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
 """Distribution contracts: complete payload, safe archives, native launchers."""
 import hashlib
+import ctypes.util
 import json
 import os
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import tempfile
 import tarfile
 import unittest
+import time
 import zipfile
 
 import package
@@ -159,7 +162,7 @@ class DistributionTests(unittest.TestCase):
     @unittest.skipIf(os.name == 'nt', 'POSIX launcher and menu script')
     def test_launcher_arguments_and_menu_lifecycle_in_special_path(self):
         host = self.fixture()
-        host.write_text('#!/bin/sh\nprintf "%s\\0" "$@" > "$GDT_CAPTURE"\n')
+        host.write_text('#!/bin/sh\nprintf "%s\\0" "$#" "$@" > "$GDT_CAPTURE"\n')
         archive = package.build(self.publish, 'linux-x64', '0.1.42', self.root / 'out')
         root = package.extract(archive, self.root / '目录 space "quote" $dollar `tick` %slash\\ apostrophe\'')
         self.assertTrue(os.access(root / 'gdterm', os.X_OK))
@@ -169,15 +172,22 @@ class DistributionTests(unittest.TestCase):
         (data / 'keep').write_text('credentials remain')
         env = dict(os.environ, GDT_CAPTURE=str(capture), XDG_DATA_HOME=str(data))
         subprocess.run([str(root / 'gdterm'), '--data-dir', 'a b', 'literal $`%'], env=env, cwd='/', check=True)
-        self.assertEqual(capture.read_bytes(), b'--data-dir\0a b\0literal $`%\0')
+        self.assertEqual(capture.read_bytes(), b'3\0--data-dir\0a b\0literal $`%\0')
         menu = data / 'applications/gdterm.desktop'
         installer = root / 'install-desktop.sh'
         for _ in range(2):
             subprocess.run([str(installer), '--install'], env=env, check=True, capture_output=True)
         self.assertIn('Type=Application', menu.read_text())
         self.assertIn('%%slash', menu.read_text())
-        if subprocess.run(['sh', '-c', 'command -v desktop-file-validate'], capture_output=True).returncode == 0:
-            subprocess.run(['desktop-file-validate', str(menu)], check=True, capture_output=True)
+        if sys.platform == 'linux' and ctypes.util.find_library('gio-2.0'):
+            capture.unlink()
+            validation = subprocess.run([sys.executable, str(package.HERE / 'menu_validation.py'), str(menu), '--launch'],
+                                        env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(validation.returncode, 0, validation.stderr)
+            deadline = time.monotonic() + 5
+            while not capture.exists() and time.monotonic() < deadline:
+                time.sleep(.02)
+            self.assertEqual(capture.read_bytes(), b'0\0')
         owned = menu.read_bytes()
         menu.write_text('[Desktop Entry]\nName=Other app\n')
         for action in ('--install', '--uninstall'):

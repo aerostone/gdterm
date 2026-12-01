@@ -454,4 +454,4 @@ ConnectionStoreJson实例接收动态主密码提供者，真正保存代理pass
 
 平台容器不持有连接、凭据或安全规则。Linux启动器只定位apphost并透传参数，显式菜单脚本只操作当前用户applications/gdterm.desktop，现存不同内容拒绝覆盖；Exec用/bin/sh接脚本路径而不使用-c，按桌面规范转义引号、反斜线和百分号。卸载仅删除本目录生成的菜单项；应用数据继续由现有StartupOptions/LocalApplicationData决定，macOS包体也不保存用户数据。macOS容器含Info.plist和同源ICNS，Windows使用已有ICO。签名、公证、安装器与更新仍未实现。
 
-CI对对应平台归档进行解压、许可/源码/哈希/权限检查，启动实际apphost验证无全局DOTNET_ROOT时的既有CLI契约；Linux另以原有X11驱动验证打包后的真实终端和gtk-launch菜单启动/卸载往返。容器验证与目标机完整UI验收分别记录。
+CI对对应平台归档进行解压、许可/源码/哈希/权限检查，启动实际apphost验证无全局DOTNET_ROOT时的既有CLI契约；Linux另以原有X11驱动验证打包后的真实终端和gtk-launch菜单启动/卸载往返。Exec经过key-file和参数两层解析，模板同时转义两层；菜单验证直接调用GLib加载原始desktop文件并确认Exec存在，避免旧库宽容处理与静态校验器之间的差异掩盖启动失败。容器验证与目标机完整UI验收分别记录。

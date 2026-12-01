@@ -22,9 +22,10 @@ fi
 draft=$(mktemp "$applications/.gdterm-menu.XXXXXX")
 trap 'rm -f -- "$draft"' 0
 trap 'exit 1' HUP INT TERM
-# Exec needs four backslashes for a literal backslash, and one before a quote.
+# Exec is a key-file string followed by shell-style argument parsing.
+# Escape quotes, dollars and backticks at both layers; literal backslashes need four.
 escape_value() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
-exec_path=$(printf '%s' "$app_dir/gdterm" | sed 's/\\/\\\\\\\\/g; s/"/\\"/g; s/\$/\\$/g; s/`/\\`/g; s/%/%%/g')
+exec_path=$(printf '%s' "$app_dir/gdterm" | sed 's/\\/\\\\\\\\/g; s/"/\\\\"/g; s/\$/\\\\$/g; s/`/\\\\`/g; s/%/%%/g')
 {
     printf '%s\n' '[Desktop Entry]' 'Version=1.0' 'Type=Application' 'Name=gdterm'
     # Keep the executable token stable: GLib's discovery checks do not expand %%.
