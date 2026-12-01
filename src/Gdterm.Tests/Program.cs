@@ -172,6 +172,7 @@ namespace Gdterm.Tests
             RunTest("DeviceSessions", DeviceSessionTests.Run);
             RunTest("SessionTransfer", SessionTransferTests.Run);
             RunTest("MacroRecorder", MacroRecorderTests.Run);
+            RunTest("TerminalCapture", TerminalCaptureTests.Run);
             RunTest("ScanPlugin", ScanPluginTests.Run);
             RunTest("AiSettingsFile", AiSettingsFileTests.Run);
             RunTest("PaletteUsageStore", PaletteUsageStoreTests.Run);

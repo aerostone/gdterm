@@ -619,7 +619,8 @@ namespace Gdterm.UI.Forms
                 () => _tabContainer != null ? _tabContainer.GetActiveTerminalControl() : null,
                 () => _tabContainer,
                 _statusBar,
-                () => Gdterm.UI.Program.RecordingsDir);
+                () => Gdterm.UI.Program.RecordingsDir,
+                () => _securityManager?.IsLocked != true);
             try
             {
                 _welcomeCoordinator = new WelcomePanelCoordinator(

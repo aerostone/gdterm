@@ -16,6 +16,7 @@ internal class TerminalCanvas : Control
     private readonly bool trimWhitespace;
     private readonly IBrush backdrop = new SolidColorBrush(Color.Parse("#000000"));
     public VtTerminalEngine Engine { get; }
+    public bool AutoResizeGrid { get; set; } = true;
     public double CellWidth { get; private set; }
     public double CellHeight { get; private set; }
     public string Preedit { get; set; } = "";
@@ -37,6 +38,7 @@ internal class TerminalCanvas : Control
     }
     public void ResizeGrid()
     {
+        if (!AutoResizeGrid) return;
         if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
         int cols = Math.Max(2, (int)(Bounds.Width / CellWidth)), rows = Math.Max(1, (int)(Bounds.Height / CellHeight));
         if (cols != Engine.Columns || rows != Engine.Rows) Engine.Resize(cols, rows);

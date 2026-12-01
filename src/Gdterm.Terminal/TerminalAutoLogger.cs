@@ -1,174 +1,120 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 
 namespace Gdterm.Terminal
 {
-    /// <summary>
-    /// 终端自动日志记录器——连接即录，按主机+时间命名，自动轮转
-    /// </summary>
-    public class TerminalAutoLogger : IDisposable
+    /// <summary>Opt-in readable terminal log. Output events are chunks, not lines.</summary>
+    public sealed class TerminalAutoLogger : IDisposable
     {
-        private StreamWriter _writer;
-        private readonly object _lock = new object();
-        private bool _disposed;
-        private int _bytesWritten;
-        private string _currentPath;
-
-        public bool IsRecording => _writer != null;
-        public string CurrentLogPath => _currentPath;
-        public long BytesWritten => _bytesWritten;
-
-        // ── 配置 ──
+        private readonly object sync = new object();
+        private readonly StringBuilder line = new StringBuilder();
+        private readonly Queue<string> files = new Queue<string>();
+        private StreamWriter writer;
+        private bool disposed, carriage;
+        private int escape;
+        private string prefix, currentPath;
+        private long bytes;
+        public bool IsRecording { get { lock (sync) return writer != null; } }
+        public string CurrentLogPath { get { lock (sync) return currentPath; } }
+        public long BytesWritten { get { lock (sync) return bytes; } }
         public string LogDirectory { get; set; }
-        // 默认收紧：10MB x 3，避免便携环境磁盘膨胀（可按需调大）
-        public long MaxFileSizeBytes { get; set; } = 10 * 1024 * 1024; // 10MB
+        public long MaxFileSizeBytes { get; set; } = 10 * 1024 * 1024;
         public int MaxFileCount { get; set; } = 3;
         public bool EnableTimestamp { get; set; } = true;
         public string DateFormat { get; set; } = "yyyy-MM-dd HH:mm:ss.fff";
-
-        /// <summary>当日志文件切换时触发</summary>
         public event Action<string> LogFileRotated;
-
-        /// <summary>当有新内容写入时触发（用于 UI 统计）</summary>
         public event Action<int> DataWritten;
+        public TerminalAutoLogger(string directory) { LogDirectory = directory; }
 
-        public TerminalAutoLogger(string logDirectory)
-        {
-            LogDirectory = logDirectory;
-        }
-
-        /// <summary>开始记录（连接时调用）</summary>
         public void StartRecording(string hostName, string connectionName = null)
         {
-            lock (_lock)
+            lock (sync)
             {
-                if (_writer != null) StopRecording();
-
-                if (!Directory.Exists(LogDirectory))
-                    Directory.CreateDirectory(LogDirectory);
-
-                var safeHost = SanitizeFileName(hostName);
-                var safeName = SanitizeFileName(connectionName ?? hostName);
-                var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                _currentPath = Path.Combine(LogDirectory, string.Format("{0}_{1}_{2}.log", safeName, safeHost, timestamp));
-
-                _writer = new StreamWriter(_currentPath, false, Encoding.UTF8) { AutoFlush = true };
-                _bytesWritten = 0;
-
-                // 写头部
-                _writer.WriteLine("# gdterm terminal log");
-                _writer.WriteLine("# Host: {0}", hostName);
-                _writer.WriteLine("# Started: {0}", DateTime.Now.ToString(DateFormat));
-                _writer.WriteLine("# ─────────────────────────────────────");
-                _writer.Flush();
+                if (disposed) throw new ObjectDisposedException(nameof(TerminalAutoLogger));
+                StopRecording(); files.Clear(); line.Clear(); escape = 0; carriage = false;
+                Directory.CreateDirectory(LogDirectory);
+                prefix = SafeName(connectionName ?? hostName) + "_" + SafeName(hostName);
+                OpenFile();
+                writer.WriteLine("# gdterm terminal log");
+                writer.WriteLine("# Host: " + (hostName ?? "").Replace('\r', ' ').Replace('\n', ' '));
+                writer.WriteLine("# Started: " + DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture));
             }
         }
 
-        /// <summary>记录终端输出（每行调用）</summary>
-        public void LogOutput(string line)
+        private void OpenFile()
         {
-            lock (_lock)
+            string path = Path.Combine(LogDirectory, prefix + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture)
+                + "_" + Guid.NewGuid().ToString("N") + ".log");
+            writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), new UTF8Encoding(false)) { AutoFlush = true };
+            currentPath = path; bytes = 0; files.Enqueue(path);
+            // Only this session's segments are eligible. Never delete another host's logs.
+            while (files.Count > Math.Max(1, MaxFileCount)) File.Delete(files.Dequeue());
+        }
+
+        public void LogOutput(string text)
+        {
+            lock (sync)
             {
-                if (_writer == null || _disposed) return;
-
-                try
+                if (writer == null || disposed || string.IsNullOrEmpty(text)) return;
+                foreach (char ch in text)
                 {
-                    if (EnableTimestamp)
+                    if (escape != 0)
                     {
-                        var ts = DateTime.Now.ToString(DateFormat);
-                        _writer.Write("[{0}] ", ts);
+                        if (escape == 1) escape = ch == '[' ? 2 : (ch == ']' || ch == 'P' || ch == '_' || ch == '^') ? 3 : 0;
+                        else if (escape == 2) { if (ch >= '@' && ch <= '~') escape = 0; }
+                        else if (escape == 3) { if (ch == '\x07') escape = 0; else if (ch == '\x1b') escape = 4; }
+                        else escape = ch == '\\' ? 0 : 3;
+                        continue;
                     }
-
-                    _writer.WriteLine(line);
-                    _bytesWritten += (line?.Length ?? 0) + 20;
-
-                    // 检查轮转
-                    if (_bytesWritten >= MaxFileSizeBytes)
-                        RotateLog();
-
-                    DataWritten?.Invoke(line?.Length ?? 0);
+                    if (ch == '\x1b') { escape = 1; continue; }
+                    if (ch == '\n') { WriteLine(); carriage = false; continue; }
+                    if (ch == '\r') { carriage = true; continue; }
+                    if (carriage) { line.Clear(); carriage = false; }
+                    if (ch == '\b') { if (line.Length > 0) line.Length--; }
+                    else if (!char.IsControl(ch) || ch == '\t') line.Append(ch);
+                    if (line.Length >= 65536) WriteLine(); // Bound output without a newline.
                 }
-                catch { }
+                DataWritten?.Invoke(text.Length);
             }
         }
 
-        /// <summary>停止记录（断开时调用）</summary>
+        private void WriteLine()
+        {
+            string text = (EnableTimestamp ? "[" + DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture) + "] " : "") + line;
+            writer.WriteLine(text); bytes += Encoding.UTF8.GetByteCount(text + writer.NewLine); line.Clear();
+            if (MaxFileSizeBytes > 0 && bytes >= MaxFileSizeBytes)
+            {
+                writer.Dispose(); writer = null; OpenFile(); LogFileRotated?.Invoke(currentPath);
+            }
+        }
+
         public void StopRecording()
         {
-            lock (_lock)
+            lock (sync)
             {
-                if (_writer == null) return;
+                if (writer == null) return;
                 try
                 {
-                    _writer.WriteLine();
-                    _writer.WriteLine("# ─────────────────────────────────────");
-                    _writer.WriteLine("# Ended: {0}", DateTime.Now.ToString(DateFormat));
-                    _writer.Flush();
-                    _writer.Close();
+                    if (line.Length > 0) WriteLine();
+                    writer.WriteLine("# Ended: " + DateTime.Now.ToString(DateFormat, CultureInfo.InvariantCulture));
                 }
-                catch { }
-                _writer = null;
-                _currentPath = null;
+                finally { writer?.Dispose(); writer = null; currentPath = null; line.Clear(); escape = 0; carriage = false; }
             }
         }
-
-        private void RotateLog()
+        internal static string SafeName(string value)
         {
-            try
+            var safe = new StringBuilder();
+            foreach (char c in value ?? "session")
             {
-                _writer.Flush();
-                _writer.Close();
-                _writer = null;
-
-                // 清理旧文件
-                CleanOldFiles();
-
-                // 创建新文件
-                var dir = Path.GetDirectoryName(_currentPath);
-                var name = Path.GetFileNameWithoutExtension(_currentPath);
-                var ext = Path.GetExtension(_currentPath);
-                var timestamp = DateTime.Now.ToString("yyyyMMdd_HHmmss");
-                _currentPath = Path.Combine(dir, string.Format("{0}_{1}{2}", name, timestamp, ext));
-                _writer = new StreamWriter(_currentPath, false, Encoding.UTF8) { AutoFlush = true };
-                _bytesWritten = 0;
-
-                LogFileRotated?.Invoke(_currentPath);
+                if (safe.Length == 60) break;
+                safe.Append(char.IsControl(c) || " \\/:*?\"<>|".IndexOf(c) >= 0 ? '_' : c);
             }
-            catch { }
+            string name = safe.ToString().Trim('.', '_');
+            return name.Length == 0 ? "session" : name;
         }
-
-        private void CleanOldFiles()
-        {
-            try
-            {
-                if (!Directory.Exists(LogDirectory)) return;
-                var files = Directory.GetFiles(LogDirectory, "*.log");
-                if (files.Length <= MaxFileCount) return;
-                Array.Sort(files);
-                for (int i = 0; i < files.Length - MaxFileCount; i++)
-                {
-                    try { File.Delete(files[i]); } catch { }
-                }
-            }
-            catch { }
-        }
-
-        private static string SanitizeFileName(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return "unknown";
-            foreach (char c in Path.GetInvalidFileNameChars())
-                name = name.Replace(c, '_');
-            return name.Replace(':', '_').Replace(' ', '_');
-        }
-
-        public void Dispose()
-        {
-            if (!_disposed)
-            {
-                _disposed = true;
-                StopRecording();
-            }
-        }
+        public void Dispose() { lock (sync) { if (disposed) return; disposed = true; StopRecording(); } }
     }
 }

@@ -48,7 +48,6 @@ namespace Gdterm.UI.Controls
         private IRenderer _renderer;
         private CellGdiRenderer _cellRenderer;
         private TerminalProfile _profile;
-        private TerminalAutoLogger _autoLogger;
         private bool _isPaused = true;
         private bool _disposed;
         private bool _connecting;
@@ -132,7 +131,7 @@ namespace Gdterm.UI.Controls
                 try
                 {
                     var logDir = Path.Combine(
-                        AppDomain.CurrentDomain.BaseDirectory, "logs", "terminal");
+                        AppDomain.CurrentDomain.BaseDirectory, "data", "logs", "terminal");
                     EnableAutoLog(logDir);
                 }
                 catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
@@ -173,6 +172,7 @@ namespace Gdterm.UI.Controls
 
         private void InitializeComponent()
         {
+            InitializeCapture();
             // 全局外观优先于默认 Classic/Consolas/12；连接级 profile 非默认时覆盖
             var ga = Gdterm.UI.Program.GlobalAppearance;
             string schemeName = _profile != null && !string.IsNullOrWhiteSpace(_profile.ColorScheme)
@@ -692,8 +692,8 @@ namespace Gdterm.UI.Controls
             if (_session.IsZmodemReceiving) return;
             try
             {
-                RecordInputBytes(data);
                 _session.SendBytes(data);
+                RecordInputBytes(data);
                 try
                 {
                     if (_macroRecorder != null && _macroRecorder.IsRecording)
@@ -1322,7 +1322,7 @@ public async void Connect()
             if (_disposed) return;
             // P1-2：会话断了就地收尾录制（写 end 行）。等 Dispose 再收尾的话，
             // 用户"关标签前先断开"这条最常见路径里，文件会缺尾部时长/帧数统计。
-            DiagLog.Try("TerminalControl.Recording.StopOnDisconnect", () => StopSessionRecording());
+            DiagLog.Try("TerminalControl.Recording.StopOnDisconnect", () => _capture.Stop());
             void Raise()
             {
                 try { SessionDisconnected?.Invoke(this, EventArgs.Empty); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
@@ -1333,13 +1333,10 @@ public async void Connect()
 
         public void EnableAutoLog(string logDirectory)
         {
-            if (string.IsNullOrEmpty(logDirectory) || _autoLogger != null) return;
-            _autoLogger = new TerminalAutoLogger(logDirectory)
-            {
-                MaxFileSizeBytes = 10 * 1024 * 1024,
-                MaxFileCount = 3
-            };
-            try { _autoLogger.StartRecording(_config?.Host ?? "session", _config?.Name); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
+            if (string.IsNullOrEmpty(logDirectory)) return;
+            try { _capture.StartLog(logDirectory, _config?.Host ?? "session", _config?.Name); }
+            catch (Exception ex) { DiagLog.Swallowed("TerminalControl.AutoLog", ex); }
+
         }
 
         public void PauseRendering()
@@ -1562,7 +1559,6 @@ public async void Connect()
 
             if (!SafeSend(text))
                 return false;
-            RecordInput(text);
 
             if (isCommandLine && !string.IsNullOrWhiteSpace(trimmed))
             {
@@ -1645,6 +1641,7 @@ public async void Connect()
             try
             {
                 _session.SendInput(text);
+                RecordInput(text);
                 try { if (_macroRecorder != null && _macroRecorder.IsRecording) _macroRecorder.RecordInput(text); }
                 catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl.Macro", exSwallowed); } catch { } }
                 return true;
@@ -2000,7 +1997,6 @@ public async void Connect()
                 try { _renderer?.Write(e.Text); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
                 RecordOutput(e.Text);
                 try { EvaluateTriggers(e.Text); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl.Triggers", exSwallowed); } catch { } }
-                try { _autoLogger?.LogOutput(e.Text); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
                 return;
             }
 
@@ -2019,12 +2015,12 @@ public async void Connect()
             RecordOutput(e.Text);   // P1-2：先入录再判断分支，录制与暂停/渲染状态无关
             // P1-7：触发器只看输出流，与渲染无关
             try { EvaluateTriggers(e.Text); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl.Triggers", exSwallowed); } catch { } }
-            try { _autoLogger?.LogOutput(e.Text); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
         }
 
 
         public void ClearCachedCredentials()
         {
+            _capture.Stop();
             Credentials = null;
             _macroRecorder?.Dispose(); _macroRecorder = null;
         }
@@ -2041,7 +2037,7 @@ public async void Connect()
                     RestoreMousePointer();
                     Credentials = null;
                     // P1-2：令牌/会话拆除前先收尾录制，否则尾部缺 end 行、缓冲丢最后几帧
-                    DiagLog.Try("TerminalControl.Dispose.Recording", () => StopSessionRecording());
+                    DiagLog.Try("TerminalControl.Dispose.Recording", () => _capture.Dispose());
                     if (_cellRenderer != null)
                     {
                         try { _cellRenderer.SendToHost -= OnCellSendToHost; } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
@@ -2060,7 +2056,6 @@ public async void Connect()
                         _session = null;
                         try { SessionDisconnected?.Invoke(this, EventArgs.Empty); } catch (System.Exception exSwallowed) { try { DiagLog.Swallowed("TerminalControl", exSwallowed); } catch { } }
                     }
-                    DiagLog.Try("TerminalControl.Dispose.AutoLog", () => _autoLogger?.Dispose());
                     DiagLog.Try("TerminalControl.Dispose.Renderer", () =>
                     {
                         if (_renderer != null)

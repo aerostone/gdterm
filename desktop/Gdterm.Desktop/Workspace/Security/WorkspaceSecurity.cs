@@ -33,8 +33,10 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
     public string ConfigurationError { get; }
     public event Action Changed;
 
+    public string DataRoot { get; private set; }
     public WorkspaceSecurity(string root, AuditLogger audit, Action clear)
     {
+        DataRoot = root;
         this.root = root; this.clear = clear;
         Gdterm.Security.Models.MasterPasswordConfig config = null;
         try { MasterPasswordChange.RecoverInterrupted(root); config = MasterPasswordStore.Load(root); }

@@ -35,6 +35,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private readonly List<TabItem> tabItems = new();
     private readonly Dictionary<TabItem, ISessionPane> pages = new();
     private MacroWindow macroWindow;
+    private RecordingsWindow recordingsWindow;
     private readonly ComboBox importFormat = new() { SelectedIndex = 0, ItemsSource = new[] { "gdterm JSON", "Xshell (.xsh)", "MobaXterm (.ini)", "WindTerm (user.sessions)" }, Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Stretch };
     private bool closing, closed, askingClose;
 
@@ -66,6 +67,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         Add(toolbar, L10n.T("终端设置"), OpenTerminalSettings);
         Add(toolbar, L10n.T("工具箱"), OpenTools);
         Add(toolbar, L10n.T("宏管理"), OpenMacros);
+        Add(toolbar, L10n.T("录制与日志"), OpenRecordings);
         Add(toolbar, L10n.T("OTP 管理器"), OpenOtp);
         Add(toolbar, L10n.T("锁定"), () => { security.Lock(); return Task.CompletedTask; });
         var imports = new WrapPanel { Margin = new Thickness(5) };
@@ -122,6 +124,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             else if (e.Key == Key.P) { e.Handled = true; await Run(OpenTerminalSettings); }
             else if (e.Key == Key.G) { e.Handled = true; await Run(OpenOtp); }
             else if (e.Key == Key.U) { e.Handled = true; await Run(OpenTools); }
+            else if (e.Key == Key.Q) { e.Handled = true; await Run(OpenRecordings); }
             else if (e.Key == Key.M) { e.Handled = true; await Run(OpenMacros); }
             else if (e.Key == Key.PageUp || e.Key == Key.PageDown)
             {
@@ -252,6 +255,15 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     {
         var pane = tabs.SelectedItem is TabItem item && pages.TryGetValue(item, out var selected) ? selected : null;
         new ToolsWindow(security, pane as SshPane).Show(this); return Task.CompletedTask;
+    }
+    private Task OpenRecordings()
+    {
+        if (recordingsWindow?.IsVisible == true) { recordingsWindow.Activate(); return Task.CompletedTask; }
+        recordingsWindow = new RecordingsWindow(root, security,
+            () => tabs.SelectedItem is TabItem tab && pages.TryGetValue(tab, out var pane) ? pane.CaptureTerminal : null,
+            () => pages.Values.SelectMany(pane => new[] { pane.CaptureTerminal?.Capture.RecordingPath, pane.CaptureTerminal?.Capture.LogPath }).Where(path => path != null).ToArray());
+        recordingsWindow.Closed += (_, _) => recordingsWindow = null;
+        recordingsWindow.Show(this); return Task.CompletedTask;
     }
     private Task OpenMacros()
     {

@@ -53,6 +53,7 @@ internal sealed class SshPane : UserControl, ISessionPane
     private bool Allowed => !closed && security?.IsLocked != true;
     private Window Owner => (Window)TopLevel.GetTopLevel(this);
     private IStorageProvider StorageProvider => TopLevel.GetTopLevel(this).StorageProvider;
+    public TerminalView CaptureTerminal => terminal;
     public bool HasSession => session != null || connecting;
     public bool IsConnected => Allowed && session?.IsConnected == true;
     public bool IsMacroRecording => macroRecorder?.IsRecording == true;
@@ -102,6 +103,7 @@ internal sealed class SshPane : UserControl, ISessionPane
         Add(actions, L10n.T("暂停传输"), () => { if (transfer != null && transferOperation != SessionTransferOperation.Command) transfer.Cancel(true); return Task.CompletedTask; });
         Add(actions, L10n.T("免安装下载"), DownloadRemote);
         Add(actions, L10n.T("搜索/导出缓冲"), ShowBuffer);
+        TerminalCaptureActions.Add(actions, () => terminal, security);
         Add(actions, L10n.T("取消传输"), () => {
             if (transfer != null) transfer.Cancel(false);
             else if (session?.IsZmodemReceiving == true) session.CancelZmodemReceive();
@@ -170,6 +172,7 @@ internal sealed class SshPane : UserControl, ISessionPane
             var view = new TerminalView(ssh, Confirm, msg => status.Text = msg,
                 command => audit.LogCommand(config.Id, command), TerminalProfile.FromMetadata(config.Metadata), () => Allowed && macroReplay == null,
                 input => { if (Allowed && session == ssh) macroRecorder?.RecordInput(input); });
+            view.ConfigureCapture(config, security.DataRoot);
             view.FindRequested += async () => { try { await ShowBuffer(); } catch (Exception ex) { status.Text = ex.Message; } };
             session = ssh; terminal = view; connecting = true; login.IsEnabled = false;
             ssh.ZmodemReceiveRequested += (_, _) => Dispatcher.UIThread.Post(() => PickTransferFiles(ssh, false));
@@ -211,6 +214,7 @@ internal sealed class SshPane : UserControl, ISessionPane
     {
         IsEnabled = !locked;
         if (!locked) return;
+        terminal?.Capture.Stop();
         CancelMacroReplay();
         DiscardMacroRecording();
         password.Text = ""; key.Text = "";

@@ -67,3 +67,10 @@ items:
     status: done
     feature: 2026-12-01-desktop-macro-workspace
     minimal_loop: false
+
+  - slug: desktop-session-recording
+    description: 同源会话录制、文本日志与现代本地回放中心
+    depends_on: [desktop-macro-workspace]
+    status: in-progress
+    feature: 2026-12-01-desktop-session-recording
+    minimal_loop: false

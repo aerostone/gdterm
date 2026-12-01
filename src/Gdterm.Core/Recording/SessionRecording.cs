@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 
 namespace Gdterm.Core.Recording
 {
@@ -81,6 +83,9 @@ namespace Gdterm.Core.Recording
 
         /// <summary>单个帧载荷上限：防坏文件里一个超长行把内存吃光。</summary>
         private const int MaxFrameBytes = 4 * 1024 * 1024;
+        public const long MaxFileBytes = 64 * 1024 * 1024;
+        public const long MaxDurationMs = 366L * 24 * 60 * 60 * 1000;
+        public const int MaxFrames = 200000;
 
         public SessionRecordingHeader Header { get; private set; }
         public List<SessionFrame> Frames { get; private set; }
@@ -162,6 +167,7 @@ namespace Gdterm.Core.Recording
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("path 为空", "path");
             if (!File.Exists(path)) throw new FileNotFoundException("录制文件不存在", path);
 
+            if (new FileInfo(path).Length > MaxFileBytes) throw new InvalidDataException("Recording exceeds 64 MiB.");
             var rec = new SessionRecording();
             using (var reader = new StreamReader(path, Encoding.UTF8, false))
             {
@@ -186,39 +192,49 @@ namespace Gdterm.Core.Recording
                         {
                             rec.EndedUtc = ParseEndLine(line) ?? rec.EndedUtc;
                             long tailMs;
-                            if (ParseEndDuration(line, out tailMs)) rec.TailDurationMs = tailMs;
+                            if (ParseEndDuration(line, out tailMs) && tailMs <= MaxDurationMs) rec.TailDurationMs = tailMs;
                             // 缺 duration=（老文件/写端崩溃）不记坏行：退回「最后一帧偏移」，那是单调的，够用
                         }
                         continue;
                     }
                     var frame = ParseFrame(line);
-                    if (frame == null) { rec.SkippedLines++; continue; }
+                    if (frame == null || (rec.Frames.Count > 0 && frame.OffsetMs < rec.Frames[rec.Frames.Count - 1].OffsetMs))
+                    { rec.SkippedLines++; continue; }
+                    if (rec.Frames.Count >= MaxFrames) throw new InvalidDataException("Recording has too many frames.");
                     rec.Frames.Add(frame);
                 }
             }
             return rec;
         }
 
+        [DataContract]
+        private sealed class HeaderData
+        {
+            [DataMember(Name = "v")] public int? Version { get; set; }
+            [DataMember(Name = "cols")] public int? Columns { get; set; }
+            [DataMember(Name = "rows")] public int? Rows { get; set; }
+            [DataMember(Name = "host")] public string Host { get; set; }
+            [DataMember(Name = "name")] public string Name { get; set; }
+            [DataMember(Name = "started")] public string Started { get; set; }
+        }
+
         private static SessionRecordingHeader ParseHeader(string json)
         {
-            var h = new SessionRecordingHeader();
-            // 头信息只有 6 个字段，专门写个极小 JSON 读取器比引第三方解析器划算
-            // （Core 不依赖 System.Text.Json：net462 上要额外 NuGet，绿色版不引包）
-            h.Version = (int)ReadNumber(json, "v", FormatVersion);
-            h.Columns = (int)ReadNumber(json, "cols", 80);
-            h.Rows = (int)ReadNumber(json, "rows", 24);
-            h.Host = ReadString(json, "host");
-            h.ConnectionName = ReadString(json, "name");
-            string started = ReadString(json, "started");
+            if (json.Length > 65536 || !json.TrimStart().StartsWith("{", StringComparison.Ordinal))
+                throw new InvalidDataException("Invalid recording header.");
+            JsonText.TransformStringProperties(json, (key, value) => value);
+            HeaderData data;
+            using (var stream = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                data = (HeaderData)new DataContractJsonSerializer(typeof(HeaderData)).ReadObject(stream);
+            var h = new SessionRecordingHeader {
+                Version = data.Version ?? FormatVersion, Columns = data.Columns ?? 80,
+                Rows = data.Rows ?? 24, Host = data.Host, ConnectionName = data.Name
+            };
+            if (h.Version != FormatVersion || h.Columns < 1 || h.Columns > 500 || h.Rows < 1 || h.Rows > 200)
+                throw new InvalidDataException("Unsupported recording version or terminal dimensions.");
             DateTime parsed;
-            if (!string.IsNullOrEmpty(started) &&
-                DateTime.TryParse(started, CultureInfo.InvariantCulture,
-                    DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out parsed))
-                h.StartedUtc = parsed;
-            if (h.Columns <= 0) h.Columns = 80;
-            if (h.Rows <= 0) h.Rows = 24;
-            if (h.Version > FormatVersion)
-                throw new InvalidDataException("录制文件版本 " + h.Version + " 高于本程序支持的 " + FormatVersion);
+            if (!string.IsNullOrEmpty(data.Started) && DateTime.TryParse(data.Started, CultureInfo.InvariantCulture,
+                DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out parsed)) h.StartedUtc = parsed;
             return h;
         }
 
@@ -226,7 +242,7 @@ namespace Gdterm.Core.Recording
         {
             // "<kind> <ms> <base64>"
             int sp1 = line.IndexOf(' ');
-            if (sp1 <= 0) return null;
+            if (sp1 != 1) return null;
             int sp2 = line.IndexOf(' ', sp1 + 1);
             if (sp2 <= sp1) return null;
 
@@ -238,7 +254,7 @@ namespace Gdterm.Core.Recording
 
             long ms;
             if (!long.TryParse(line.Substring(sp1 + 1, sp2 - sp1 - 1), NumberStyles.Integer,
-                    CultureInfo.InvariantCulture, out ms) || ms < 0)
+                    CultureInfo.InvariantCulture, out ms) || ms < 0 || ms > MaxDurationMs)
                 return null;
 
             string b64 = line.Substring(sp2 + 1).Trim();
@@ -278,107 +294,8 @@ namespace Gdterm.Core.Recording
                 CultureInfo.InvariantCulture, out ms) && ms >= 0;
         }
 
-        // ── 微型 JSON 取值（只服务头部，字段名靠引号定位，不处理嵌套） ──
+        internal static string Escape(string s) { return JsonText.Escape(s ?? ""); }
 
-        private static double ReadNumber(string json, string key, double fallback)
-        {
-            string raw = ReadRaw(json, key);
-            double value;
-            if (raw != null && double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
-                return value;
-            return fallback;
-        }
-
-        private static string ReadString(string json, string key)
-        {
-            string raw = ReadRaw(json, key);
-            if (raw == null) return null;
-            if (raw.Length >= 2 && raw[0] == '"' && raw[raw.Length - 1] == '"')
-                return Unescape(raw.Substring(1, raw.Length - 2));
-            return raw;
-        }
-
-        private static string ReadRaw(string json, string key)
-        {
-            string token = "\"" + key + "\"";
-            int i = json.IndexOf(token, StringComparison.Ordinal);
-            if (i < 0) return null;
-            i = json.IndexOf(':', i + token.Length);
-            if (i < 0) return null;
-            i++;
-            while (i < json.Length && (json[i] == ' ' || json[i] == '\t')) i++;
-            if (i >= json.Length) return null;
-
-            if (json[i] == '"')
-            {
-                int end = i + 1;
-                while (end < json.Length)
-                {
-                    if (json[end] == '\\') { end += 2; continue; }
-                    if (json[end] == '"') return json.Substring(i, end - i + 1);
-                    end++;
-                }
-                return null;
-            }
-            int stop = i;
-            while (stop < json.Length && json[stop] != ',' && json[stop] != '}') stop++;
-            return json.Substring(i, stop - i).Trim();
-        }
-
-        private static string Unescape(string s)
-        {
-            if (s.IndexOf('\\') < 0) return s;
-            var sb = new StringBuilder(s.Length);
-            for (int i = 0; i < s.Length; i++)
-            {
-                if (s[i] != '\\' || i + 1 >= s.Length) { sb.Append(s[i]); continue; }
-                char c = s[++i];
-                switch (c)
-                {
-                    case 'n': sb.Append('\n'); break;
-                    case 'r': sb.Append('\r'); break;
-                    case 't': sb.Append('\t'); break;
-                    case 'u':
-                        if (i + 4 < s.Length)
-                        {
-                            int code;
-                            if (int.TryParse(s.Substring(i + 1, 4), NumberStyles.HexNumber,
-                                    CultureInfo.InvariantCulture, out code))
-                            {
-                                sb.Append((char)code);
-                                i += 4;
-                                break;
-                            }
-                        }
-                        sb.Append('u');
-                        break;
-                    default: sb.Append(c); break;
-                }
-            }
-            return sb.ToString();
-        }
-
-        internal static string Escape(string s)
-        {
-            if (string.IsNullOrEmpty(s)) return string.Empty;
-            var sb = new StringBuilder(s.Length + 8);
-            foreach (char c in s)
-            {
-                switch (c)
-                {
-                    case '"': sb.Append("\\\""); break;
-                    case '\\': sb.Append("\\\\"); break;
-                    case '\n': sb.Append("\\n"); break;
-                    case '\r': sb.Append("\\r"); break;
-                    case '\t': sb.Append("\\t"); break;
-                    default:
-                        if (c < 0x20) sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture));
-                        else sb.Append(c);
-                        break;
-                }
-            }
-            return sb.ToString();
-        }
     }
 
     /// <summary>
@@ -403,17 +320,23 @@ namespace Gdterm.Core.Recording
             if (string.IsNullOrEmpty(path)) throw new ArgumentException("path 为空", "path");
             if (header == null) header = new SessionRecordingHeader();
 
+            if (header.Version != SessionRecording.FormatVersion || header.Columns < 1 || header.Columns > 500 || header.Rows < 1 || header.Rows > 200)
+                throw new ArgumentOutOfRangeException(nameof(header));
             _path = path;
             string dir = System.IO.Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
 
             var utf8 = new UTF8Encoding(false);
-            _writer = new StreamWriter(path, false, utf8);
+            _writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read), utf8);
             _writer.NewLine = "\n";   // 固定 LF：跨工具 diff/grep 友好
 
-            _writer.WriteLine(SessionRecording.Magic);
-            _writer.WriteLine(BuildHeaderLine(header));
-            _writer.Flush();
+            try
+            {
+                _writer.WriteLine(SessionRecording.Magic);
+                _writer.WriteLine(BuildHeaderLine(header));
+                _writer.Flush();
+            }
+            catch { _writer.Dispose(); throw; }
         }
 
         private static string BuildHeaderLine(SessionRecordingHeader h)
@@ -446,6 +369,9 @@ namespace Gdterm.Core.Recording
             {
                 if (_disposed) return;
                 long ms = _clock.ElapsedMilliseconds;
+                if (_frames >= SessionRecording.MaxFrames || BytesWritten + count > SessionRecording.MaxFileBytes / 2 || ms > SessionRecording.MaxDurationMs)
+                    throw new IOException("Recording limit reached; start a new recording.");
+                if (count > 4 * 1024 * 1024) throw new IOException("Recording frame exceeds 4 MiB.");
                 string b64 = Convert.ToBase64String(data, offset, count);
                 _writer.Write(kind == SessionFrameKind.Input ? 'i' : 'o');
                 _writer.Write(' ');
@@ -464,7 +390,7 @@ namespace Gdterm.Core.Recording
             lock (_lock)
             {
                 if (_disposed) return;
-                try { _writer.Flush(); } catch { }
+                _writer.Flush();
             }
         }
 
@@ -484,9 +410,9 @@ namespace Gdterm.Core.Recording
                     _writer.Write(_frames.ToString(CultureInfo.InvariantCulture));
                     _writer.Write('\n');
                     _writer.Flush();
-                    _writer.Dispose();
+
                 }
-                catch { }
+                finally { _writer.Dispose(); }
             }
         }
     }

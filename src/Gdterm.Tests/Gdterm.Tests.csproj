@@ -159,6 +159,7 @@
     <Compile Include="Terminal\DeviceSessionTests.cs" />
     <Compile Include="Terminal\SessionTransferTests.cs" />
     <Compile Include="Terminal\MacroRecorderTests.cs" />
+    <Compile Include="Terminal\TerminalCaptureTests.cs" />
     <Compile Include="Terminal\MultiSessionTests.cs" />
     <Compile Include="Terminal\TerminalOutputTailTests.cs" />
     <Compile Include="Terminal\TerminalNotificationTests.cs" />

@@ -34,12 +34,13 @@ internal static class TerminalProfileEditor
         var blink = new CheckBox { Content = L10n.T("光标闪烁"), IsChecked = profile.CursorBlink };
         var copy = new CheckBox { Content = L10n.T("选中即复制"), IsChecked = profile.CopyOnSelect };
         var trim = new CheckBox { Content = L10n.T("复制时去除尾部空白"), IsChecked = profile.TrimTrailingWhitespace };
+        var autoLog = new CheckBox { Content = L10n.T("连接后自动记录文本日志（明文，默认关闭）"), IsChecked = profile.AutoLog };
         var hide = new CheckBox { Content = L10n.T("输入时隐藏鼠标指针"), IsChecked = profile.HideMousePointerWhileTyping };
         WorkspaceUi.Field(fields, "TERM", term); WorkspaceUi.Field(fields, L10n.T("编码"), encoding);
         WorkspaceUi.Field(fields, L10n.T("字体"), font); WorkspaceUi.Field(fields, L10n.T("字体大小（0 为默认）"), size);
         WorkspaceUi.Field(fields, L10n.T("回滚行数"), scrollback); WorkspaceUi.Field(fields, "Locale", locale);
         WorkspaceUi.Field(fields, L10n.T("光标样式"), cursor); fields.Children.Add(blink);
-        WorkspaceUi.Field(fields, L10n.T("右键行为"), rightClick); fields.Children.Add(copy); fields.Children.Add(trim); fields.Children.Add(hide);
+        WorkspaceUi.Field(fields, L10n.T("右键行为"), rightClick); fields.Children.Add(copy); fields.Children.Add(trim); fields.Children.Add(hide); fields.Children.Add(autoLog);
         fields.Children.Add(new TextBlock { Text = L10n.T("保存后新建会话生效；已有会话继续使用原设置。"), TextWrapping = TextWrapping.Wrap });
         var error = new TextBlock { TextWrapping = TextWrapping.Wrap }; fields.Children.Add(error);
         var footer = new WrapPanel { Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Right };
@@ -53,7 +54,7 @@ internal static class TerminalProfileEditor
             profile.FontSize = fontSize; profile.ScrollbackLines = lines; profile.Locale = locale.Text?.Trim();
             profile.CursorStyle = cursor.SelectedItem as string; profile.RightClickMode = rightClick.SelectedItem as string;
             profile.CursorBlink = blink.IsChecked == true; profile.CopyOnSelect = copy.IsChecked == true; profile.TrimTrailingWhitespace = trim.IsChecked == true;
-            profile.HideMousePointerWhileTyping = hide.IsChecked == true;
+            profile.HideMousePointerWhileTyping = hide.IsChecked == true; profile.AutoLog = autoLog.IsChecked == true;
             workspace.SaveTerminalProfile(config.Id, profile); window.Close(); return Task.CompletedTask;
         }, ex => error.Text = ex.Message);
         save.IsDefault = true; footer.Children.Add(save);

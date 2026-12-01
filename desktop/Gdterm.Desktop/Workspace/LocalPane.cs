@@ -26,6 +26,7 @@ internal sealed class LocalPane : UserControl, ISessionPane
     private bool closed, connecting, initialized;
     private bool Allowed => !closed && !security.IsLocked;
     private Window Owner => TopLevel.GetTopLevel(this) as Window;
+    public TerminalView CaptureTerminal => terminal;
     public bool HasSession => connecting || session?.IsConnected == true;
 
     public LocalPane(DangerousCommandDetector detector, AuditLogger audit, WorkspaceSecurity security)
@@ -35,6 +36,7 @@ internal sealed class LocalPane : UserControl, ISessionPane
         actions.Children.Add(WorkspaceUi.Button(L10n.T("本地终端"), Start, ex => status.Text = ex.Message));
         actions.Children.Add(WorkspaceUi.Button(L10n.T("断开连接"), () => { Disconnect(); return Task.CompletedTask; }, ex => status.Text = ex.Message));
         actions.Children.Add(WorkspaceUi.Button(L10n.T("搜索/导出缓冲"), ShowBuffer, ex => status.Text = ex.Message));
+        TerminalCaptureActions.Add(actions, () => terminal, security);
         var layout = new DockPanel(); DockPanel.SetDock(actions, Dock.Top); DockPanel.SetDock(status, Dock.Bottom);
         layout.Children.Add(actions); layout.Children.Add(status); layout.Children.Add(body); Content = layout;
         status.Text = L10n.T("本地终端") + " · " + PtyTerminalSession.DefaultShell;
@@ -54,6 +56,7 @@ internal sealed class LocalPane : UserControl, ISessionPane
         session = local;
         var view = new TerminalView(local, Confirm, message => status.Text = message,
             command => audit.LogCommand(config.Id, command), new TerminalProfile(), () => Allowed && session == local);
+        view.ConfigureCapture(config, security.DataRoot);
         terminal = view; body.Content = view;
         view.FindRequested += async () => { try { await ShowBuffer(); } catch (Exception ex) { status.Text = ex.Message; } };
         local.Disconnected += (_, _) => Dispatcher.UIThread.Post(() => {
@@ -105,7 +108,7 @@ internal sealed class LocalPane : UserControl, ISessionPane
         old?.Dispose();
         if (!closed) status.Text = L10n.T("已断开");
     }
-    public void SetLocked(bool locked) { IsEnabled = !locked; }
+    public void SetLocked(bool locked) { IsEnabled = !locked; if (locked) terminal?.Capture.Stop(); }
     public void FocusInput() => terminal?.Focus();
     public void Dispose() { if (closed) return; closed = true; Disconnect(); }
 }

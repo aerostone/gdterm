@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Windows.Forms;
@@ -49,12 +50,13 @@ namespace Gdterm.UI.Forms
         private SessionRecording _current;
         private string _currentPath;
         private long _cursorMs;
-        private int _nextFrame;
+        private SessionPlayback _playback;
+        private readonly Stopwatch _playClock = new Stopwatch();
         private double _speed = 1.0;
         private bool _playing;
         private bool _seeking;
 
-        public SessionRecordingsForm(string recordingsDir = null)
+        public SessionRecordingsForm(string recordingsDir = null, Func<bool> canAccess = null)
         {
             _recordingsDir = recordingsDir ?? Program.RecordingsDir;
 
@@ -273,8 +275,12 @@ namespace Gdterm.UI.Forms
                 catch (Exception ex) { DiagLog.Swallowed("SessionRecordingsForm.Splitter", ex); }
                 Reload();
             };
+            var accessTimer = new Timer { Interval = 100 };
+            accessTimer.Tick += (s, e) => { if (canAccess != null && !canAccess()) { StopPlayback(); Close(); } };
+            Shown += (s, e) => accessTimer.Start();
             FormClosed += (s, e) =>
             {
+                accessTimer.Stop(); accessTimer.Dispose();
                 StopPlayback();
                 try { _playTimer.Dispose(); } catch { }
                 DisposeRenderer();
@@ -389,19 +395,23 @@ namespace Gdterm.UI.Forms
             var rec = SessionRecording.TryLoad(path, out error);
             if (rec == null)
             {
+                _current = null; _currentPath = null; _playback = null; DisposeRenderer();
                 SetStatus(L10n.T("无法读取：") + (error ?? path));
                 return;
             }
             _current = rec;
             _currentPath = path;
             _cursorMs = 0;
-            _nextFrame = 0;
             RebuildRenderer();
+            _playback = new SessionPlayback(rec, bytes => {
+                _renderer?.ResizeTerminal(rec.Header.Columns, rec.Header.Rows);
+                _renderer?.Write(bytes);
+            }, () => { _renderer?.Clear(); _renderer?.ResizeTerminal(rec.Header.Columns, rec.Header.Rows); });
             _seek.Value = 0;
             UpdateProgressLabel();
             SetStatus(string.Format(CultureInfo.InvariantCulture,
                "{0} · {1} × {2} · {3} 帧", Path.GetFileName(path),
-                rec.Header.Columns, rec.Header.Rows, rec.Frames.Count));
+                rec.Header.Columns, rec.Header.Rows, rec.Frames.Count) + (rec.SkippedLines > 0 ? " · " + L10n.Tf("已跳过 {0} 个损坏帧", rec.SkippedLines) : ""));
         }
 
         private void RebuildRenderer()
@@ -453,105 +463,37 @@ namespace Gdterm.UI.Forms
 
         private void StartPlayback(bool fromBeginning)
         {
-            if (_current == null) return;
-            if (fromBeginning || _cursorMs >= _current.DurationMs)
-            {
-                _cursorMs = 0;
-                _nextFrame = 0;
-                if (_renderer != null) { try { _renderer.Clear(); } catch (Exception) { } }
-            }
-            _playing = true;
-            if (_btnPlay != null) _btnPlay.Text = L10n.T("暂停");
-            _playTimer.Start();
+            if (_playback == null || _renderer == null) return;
+            _playback.Speed = _speed; _playback.Play(fromBeginning);
+            _cursorMs = _playback.PositionMs; _playing = true;
+            _btnPlay.Text = L10n.T("暂停"); _playClock.Restart(); _playTimer.Start();
         }
 
         private void StopPlayback()
         {
-            _playing = false;
-            try { _playTimer.Stop(); } catch { }
-            if (_btnPlay != null) _btnPlay.Text = L10n.T("播放");
+            _playing = false; _playback?.Pause(); _playClock.Stop();
+            _playTimer.Stop(); if (_btnPlay != null) _btnPlay.Text = L10n.T("播放");
         }
 
-        /// <summary>按已播时间把到期帧一次性喂进去；4x/8x 时一批可能几十帧。</summary>
         private void PlaybackTick()
         {
-            if (!_playing || _current == null || _renderer == null) return;
+            if (!_playing || _playback == null || _renderer == null) return;
             try
             {
-                _cursorMs += (long)(PlaybackTickMs * _speed);
-                int fed = 0;
-                while (_nextFrame < _current.Frames.Count &&
-                       _current.Frames[_nextFrame].OffsetMs <= _cursorMs)
-                {
-                    var frame = _current.Frames[_nextFrame];
-                    _nextFrame++;
-                    if (frame.Kind != SessionFrameKind.Output) continue;
-                    _renderer.Write(frame.Data);
-                    fed++;
-                }
-
-                // 不拖拽时进度条跟着走；拖拽中让用户的手赢
-                if (!_seeking && _seek.Maximum > 0)
-                {
-                    long dur = _current.DurationMs;
-                    int pos = dur <= 0 ? 0 : (int)(_seek.Maximum * Math.Min(1.0, (double)_cursorMs / dur));
-                    if (pos != _seek.Value) _seek.Value = Math.Min(_seek.Maximum, Math.Max(_seek.Minimum, pos));
-                }
+                double elapsed = _playClock.Elapsed.TotalMilliseconds; _playClock.Restart();
+                _playback.Speed = _speed; _playback.Advance(elapsed); _cursorMs = _playback.PositionMs;
+                if (!_seeking) _seek.Value = _playback.DurationMs <= 0 ? 0 : (int)(1000.0 * _cursorMs / _playback.DurationMs);
                 UpdateProgressLabel();
-
-                if (_nextFrame >= _current.Frames.Count && _cursorMs >= _current.DurationMs)
-                {
-                    StopPlayback();
-                    SetStatus(L10n.T("回放结束") + " · " + FormatMs(_current.DurationMs));
-                }
-                else if (_cursorMs > _current.DurationMs + 2000 && _nextFrame < _current.Frames.Count)
-                {
-                    // 时间轴跑完了但帧还有剩（尾部 duration 比最后一帧偏移小，例如录制被强杀没写 end）：
-                    // 剩下的全喂完再收尾——宁可快一点播完，也不能把用户的内容截掉。
-                    FlushRemainingFrames();
-                    StopPlayback();
-                }
+                if (!_playback.IsPlaying) { StopPlayback(); SetStatus(L10n.T("回放结束")); }
             }
-            catch (Exception ex)
-            {
-                StopPlayback();
-                DiagLog.Swallowed("SessionRecordingsForm.PlaybackTick", ex);
-                SetStatus(L10n.T("回放中断：") + ex.Message);
-            }
+            catch (Exception ex) { StopPlayback(); SetStatus(L10n.T("回放中断：") + ex.Message); }
         }
 
-        /// <summary>把剩余帧一次性喂完（收尾/跳播用）。</summary>
-        private void FlushRemainingFrames()
-        {
-            if (_current == null || _renderer == null) return;
-            while (_nextFrame < _current.Frames.Count)
-            {
-                var frame = _current.Frames[_nextFrame];
-                _nextFrame++;
-                if (frame.Kind == SessionFrameKind.Output) _renderer.Write(frame.Data);
-            }
-        }
-
-        /// <summary>拖到某处：从头重放（VT 状态是有状态的，不能"只喂后半段"），但不启动定时器。</summary>
         private void SeekTo(long targetMs)
         {
-            if (_current == null || _renderer == null) return;
-            try
-            {
-                _renderer.Clear();
-                _nextFrame = 0;
-                _cursorMs = 0;
-                long stop = Math.Max(0, targetMs);
-                while (_nextFrame < _current.Frames.Count && _current.Frames[_nextFrame].OffsetMs <= stop)
-                {
-                    var frame = _current.Frames[_nextFrame];
-                    _nextFrame++;
-                    if (frame.Kind == SessionFrameKind.Output) _renderer.Write(frame.Data);
-                }
-                _cursorMs = stop;
-                UpdateProgressLabel();
-            }
-            catch (Exception ex) { DiagLog.Swallowed("SessionRecordingsForm.SeekTo", ex); }
+            if (_playback == null || _renderer == null) return;
+            try { _playback.Seek(targetMs); _cursorMs = _playback.PositionMs; _playClock.Restart(); UpdateProgressLabel(); }
+            catch (Exception ex) { StopPlayback(); SetStatus(L10n.T("回放中断：") + ex.Message); }
         }
 
         private void UpdateProgressLabel()

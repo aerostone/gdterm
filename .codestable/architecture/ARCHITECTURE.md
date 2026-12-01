@@ -430,3 +430,14 @@ ConnectionStoreJson实例接收动态主密码提供者，真正保存代理pass
 经典 `MacroPanel` 与现代 `Workspace/Macros/MacroWindow` 只适配列表、对话框、文件选择和状态反馈；现代 `SshPane`/`TerminalView`、经典 `TerminalControl` 在成功发送后记录。录制源和回放目标分别在开始时固定，不跟随活动标签。锁定/断开取消回放并清除未保存录制，重连不复用旧会话；窗口关闭清理订阅和录制。宏明文格式沿用既有契约，开始前明示可能记录密码；本切片不包含输出录屏、宏加密和现代设备终端宏入口。
 
 可复用结论：宏的安全预检不能读取一份内容后再对可变录制器另取执行内容；预检及执行必须共享不可变快照，宿主确认返回后仍要重验会话。共享断言在两个运行时执行，原生 `tools/cross-platform-smoke/macros.py` 用真实 SSH 副作用验证界面挂载。
+
+
+### 同源会话录制与本地回放
+
+`Gdterm.Core/Recording/SessionRecording` 保留GTR1文件格式，严格头部与网格/体量上限校验，损坏或逆序帧计数跳过；`SessionRecordingWriter` 用CreateNew保留既有证据。`Gdterm.Terminal/TerminalCapture` 统一持有录制writer、1秒刷新定时器和可选文本日志。`TerminalAutoLogger` 以流状态拼接输出碎片，跨块清除ANSI，轮转仅处理当前日志会话自己的分段。
+
+经典TerminalControl与现代TerminalView都在输出到达及输入发送成功后调用同一capture；锁定/断线/Dispose收尾并停止日志，不在解锁时自动恢复。现代各终端工具条和Workspace/Recording/RecordingsWindow仅适配确认、文件选择、列表和界面状态；autoLog默认false，现代终端设置显式编辑它。经典自动终端日志路径统一为data/logs/terminal，既有历史文件不迁移或删除。
+
+`SessionPlayback` 只接收本地输出和reset回调，不引用ITerminalSession。WinForms SessionRecordingsForm与Avalonia录制中心用Stopwatch实际耗时推进相同时间轴，暂停保持进度、seek从头重建VT，仅喂Output帧。现代播放舞台固定录制初始网格且不订阅SendToHost，终端查询和输入审计帧都不能访问真实主机。GTR1没有动态尺寸帧，不将该回放描述为完整像素录像。
+
+可复用约束：录制启停必须在确认后重验原会话；同一秒连续记录不能覆盖文件；SSH输出事件是分块数据而非行；回放与宏执行的发送边界应由类型和挂接保证。原生recordings专项保存实际文件、窗口截图和像素状态，覆盖文件往返、锁定收尾及本地输入隔离。

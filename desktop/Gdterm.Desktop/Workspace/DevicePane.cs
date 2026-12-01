@@ -37,6 +37,7 @@ internal sealed class DevicePane : UserControl, ISessionPane
     private bool closed, connecting;
     private bool Allowed => !closed && !security.IsLocked;
     private Window Owner => TopLevel.GetTopLevel(this) as Window;
+    public TerminalView CaptureTerminal => terminal;
     public bool HasSession => connecting || session?.IsConnected == true;
 
     public DevicePane(DangerousCommandDetector detector, AuditLogger audit, ConnectionConfig config, WorkspaceSecurity security)
@@ -47,6 +48,7 @@ internal sealed class DevicePane : UserControl, ISessionPane
         Add(actions, L10n.T("断开连接"), () => { Disconnect(); return Task.CompletedTask; });
         if (config.Protocol == ProtocolType.Serial) Add(actions, L10n.T("发送 Break"), () => { (session as SerialSession)?.SendBreak(); return Task.CompletedTask; });
         Add(actions, L10n.T("搜索/导出缓冲"), ShowBuffer);
+        TerminalCaptureActions.Add(actions, () => terminal, security);
         body.Content = form;
         form.Children.Add(new TextBlock { Text = config.Protocol == ProtocolType.Serial ? L10n.T("串口设备") : "Telnet", FontSize = 22 });
         form.Children.Add(new TextBlock { Text = config.Protocol == ProtocolType.Serial ? config.Serial?.PortName : config.Host, TextWrapping = TextWrapping.Wrap });
@@ -76,6 +78,7 @@ internal sealed class DevicePane : UserControl, ISessionPane
             }
             var view = new TerminalView(target, Confirm, message => status.Text = message,
                 command => audit.LogCommand(config.Id, command), TerminalProfile.FromMetadata(config.Metadata), () => Allowed && session == target);
+            view.ConfigureCapture(config, security.DataRoot);
             view.FindRequested += async () => { try { await ShowBuffer(); } catch (Exception ex) { status.Text = ex.Message; } };
             target.Disconnected += (_, _) => Dispatcher.UIThread.Post(() => { if (!closed && session == target) status.Text = L10n.T("已断开"); });
             session = target; terminal = view; body.Content = view; actions.IsVisible = true;

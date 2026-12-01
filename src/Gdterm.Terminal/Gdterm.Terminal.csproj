@@ -74,6 +74,7 @@
     <Compile Include="TerminalSearchEngine.cs" />
     <Compile Include="TerminalInteraction.cs" />
     <Compile Include="TerminalAutoLogger.cs" />
+    <Compile Include="TerminalCapture.cs" />
     <Compile Include="LogonScriptEngine.cs" />
     <Compile Include="TerminalBufferExport.cs" />
     <Compile Include="ConnectionHealthMonitor.cs" />

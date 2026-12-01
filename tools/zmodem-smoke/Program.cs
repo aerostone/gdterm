@@ -33,6 +33,8 @@ internal static class Program
         Gdterm.Tests.Terminal.PortableDownloadTests.Run();
         Gdterm.Tests.Terminal.DeviceSessionTests.Run();
         Gdterm.Tests.Terminal.MacroRecorderTests.Run();
+        Gdterm.Tests.Terminal.TerminalCaptureTests.Run();
+        Gdterm.Tests.Core.SessionRecordingTests.Run();
         Gdterm.Tests.Terminal.SessionTransferTests.Run();
         Gdterm.Tests.Terminal.VtTerminalEngineTests.Run();
         Gdterm.Tests.Terminal.ReverseVideoTests.Run();
@@ -63,6 +65,13 @@ internal static class Program
         // Shared contracts have their own CI steps. Transfer invocations must
         // reach the actual sender within the transport watchdog's time budget.
         if (args[0] == "--contracts") return RunContracts();
+        if (args[0] == "--recording-contracts")
+        {
+            Gdterm.Tests.Core.SessionRecordingTests.Run();
+            Gdterm.Tests.Terminal.TerminalCaptureTests.Run();
+            Console.WriteLine("Recording assertions: " + Gdterm.Tests.Assert.Passes + " passed / " + Gdterm.Tests.Assert.Failures + " failed");
+            return Gdterm.Tests.Assert.Failures == 0 ? 0 : 1;
+        }
         if (args[0] == "--macro-contracts")
         {
             Gdterm.Tests.Terminal.MacroRecorderTests.Run();

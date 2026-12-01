@@ -14,6 +14,7 @@ namespace Gdterm.UI.Services
     public sealed class SessionRecordingCoordinator
     {
         private readonly Form _owner;
+        private readonly Func<bool> _canAccess;
         private readonly Func<TerminalControl> _getActiveTerminal;
         private readonly Func<TabContainerControl> _getTabs;
         private readonly BottomBarPanel _statusBar;
@@ -24,9 +25,10 @@ namespace Gdterm.UI.Services
             Func<TerminalControl> getActiveTerminal,
             Func<TabContainerControl> getTabs,
             BottomBarPanel statusBar,
-            Func<string> getRecordingsDirectory)
+            Func<string> getRecordingsDirectory, Func<bool> canAccess = null)
         {
             _owner = owner;
+            _canAccess = canAccess ?? (() => true);
             _getActiveTerminal = getActiveTerminal;
             _getTabs = getTabs;
             _statusBar = statusBar;
@@ -44,6 +46,7 @@ namespace Gdterm.UI.Services
 
         public void ToggleRecording()
         {
+            if (!_canAccess()) return;
             var terminal = _getActiveTerminal != null ? _getActiveTerminal() : null;
             if (terminal == null)
             {
@@ -62,6 +65,10 @@ namespace Gdterm.UI.Services
                 }
                 else
                 {
+                    if (!terminal.IsConnected) return;
+                    if (MessageBox.Show(_owner, L10n.T("会话录制包含终端输入和输出，可能含密码；文件未加密并保存在本机。继续？"),
+                        L10n.T("开始录制"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+                    if (!_canAccess() || !terminal.IsConnected || _getActiveTerminal?.Invoke() != terminal) return;
                     string path = terminal.StartSessionRecording(
                         _getRecordingsDirectory != null ? _getRecordingsDirectory() : null);
                     if (string.IsNullOrEmpty(path))
@@ -84,10 +91,11 @@ namespace Gdterm.UI.Services
 
         public void ShowRecordings()
         {
+            if (!_canAccess()) return;
             try
             {
                 using (var form = new SessionRecordingsForm(
-                    _getRecordingsDirectory != null ? _getRecordingsDirectory() : null))
+                    _getRecordingsDirectory != null ? _getRecordingsDirectory() : null, _canAccess))
                     form.ShowDialog(_owner);
             }
             catch (Exception ex)

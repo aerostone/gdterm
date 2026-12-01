@@ -1,5 +1,7 @@
 using System;
 using System.Text;
+using System.IO;
+using Gdterm.Core.Recording;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -31,6 +33,49 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private int reportButton;
     private bool receivedOutput;
     public event Action FindRequested;
+    public bool CanCapture => Available;
+    public TerminalCapture Capture { get; } = new();
+    private ConnectionConfig captureConfig;
+    private string captureRoot;
+    private bool capturePrompt;
+    public void ConfigureCapture(ConnectionConfig config, string root)
+    {
+        captureConfig = config; captureRoot = root;
+        if (profile.AutoLog)
+            try { Capture.StartLog(Path.Combine(root, "logs", "terminal"), config.Host, config.Name); }
+            catch (Exception ex) { status(L10n.T("终端记录已停止：") + ex.Message); }
+    }
+    public async Task ToggleRecording(Window owner)
+    {
+        if (disposed || !canInteract() || capturePrompt) return;
+        if (Capture.IsRecording) { string path = Capture.RecordingPath; Capture.StopRecording(); status(L10n.T("录制已保存：") + path); return; }
+        if (!Available || captureRoot == null) return;
+        if (!await ConfirmCapture(owner, L10n.T("开始录制"),
+            L10n.T("会话录制包含终端输入和输出，可能含密码；文件未加密并保存在本机。继续？")) || !Available) return;
+        string saved = Capture.StartRecording(Path.Combine(captureRoot, "recordings"), new SessionRecordingHeader {
+            Columns = Engine.Columns, Rows = Engine.Rows, Host = captureConfig?.Host ?? session.Hostname,
+            ConnectionName = captureConfig?.Name, StartedUtc = DateTime.UtcNow });
+        if (!Available) { Capture.StopRecording(); return; }
+        status(L10n.T("开始录制：") + Path.GetFileName(saved)); owner.Activate(); Focus();
+    }
+    public async Task ToggleLog(Window owner)
+    {
+        if (disposed || !canInteract() || capturePrompt) return;
+        if (Capture.IsLogging) { string path = Capture.LogPath; Capture.StopLog(); status(L10n.T("日志已保存：") + path); return; }
+        if (!Available || captureRoot == null) return;
+        if (!await ConfirmCapture(owner, L10n.T("开始文本日志"), L10n.T("文本日志会将终端输出以明文保存在本机，可能包含敏感内容。继续？")) || !Available) return;
+        Capture.StartLog(Path.Combine(captureRoot, "logs", "terminal"), captureConfig?.Host ?? session.Hostname, captureConfig?.Name);
+        if (!Available) { Capture.StopLog(); return; }
+        status(L10n.T("文本日志已开启")); owner.Activate(); Focus();
+    }
+    private async Task<bool> ConfirmCapture(Window owner, string title, string message)
+    {
+        if (capturePrompt) return false;
+        capturePrompt = true;
+        try { return await Dialogs.Choose(owner, title, message, L10n.T("确定")) == 1; }
+        finally { capturePrompt = false; }
+    }
+    private void CaptureDisconnected(object sender, EventArgs args) => Capture.Stop();
 
     public TerminalView(ITerminalSession session, Func<string, InputSource, Task<bool>> confirm,
         Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null,
@@ -47,10 +92,12 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         Focusable = true;
         Engine.SendToHost += (_, bytes) => {
             if (disposed || !this.canInteract() || !session.IsConnected) return;
-            try { session.SendBytes(bytes); RecordSent(Encoding.UTF8.GetString(bytes)); }
+            try { session.SendBytes(bytes); RecordSent(Encoding.UTF8.GetString(bytes), bytes); }
             catch (Exception ex) { status(ex.Message); }
         };
+        Capture.Failed += ex => Dispatcher.UIThread.Post(() => { if (!disposed) status(L10n.T("终端记录已停止：") + ex.Message); });
         session.OutputReceived += Output;
+        session.Disconnected += CaptureDisconnected;
         timer.Tick += (_, _) => { if (!disposed) { ime.UpdateCursor(); InvalidateVisual(); } };
         AttachedToVisualTree += (_, _) => { if (!disposed) timer.Start(); };
         DetachedFromVisualTree += (_, _) => timer.Stop();
@@ -97,6 +144,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private void Output(object sender, Gdterm.Terminal.Models.TerminalOutputEventArgs e)
     {
         if (disposed) return;
+        Capture.Output(e.Text);
         Engine.Feed(e.Text);
         if (!receivedOutput)
         {
@@ -112,8 +160,9 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         try { session.SendInput(text); RecordSent(text); return true; }
         catch (Exception ex) { status(ex.Message); return false; }
     }
-    private void RecordSent(string text)
+    private void RecordSent(string text, byte[] original = null)
     {
+        if (original == null) Capture.Input(text); else Capture.Input(original);
         try { recordInput?.Invoke(text); }
         catch (Exception ex) { status(L10n.T("宏输入记录失败：") + ex.Message); }
     }
@@ -223,5 +272,5 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         e.Handled = true; InvalidateVisual(); await Task.CompletedTask;
     }
     private void HidePointer() { if (profile.HideMousePointerWhileTyping) Cursor = new Cursor(StandardCursorType.None); }
-    public void Dispose() { disposed = true; timer.Stop(); session.OutputReceived -= Output; Engine.Dispose(); }
+    public void Dispose() { disposed = true; timer.Stop(); session.OutputReceived -= Output; session.Disconnected -= CaptureDisconnected; Capture.Dispose(); Engine.Dispose(); }
 }
