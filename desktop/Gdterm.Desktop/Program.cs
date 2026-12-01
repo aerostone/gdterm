@@ -116,14 +116,16 @@ internal sealed class TerminalShowcaseWindow : Window
         // Reference marker at column 6; the next line must put its cursor directly below it.
         engine.Feed("      \u001b[48;2;17;211;103m \u001b[0m\r\n中A😀B\u001b[2 q");
         var canvas = new TerminalCanvas(engine);
-        Closed += (_, _) => { canvas.Dispose(); engine.Dispose(); };
+        Closed += (_, _) => { Console.Error.WriteLine("RendererSmoke.Closed"); canvas.Dispose(); engine.Dispose(); };
         Content = new Border { Padding = new Thickness(12), Child = canvas };
         KeyDown += async (_, e) =>
         {
-            // Deterministic renderer fixture. These keys exist only in --ui-smoke.
+            // Ordinary scene keys avoid function-key bindings owned by the window manager.
+            // These keys exist only in --ui-smoke.
+            Console.Error.WriteLine("RendererSmoke.Scene: " + e.Key + " modifiers=" + e.KeyModifiers);
             switch (e.Key)
             {
-                case Key.F1:
+                case Key.D1:
                     await System.Threading.Tasks.Task.Run(() =>
                     {
                         engine.FullReset(); engine.Feed("\u001b[?25l\u001b[6;6H");
@@ -136,17 +138,17 @@ internal sealed class TerminalShowcaseWindow : Window
                         engine.Feed("\u001b[6;36H"); FeedPixel(engine, 103, 240, 80, 160, alpha: 128);
                     });
                     break;
-                case Key.F2:
+                case Key.D2:
                     engine.Feed("\u001b[" + engine.Rows + ";1H\r\n\r\n"); break;
-                case Key.F3: engine.ScrollViewport(-2); break;
-                case Key.F4:
+                case Key.D3: engine.ScrollViewport(-2); break;
+                case Key.D4:
                     engine.Feed("\u001b[6;6H"); FeedPixel(engine, 101, 241, 133, 19); break;
-                case Key.F5: engine.Feed("\u001b_Ga=d,i=101;\u001b\\"); break;
-                case Key.F6: engine.Feed("\u001b_Ga=d;\u001b\\"); break;
-                case Key.F7:
+                case Key.D5: engine.Feed("\u001b_Ga=d,i=101;\u001b\\"); break;
+                case Key.D6: engine.Feed("\u001b_Ga=d;\u001b\\"); break;
+                case Key.D7:
                     engine.Feed("\u001b_Ga=T,f=100,i=110;AQID\u001b\\");
                     engine.Feed("\u001b[6;6H"); FeedPixel(engine, 111, 13, 151, 243); break;
-                case Key.F8:
+                case Key.D8:
                     canvas.ClearImages();
                     for (int i = 0; i < 25; i++)
                     {
@@ -155,15 +157,15 @@ internal sealed class TerminalShowcaseWindow : Window
                         else FeedPixel(engine, 200 + i, 235, 51, 197, 1, 1);
                     }
                     break;
-                case Key.F9:
+                case Key.D9:
                     engine.Feed("\u001b[6;25H");
                     for (int i = 0; i < 30; i++) FeedPixel(engine, 224, 241, 133, 19, 1, 1);
                     break;
-                case Key.F10:
+                case Key.A:
                     // Events queued before a playback reset must not resurrect stale images.
                     System.Threading.Tasks.Task.Run(() => FeedPixel(engine, 300, 13, 151, 243)).GetAwaiter().GetResult();
                     canvas.ClearImages(); engine.FullReset(); engine.Feed("\u001b[?25l"); break;
-                case Key.F11:
+                case Key.B:
                     canvas.Dispose();
                     await System.Threading.Tasks.Task.Run(() => FeedPixel(engine, 301, 13, 151, 243)); break;
                 default: return;

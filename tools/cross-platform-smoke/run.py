@@ -276,7 +276,9 @@ def capture_renderer(evidence, home):
                 path = evidence / ("terminal-images-" + name + ".png")
                 deadline = time.monotonic() + 8
                 while True:
-                    subprocess.run(["import", "-window", str(window), str(path)], check=True, timeout=10)
+                    if process.poll() is not None:
+                        raise RuntimeError("Renderer exited during image scene %s: exit=%s; inspect renderer.log" % (name, process.returncode))
+                    subprocess.run(["import", "-window", hex(window), str(path)], check=True, timeout=10)
                     with Image.open(path).convert("RGB") as frame:
                         points = {key: [(x, y) for y in range(frame.height) for x in range(frame.width)
                                         if frame.getpixel((x, y)) == color] for key, color in colors.items()}
@@ -286,9 +288,9 @@ def capture_renderer(evidence, home):
                     if time.monotonic() >= deadline:
                         raise AssertionError("Terminal image pixels did not reach %s: actual=%s expected=%s" % (name, counts, expected))
                     time.sleep(.15)
-            xdo.key(window, "F1")
+            xdo.key(window, "1")
             initial, bounds = image_frame("formats", {"rgba": True, "png": True, "sixel": True, "alpha": True})
-            xdo.key(window, "F2")
+            xdo.key(window, "2")
             _, scrolled = image_frame("scrolled", {"rgba": True, "png": True, "sixel": True})
             # Wait for the actual pixel location to change, not merely for a new capture.
             deadline = time.monotonic() + 5
@@ -297,31 +299,31 @@ def capture_renderer(evidence, home):
             displacement = bounds["rgba"][0] - scrolled["rgba"][0]
             if abs(displacement - 2 * marker_height) > 2:
                 raise AssertionError("Image did not scroll by two terminal cells: " + str(displacement))
-            xdo.key(window, "F3")
+            xdo.key(window, "3")
             deadline = time.monotonic() + 5
             while True:
                 _, restored = image_frame("restored", {"rgba": True, "png": True, "sixel": True})
                 if restored == bounds: break
                 if time.monotonic() >= deadline: raise AssertionError("Viewport history did not restore the image position")
                 time.sleep(.1)
-            xdo.key(window, "F4")
+            xdo.key(window, "4")
             image_frame("replaced", {"rgba": False, "replacement": True, "png": True, "sixel": True})
-            xdo.key(window, "F5")
+            xdo.key(window, "5")
             image_frame("delete-id", {"replacement": False, "png": True, "sixel": True})
-            xdo.key(window, "F6")
+            xdo.key(window, "6")
             image_frame("delete-all", {key: False for key in colors})
-            xdo.key(window, "F7")
+            xdo.key(window, "7")
             image_frame("invalid-png-recovery", {"rgba": True, "png": False, "sixel": False})
-            xdo.key(window, "F8")
+            xdo.key(window, "8")
             capped, _ = image_frame("cache-cap", {"rgba": False, "png": True})
-            xdo.key(window, "F9")
+            xdo.key(window, "9")
             repeated, _ = image_frame("repeat-placement", {"rgba": False, "png": True, "replacement": True})
             # Replacing the last placement many times must preserve the other 23 images.
             if not .90 < repeated["png"] / capped["png"] < .99:
                 raise AssertionError("Repeated placement evicted unrelated images: " + str((capped, repeated)))
-            xdo.key(window, "F10")
+            xdo.key(window, "a")
             image_frame("reset", {key: False for key in colors})
-            xdo.key(window, "F11")
+            xdo.key(window, "b")
             image_frame("disposed", {key: False for key in colors})
             result["terminal_images"] = {"format_pixels": initial, "scroll_displacement": displacement,
                                          "viewport_restore": True, "replacement": True, "delete_id": True,

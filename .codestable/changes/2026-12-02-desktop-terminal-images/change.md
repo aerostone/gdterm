@@ -10,7 +10,7 @@ risk:
   level: medium
   reasons: [远端图像数据进入桌面绘制, UI 线程调度与图像资源释放]
 contract:
-  include: [desktop/Gdterm.Desktop/TerminalCanvas.cs, desktop/Gdterm.Desktop/TerminalView.cs, desktop/Gdterm.Desktop/Workspace/Recording/RecordingsWindow.cs, desktop/Gdterm.Desktop/Program.cs, tools/cross-platform-smoke/run.py, docs/CROSS-PLATFORM.md, .codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-02-desktop-terminal-images/**]
+  include: [desktop/Gdterm.Desktop/TerminalCanvas.cs, desktop/Gdterm.Desktop/TerminalView.cs, desktop/Gdterm.Desktop/Workspace/Recording/RecordingsWindow.cs, desktop/Gdterm.Desktop/Program.cs, tools/cross-platform-smoke/run.py, tools/cross-platform-smoke/terminal_macros.py, docs/CROSS-PLATFORM.md, .codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-02-desktop-terminal-images/**]
   exclude: [src/Gdterm.Terminal/Rendering/Vt/**, src/Gdterm.UI/Controls/TerminalControl.cs, desktop/Gdterm.Shared/**]
   preexisting_changes: [.codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md, .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
   architecture_impact: update
@@ -99,13 +99,20 @@ contract:
 
 ## 执行计划
 
-- [ ] S1：现代终端图像事件、解码缓存、滚动定位、删除和资源释放（退出：代码审查确认边界与生命周期；图片格式输入经过可绘制位图转换）。
+- [x] S1：现代终端图像事件、解码缓存、滚动定位、删除和资源释放（退出：代码审查确认边界与生命周期；图片格式输入经过可绘制位图转换）。
 - [ ] S2：原生截图冒烟覆盖 Sixel/Kitty 颜色、滚动定位和删除；运行现代构建、共享契约、原生 `all` 与经典 Windows 回归（退出：当前提交证据齐全，架构和路线图回写完成）。
 
 ## 执行证据
 
-待 S1/S2 执行时追加。
+- RED：在未实现画布图像前，扩展已有 `--ui-smoke` 窗口的原生像素测试。运行 `capture_renderer`，退出 1；RGBA/PNG/Sixel 三类目标像素均为 0，失败明确命中缺失的图像绘制，证据目录 `/tmp/gdterm-images-red`。
+- GREEN：画布接入后原生专项退出 0，`/tmp/gdterm-images-green-02/result.json`：RGBA 1406、PNG 1444、Sixel 138、透明像素 1406；滚动两行移动 38px，回看恢复、同放置替换、ID/全部删除、坏 PNG 后恢复、后台线程输出、25张淘汰及30次重复放置均通过。复核截图含真实图像内容。
+- 生命周期：`ClearImages` 推进事件代次，回放重建前清空；`TerminalView.Dispose` 和录制舞台清理释放画布。原生专项验证 reset 后旧事件不再显现、Dispose 后输出被忽略；完整原生 `all` 对最终场景继续验证。
+- 现代 `dotnet build tools/desktop-contracts/DesktopContracts.csproj` 退出 0、0警告/0错误；共享 smoke 构建退出 0，net8现有3个警告保持不变。两套 `--contracts` 退出 0，各1365断言。`bash tools/csc-check.sh` 退出0，446源文件、14工程清单无错误。
+- 分层反例门、编码、i18n、安全闸门、UI静态门、token、feature-map均退出0；许可回归14项通过。细节在 `local-validation.json`。
+- 实现提交 `65cf51d` 已推送，GitHub 46699091153 与 AppVeyor 正在运行；验收保持 in-progress 至当前提交门完成。
 
 - RED：扩展 `--ui-smoke` 的原生键盘夹具与截图判据后，现代构建退出 0；原生 renderer 退出 1，报 `rgba=0, png=0, sixel=0`，`/tmp/gdterm-images-red/terminal-images-formats.png`。证明判据能抓到原功能缺口。
 - S1 GREEN：现代项目及 DesktopContracts 构建退出 0。原生 `/tmp/gdterm-images-green-02/result.json` 显示 RGBA 1406、PNG 1444、Sixel 138、半透明像素 1406；滚动两行移动38像素且回看复位；替换、按ID删除、全部删除、后台输出、坏PNG恢复、24项缓存淘汰、30次重复放置不挤掉其他项、回放清理和Dispose后忽略输出均通过。已直接审查当前生成的图像，不以像素数代替截图来源核实。
 - S2本地：net8/net10 全量共享契约各1365条，退出0；`tools/csc-check.sh`退出0、446源文件和14工程清单通过，现有5项经典编译告警保持原样。分层门及反例通过、Python语法和`git diff --check`通过。完整原生all和对应提交CI待完成后补录。
+
+- 回归失败及夹具修复：Linux CI首轮在图像替换场景窗口消失、ImageMagick找不到窗口，前三种图像和滚动/回看截图已存在且renderer日志无异常；把专用场景从F键改为普通键，增加场景/退出日志并使用明确十六进制XID。完整本地all首轮在串口宏缺少Enter失败，记录只有粘贴和控制字符；夹具固定睡眠未等待异步粘贴送达，改为等待实际设备收到粘贴后再发Enter，并等待Enter到达才切换窗口保存，生产宏行为不变。
