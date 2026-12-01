@@ -12,6 +12,7 @@ internal static class Program
     private static async Task<int> Main(string[] args)
     {
         if (Gdterm.Tests.Tools.NetworkDiagnosticsExecutionTests.RunFixture(args)) return 0;
+        if (Gdterm.Tests.ApplicationServices.MasterPasswordChangeTests.RunFixture(args)) return 0;
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         if (args.Length > 0 && args[0] == "--vault-interop") return Gdterm.Tests.ApplicationServices.VaultInteropFixture.Run(args);
         if (args.Length > 0 && args[0] == "--tools-integration") return ToolSessionIntegration.Run(args);
@@ -19,6 +20,7 @@ internal static class Program
         Gdterm.Tests.Security.SshKeyAuthenticationTests.Run();
         Gdterm.Tests.ApplicationServices.VaultPersistenceTests.Run();
         Gdterm.Tests.ApplicationServices.MasterPasswordStoreTests.Run();
+        Gdterm.Tests.ApplicationServices.MasterPasswordChangeTests.Run();
         Gdterm.Tests.ApplicationServices.PlatformCredentialTests.Run();
         Gdterm.Tests.Tools.NetworkDiagnosticsExecutionTests.Run();
         Gdterm.Tests.Tools.NetworkDiagnosticsToolTests.Run();

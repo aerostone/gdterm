@@ -33,6 +33,9 @@ namespace Gdterm.Security
         /// <exception cref="WeakPasswordException">密码不满足强度要求</exception>
         void SetMasterPassword(string oldPassword, string newPassword);
 
+        /// <summary>Validate first; publish the new in-memory state only after persistence succeeds.</summary>
+        void ChangeMasterPassword(string oldPassword, string newPassword, Action<MasterPasswordConfig> persist);
+
         /// <summary>
         /// 锁定状态变化事件（UI 订阅以更新界面）
         /// </summary>

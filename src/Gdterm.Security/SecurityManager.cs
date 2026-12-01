@@ -26,6 +26,8 @@ namespace Gdterm.Security
         private MasterPasswordConfig _passwordConfig;
         private string _masterPassword; // 解锁时保留在内存，锁定时清除
         private bool _disposed;
+        private readonly object _passwordSync = new object();
+        private bool _changingPassword;
 
         /// <summary>解锁时若从旧 SHA256 升级为 PBKDF2，为 true，组合根应落盘新配置后清零</summary>
         public bool PasswordConfigUpgraded { get; set; }
@@ -73,67 +75,99 @@ namespace Gdterm.Security
 
         public void LockNow()
         {
-            if (!IsLocked)
+            Lock("manual");
+        }
+
+        private void Lock(string reason)
+        {
+            bool changed;
+            lock (_passwordSync)
             {
+                changed = !IsLocked;
                 IsLocked = true;
-                _masterPassword = null; // 锁定时清除明文
-                OnLockStateChanged(new LockStateChangedEventArgs(true, "manual"));
+                _masterPassword = null;
             }
+            if (changed) OnLockStateChanged(new LockStateChangedEventArgs(true, reason));
         }
 
         public bool Unlock(string masterPassword)
         {
-            if (string.IsNullOrEmpty(masterPassword))
-                return false;
-
-            // 如果没有设置过主密码，首次解锁即设置
-            if (_passwordConfig == null)
+            lock (_passwordSync)
             {
-                SetMasterPassword(null, masterPassword);
-                _masterPassword = masterPassword;
-                IsLocked = false;
-                OnLockStateChanged(new LockStateChangedEventArgs(false, "unlock"));
-                return true;
-            }
+                if (_disposed || _changingPassword) return false;
+                if (string.IsNullOrEmpty(masterPassword))
+                    return false;
 
-            // 验证密码（含旧版 SHA256 → PBKDF2 透明升级）
-            if (VerifyPassword(masterPassword, _passwordConfig))
-            {
-                if (_passwordConfig != null && _passwordConfig.IsLegacySha256)
+                // 如果没有设置过主密码，首次解锁即设置
+                if (_passwordConfig == null)
                 {
-                    // finding-03：成功验证旧哈希后立刻升级为 PBKDF2（不重验强度，避免弱密码无法迁移）
-                    ApplyPbkdf2Hash(masterPassword);
-                    PasswordConfigUpgraded = true;
+                    SetMasterPassword(null, masterPassword);
+                    _masterPassword = masterPassword;
+                    IsLocked = false;
+                    OnLockStateChanged(new LockStateChangedEventArgs(false, "unlock"));
+                    return true;
                 }
 
-                _masterPassword = masterPassword;
-                IsLocked = false;
-                OnLockStateChanged(new LockStateChangedEventArgs(false, "unlock"));
-                return true;
-            }
+                // 验证密码（含旧版 SHA256 → PBKDF2 透明升级）
+                if (VerifyPassword(masterPassword, _passwordConfig))
+                {
+                    if (_passwordConfig != null && _passwordConfig.IsLegacySha256)
+                    {
+                        // finding-03：成功验证旧哈希后立刻升级为 PBKDF2（不重验强度，避免弱密码无法迁移）
+                        ApplyPbkdf2Hash(masterPassword);
+                        PasswordConfigUpgraded = true;
+                    }
 
-            return false;
+                    _masterPassword = masterPassword;
+                    IsLocked = false;
+                    OnLockStateChanged(new LockStateChangedEventArgs(false, "unlock"));
+                    return true;
+                }
+
+                return false;
+            }
         }
 
         public void SetMasterPassword(string oldPassword, string newPassword)
         {
-            // 如果已设置主密码，需要验证旧密码
-            if (_passwordConfig != null)
+            ChangeMasterPassword(oldPassword, newPassword, null);
+        }
+
+        public void ChangeMasterPassword(string oldPassword, string newPassword, Action<MasterPasswordConfig> persist)
+        {
+            lock (_passwordSync)
             {
-                if (string.IsNullOrEmpty(oldPassword))
-                    throw new ArgumentException(L10n.T("必须提供旧密码"));
+                if (_disposed) throw new ObjectDisposedException(nameof(SecurityManager));
+                if (_changingPassword) throw new InvalidOperationException("A password change is already in progress.");
+                // 如果已设置主密码，需要验证旧密码
+                if (_passwordConfig != null)
+                {
+                    if (string.IsNullOrEmpty(oldPassword))
+                        throw new ArgumentException(L10n.T("必须提供旧密码"));
 
-                if (!VerifyPassword(oldPassword, _passwordConfig))
-                    throw new ArgumentException(L10n.T("旧密码不正确"));
+                    if (!VerifyPassword(oldPassword, _passwordConfig))
+                        throw new ArgumentException(L10n.T("旧密码不正确"));
+                }
+
+                // 校验新密码强度
+                var violations = ValidatePasswordStrength(newPassword);
+                if (violations.Count > 0)
+                    throw new WeakPasswordException(violations);
+
+                _changingPassword = true;
             }
-
-            // 校验新密码强度
-            var violations = ValidatePasswordStrength(newPassword);
-            if (violations.Count > 0)
-                throw new WeakPasswordException(violations);
-
-            ApplyPbkdf2Hash(newPassword);
-            PasswordConfigUpgraded = false;
+            try
+            {
+                var candidate = CreatePasswordConfig(newPassword);
+                persist?.Invoke(candidate);
+                lock (_passwordSync)
+                {
+                    _passwordConfig = candidate;
+                    if (!_disposed && !IsLocked) _masterPassword = newPassword;
+                    PasswordConfigUpgraded = false;
+                }
+            }
+            finally { lock (_passwordSync) _changingPassword = false; }
         }
 
         /// <summary>写入 PBKDF2 哈希（不校验强度；迁移/SetMasterPassword 共用）</summary>
@@ -164,7 +198,7 @@ namespace Gdterm.Security
         /// </summary>
         public string GetMasterPassword()
         {
-            return IsLocked ? null : _masterPassword;
+            lock (_passwordSync) return IsLocked || _disposed ? null : _masterPassword;
         }
 
         /// <summary>
@@ -192,7 +226,7 @@ namespace Gdterm.Security
             if (_disposed) return;
             _disposed = true;
 
-            _masterPassword = null; // 销毁时清除
+            lock (_passwordSync) { _masterPassword = null; IsLocked = true; }
             _idleTimer?.Stop();
             _idleTimer?.Dispose();
         }
@@ -204,9 +238,7 @@ namespace Gdterm.Security
             var idleTime = DateTime.UtcNow - _lastActivity;
             if (idleTime >= IdleTimeout)
             {
-                IsLocked = true;
-                _masterPassword = null; // 闲时锁定清除明文
-                OnLockStateChanged(new LockStateChangedEventArgs(true, "idle"));
+                Lock("idle");
             }
         }
 

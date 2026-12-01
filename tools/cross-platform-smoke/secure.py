@@ -45,6 +45,20 @@ def check(api, evidence, fixture, home):
         xdo.key(dialog, "Tab"); xdo.key(dialog, "Tab"); xdo.key(dialog, "Return")
         api.wait_gone(title)
 
+    def open_input_dialog(owner, shortcut, title):
+        # A remote mutation can become visible before Refresh has completed and
+        # Run has reenabled actions. Modal close can also precede X11 refocus.
+        # This shortcut only opens an input dialog: retrying cannot mutate files.
+        until = time.monotonic() + 15
+        while time.monotonic() < until:
+            xdo.focus(owner); xdo.key(owner, shortcut)
+            try:
+                return api.wait_window(title, timeout=.5)
+            except TimeoutError:
+                if process.poll() is not None:
+                    raise AssertionError("desktop exited before input dialog: " + title)
+        raise AssertionError("SFTP action did not become available: " + title)
+
     try:
         main, _ = api.wait_window("gdterm")
         xdo.focus(main)
@@ -116,7 +130,7 @@ def check(api, evidence, fixture, home):
         xdo.key(sftp, "ctrl+shift+f"); xdo.key(sftp, "Tab"); xdo.key(sftp, "Home"); xdo.key(sftp, "F2")
         input_dialog("Rename", "renamed.bin")
         wait(lambda: (remote / "renamed.bin").exists(), "SFTP rename did not persist")
-        xdo.key(sftp, "ctrl+shift+n"); input_dialog("New folder", "native-directory")
+        open_input_dialog(sftp, "ctrl+shift+n", "New folder"); input_dialog("New folder", "native-directory")
         wait(lambda: (remote / "native-directory").is_dir(), "SFTP mkdir did not persist")
         capture("secure-sftp.png")
         xdo.key(sftp, "ctrl+shift+f"); xdo.key(sftp, "Tab"); xdo.key(sftp, "Home"); xdo.key(sftp, "Delete")

@@ -19,7 +19,7 @@ related_architecture: [ARCHITECTURE]
 1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
 2. **shared-application-boundaries**：共享凭据/锁定/登录脚本流程，工具执行与面板分离，Windows 凭据/输入适配隔离。本切片已完成，本地编译/共享契约/原生 SSH 回归通过。
 3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读已通过 Windows CI；现代终端设置、脚本编辑、六工具与缓冲界面已通过完整原生回归及远端 CI。高级连接/完整传输表单和旧库恢复已通过本机回归与 e430f16 的全部五个 CI 任务；宏和日志等工作区仍需迁移。
-4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。已开始本地 PTY 切片；RDP 和发布系统集成尚未完成。
+4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。本地 PTY 已通过 dc50267 的三平台真实PTY和全部五项CI；RDP 和发布系统集成尚未完成。
 5. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
 
 首项是研究路线中的最小闭环，不能用其完成替代整个产品支持状态。现代桌面当前为开发验证工程，不替换 Windows 成品。
@@ -50,3 +50,5 @@ related_architecture: [ARCHITECTURE]
 2026-12-01：会话辅助工作流与 OSC shell 标记修复通过 8b63868 的全部五个 CI 任务；高级路由/完整传输及旧库恢复本地验证通过，后续平台适配与全部工作区保持未完成。
 
 2026-12-01：平台适配按独立切片先接本地 PTY，不等待宏/日志全部迁移；业务规则继续共用。Gdterm.Platform 实现原 ITerminalSession，经典后端独立保留。
+
+主密码修复包 `2026-12-01-master-password-transaction` 正在完成两宿主共享修改、附属秘密重包及中断恢复验收，不将其完成等同于desktop-workspace全项完成。

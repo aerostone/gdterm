@@ -86,7 +86,7 @@ gdterm 是 **Windows 绿色便携** 运维客户端，目标环境含 **Win7 / S
 | **Gdterm.Security** | 主密码、闲锁、危险命令、密文扫描；OTP 领域（生成 + 条目存储） | `ISecurityManager`, `DangerousCommandDetector`, `SecretScanner`, `Otp/*`（含 `IOtpStore`/`OtpStoreJson`） | Core |
 | **Gdterm.AI** | OpenAI 兼容对话/流式/多模型 | `IAiAssistantService`, `AiModelStore` | Core, Terminal |
 | **Gdterm.Tools** | 内置运维工具模块 | `IToolModule`, `IRemoteToolModule`, `ISshRemoteSession`, `ToolRegistry`, 6 个 Modules | Core（远程面经 `ISshRemoteSession`，不再直接暴露给 UI） |
-| **Gdterm.Application** | 凭据解析/构造、锁定副作用、登录脚本编排、Auto-Type 序列 | `CredentialResolver`, `SessionLockWorkflow`, `LogonScriptWorkflow`, `IRdpCredentialStore`, `AutoTypeSequence` | Core, Connections, KeePass 契约, Logging, Terminal 会话契约/引擎 |
+| **Gdterm.Application** | 凭据解析/构造、锁定副作用、主密码事务与恢复、登录脚本编排、Auto-Type 序列 | `CredentialResolver`, `SessionLockWorkflow`, `MasterPasswordChange`, `LogonScriptWorkflow`, `IRdpCredentialStore`, `AutoTypeSequence` | Core, Connections, KeePass 契约, Logging, Terminal 会话契约/引擎 |
 | **Gdterm.UI** | 壳、菜单、标签、对话框、诊断 | `Program`, `MainForm`, `TabContainerControl`, `TerminalControl`, `Services/*`, panels/forms | 全部库 |
 
 ### 3.1 组合根（`Program.cs`）
@@ -392,3 +392,13 @@ VT 不支持的 OSC metadata 在预处理层消费，避免第三方库解析状
 Gdterm.Platform（net10）中的 PtyTerminalSession 实现原 ITerminalSession，以 Porta.Pty 2.2.1 适配 Unix native shim 和 Windows ConPTY；net462 不引用该依赖。平台层只负责进程/字节/尺寸/退出，安全、输入和终端模型继续共用。UTF-8 Decoder 跨读取块保留状态；自然退出先读至 EOF 再通知，关闭主动结束进程树，防止仅 SIGHUP 遗留忽略信号的进程。Unix 在 exec 之前恢复 stty opost/onlcr，避免普通 LF 显示为斜行；不对应用原始字节流做换行替换，TUI 仍可改 raw 模式。
 
 TerminalView 从具体 TerminalSession 收敛到既有 ITerminalSession。第二个真实页面 LocalPane 出现后，WorkspaceWindow 页集合使用 ISessionPane（活动状态/锁定/聚焦/释放）；SshPane 继续独占 SSH 传输/工具目标，不将本地会话伪装为 SSH。本地标签解锁保留进程、关闭活动标签沿同一确认，重开创建新实例。导入/导出/删除在异步选择或确认返回后重验关闭和锁定，不从过期窗口继续写盘。
+
+### 共享主密码事务（2026-12-01）
+
+`MasterPasswordChange` 在后台协调 SecurityManager、KeePassService 和固定白名单数据文件；两个宿主只提供输入、异步等待和锁定显示。SecurityManager.ChangeMasterPassword 先验证旧密码与强度、生成候选配置，持久化回调成功才发布新哈希和解锁时的缓存密码；单次修改，锁定保持生效。
+
+`MasterPasswordFileTransaction` 保存原始字节、存在标志和摘要，排他锁防止并行恢复；准备标记之后才重加密KDBX，重包连接gdh2、OTP gdo1、AI gdk2/gdk3及更新INI，移除旧JSON哈希回退。异常精确恢复原文件；两宿主读取配置前恢复未提交事务，已提交事务仅清理快照，备份损坏则保留证据并拒绝继续。日志与快照不新增密码明文，恢复针对进程中断，不承诺介质损坏或断电缓存的物理原子性。
+
+`Core.PasswordCipher` 是既有AES-CBC载荷与gdk3 HMAC的同源编解码；保留格式与KDF兼容。JsonText.TransformStringProperties验证完整JSON并只变更指定字符串值，保留未知字段和数值原文。经典ChangeMasterPasswordForm等待Task，三只密码框实际挂载；现代CredentialsWindow的修改入口调用同一流程，敏感窗口随锁定关闭。代理密码旧混淆格式尚由独立后续包处理。
+
+AiModelStore在注入主密码提供者时重读配置，未解锁时保留已有密文；错误密码或损坏文件抛出错误，不能转为空密钥后覆盖。保存先序列化再临时文件替换，失败还原内存模型并向界面报告；外部只获得模型副本。数值使用InvariantCulture，LastUsedAt完整回读。该存储也编入现代共享工程供同源直接回归，现代AI完整工作区尚未迁移。

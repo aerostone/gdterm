@@ -111,6 +111,8 @@
     <Compile Include="Application\CredentialResolverTests.cs" />
     <Compile Include="Application\VaultPersistenceTests.cs" />
     <Compile Include="Application\MasterPasswordStoreTests.cs" />
+    <Compile Include="Application\MasterPasswordChangeTests.cs" />
+    <Compile Include="Application\AiModelStoreTests.cs" />
     <Compile Include="Application\PlatformCredentialTests.cs" />
     <Compile Include="Application\SessionLockWorkflowTests.cs" />
     <Compile Include="Application\LogonScriptWorkflowTests.cs" />

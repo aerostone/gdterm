@@ -196,11 +196,14 @@ namespace Gdterm.UI
             var highlightPath = Path.Combine(configDir, "highlights.json");
 
             MasterPasswordConfig savedPasswordConfig;
-            try { savedPasswordConfig = MasterPasswordStore.Load(dataDir); }
+            try {
+                Gdterm.ApplicationServices.MasterPasswordChange.RecoverInterrupted(dataDir);
+                savedPasswordConfig = MasterPasswordStore.Load(dataDir);
+            }
             catch (Exception ex)
             {
                 DiagLog.Swallowed("Program.LoadPasswordConfig", ex);
-                MessageBox.Show(L10n.T("主密码配置损坏，请恢复备份后重试。"));
+                MessageBox.Show(L10n.T("安全数据恢复或配置读取失败：") + ex.Message);
                 return;
             }
 
@@ -479,30 +482,7 @@ namespace Gdterm.UI
 
         private static string AesProtect(string plain, string master)
         {
-            var salt = new byte[16];
-            using (var rng = System.Security.Cryptography.RandomNumberGenerator.Create())
-                rng.GetBytes(salt);
-            byte[] key;
-            using (var derive = new System.Security.Cryptography.Rfc2898DeriveBytes(master, salt, 10000))
-                key = derive.GetBytes(32);
-            using (var aes = System.Security.Cryptography.Aes.Create())
-            {
-                aes.KeySize = 256;
-                aes.Mode = System.Security.Cryptography.CipherMode.CBC;
-                aes.Padding = System.Security.Cryptography.PaddingMode.PKCS7;
-                aes.Key = key;
-                aes.GenerateIV();
-                using (var enc = aes.CreateEncryptor())
-                {
-                    var bytes = System.Text.Encoding.UTF8.GetBytes(plain);
-                    var cipher = enc.TransformFinalBlock(bytes, 0, bytes.Length);
-                    var all = new byte[salt.Length + aes.IV.Length + cipher.Length];
-                    Buffer.BlockCopy(salt, 0, all, 0, salt.Length);
-                    Buffer.BlockCopy(aes.IV, 0, all, salt.Length, aes.IV.Length);
-                    Buffer.BlockCopy(cipher, 0, all, salt.Length + aes.IV.Length, cipher.Length);
-                    return Convert.ToBase64String(all);
-                }
-            }
+            return Gdterm.Core.PasswordCipher.Encrypt(plain, master, false);
         }
 
         private static string AesUnprotect(string payload, string master)

@@ -68,6 +68,7 @@
     <Compile Include="Serialization\HexDump.cs" />
     <Compile Include="Security\KnownHostsStore.cs" />
     <Compile Include="Security\ShellArgument.cs" />
+    <Compile Include="Security\PasswordCipher.cs" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Gdterm.Security;
 using Gdterm.UI.Services;
@@ -10,13 +11,7 @@ using Gdterm.Core;
 
 namespace Gdterm.UI.Forms
 {
-    /// <summary>
-    /// 修改主密码对话框（AntdUI 版）。
-    /// 流程：旧密码验证 -> 新密码强度校验 -> 确认 -> 触发 <see cref="ChangeRequested"/>。
-    /// 调用方在事件里负责：(1) KeePass 重加密 kdbx (2) SecurityManager.SetMasterPassword
-    /// (3) 持久化 master-password.ini (4) 更新内存主密码
-    /// 任一步失败需 throw，由本对话框捕获并回滚 UI。
-    /// </summary>
+    /// <summary>Await the shared password transaction before reporting success.</summary>
     public class ChangeMasterPasswordForm : AntdUI.Window
     {
         private readonly ISecurityManager _securityManager;
@@ -25,16 +20,12 @@ namespace Gdterm.UI.Forms
         private AntdUI.Input _newBox;
         private AntdUI.Input _confirmBox;
         private AntdUI.Label _strengthLabel;
-        private AntdUI.Label _errorLabel;
+        private Label _errorLabel;
+        private bool _busy;
         private AntdUI.Checkbox _showPwdCheck;
         private AntdUI.Button _okButton;
 
-        /// <summary>
-        /// 用户点击确定且本地校验通过时触发。
-        /// EventArgs: OldPassword, NewPassword。
-        /// 处理器抛异常表示失败（调用方负责回滚已执行的步骤）。
-        /// </summary>
-        public event EventHandler<ChangeMasterPasswordEventArgs> ChangeRequested;
+        public Func<string, string, Task> ChangePasswordAsync { get; set; }
 
         /// <summary>是否成功完成修改（处理器未抛异常）。</summary>
         public bool IsChanged { get; private set; }
@@ -43,6 +34,9 @@ namespace Gdterm.UI.Forms
         {
             _securityManager = securityManager;
             InitializeComponent();
+            FormClosing += (s, e) => { if (_busy && _securityManager?.IsLocked != true) e.Cancel = true; };
+            if (_securityManager != null) _securityManager.LockStateChanged += OnLockStateChanged;
+            FormClosed += (s, e) => { if (_securityManager != null) _securityManager.LockStateChanged -= OnLockStateChanged; };
             Services.FormFontPolicy.Apply(this); // AntdUI 控件继承 Form.Font，恢复用户配置 UI 字号传导
 
             try
@@ -107,15 +101,18 @@ namespace Gdterm.UI.Forms
 
             Controls.Add(MakeFieldLabel(L10n.T("当前密码"), labelX, y, fieldH));
             _oldBox = MakePasswordBox(boxX, y, boxWidth, fieldH);
+            Controls.Add(_oldBox);
             y += rowH;
 
             Controls.Add(MakeFieldLabel(L10n.T("新密码"), labelX, y, fieldH));
             _newBox = MakePasswordBox(boxX, y, boxWidth, fieldH);
+            Controls.Add(_newBox);
             _newBox.TextChanged += OnNewPasswordChanged;
             y += rowH;
 
             Controls.Add(MakeFieldLabel(L10n.T("确认新密码"), labelX, y, fieldH));
             _confirmBox = MakePasswordBox(boxX, y, boxWidth, fieldH);
+            Controls.Add(_confirmBox);
             y += rowH;
 
             _strengthLabel = new AntdUI.Label {
@@ -126,14 +123,15 @@ namespace Gdterm.UI.Forms
             Controls.Add(_strengthLabel);
             y += rowH;
 
-            _errorLabel = new AntdUI.Label {
+            _errorLabel = new Label {
+                AutoSize = false,
+                Size = new Size(clientW - pad * 2, fieldH * 3),
                 Text = "",
                 ForeColor = GdtermColorTable.Danger,
                 Location = new Point(labelX, y)
             };
-            FormFontPolicy.FitSingleLineLabel(_errorLabel);
             Controls.Add(_errorLabel);
-            y += rowH;
+            y += _errorLabel.Height + DpiScale.V(this, 8);
 
             _showPwdCheck = new AntdUI.Checkbox {
                 Text = L10n.T("显示密码"),
@@ -224,8 +222,9 @@ namespace Gdterm.UI.Forms
             _strengthLabel.ForeColor = color;
         }
 
-        private void OnOkClick(object sender, EventArgs e)
+        private async void OnOkClick(object sender, EventArgs e)
         {
+            if (_busy || _securityManager?.IsLocked == true) return;
             _errorLabel.Text = "";
 
             var oldPw = _oldBox.Text;
@@ -268,22 +267,26 @@ namespace Gdterm.UI.Forms
                 return;
             }
 
-            // 触发调用方处理器：重加密 kdbx + 更新 SecurityManager + 持久化 ini
-            // 同步异常表示失败，UI 保留对话框；异步处理器（finding-06）的失败
-            // 由处理器内部接住并弹窗，此处无法感知——IsChanged 仅反映同步阶段结果。
+            var violations = SecurityManager.ValidatePasswordStrength(newPw);
+            if (violations.Count > 0)
+            {
+                _errorLabel.Text = L10n.T("新密码不符合要求：") + string.Join("; ", violations);
+                _newBox.Focus(); return;
+            }
             try
             {
-                var handler = ChangeRequested;
-                if (handler != null)
-                {
-                    handler(this, new ChangeMasterPasswordEventArgs(oldPw, newPw));
-                }
+                if (ChangePasswordAsync == null) throw new InvalidOperationException(L10n.T("安全模块未初始化"));
+                _busy = true; SetBusy(true);
+                await ChangePasswordAsync(oldPw, newPw);
+                if (IsDisposed || Disposing || _securityManager?.IsLocked == true) return;
+                _busy = false;
                 IsChanged = true;
                 DialogResult = DialogResult.OK;
                 Close();
             }
             catch (WeakPasswordException ex)
             {
+                if (IsDisposed || Disposing) return;
                 _errorLabel.Text = L10n.T("新密码不符合要求：") + (ex.Violations != null && ex.Violations.Count > 0
                     ? string.Join("; ", ex.Violations)
                     : ex.Message);
@@ -291,21 +294,28 @@ namespace Gdterm.UI.Forms
             }
             catch (Exception ex)
             {
-                _errorLabel.Text = L10n.T("修改失败：") + ex.Message;
+                if (!IsDisposed && !Disposing) _errorLabel.Text = L10n.T("修改失败：") + ex.Message;
+            }
+            finally
+            {
+                _busy = false; oldPw = newPw = confirmPw = null;
+                if (!IsDisposed && !Disposing) SetBusy(false);
             }
         }
-    }
 
-    /// <summary>修改主密码事件参数。</summary>
-    public sealed class ChangeMasterPasswordEventArgs : EventArgs
-    {
-        public string OldPassword { get; }
-        public string NewPassword { get; }
-
-        public ChangeMasterPasswordEventArgs(string oldPassword, string newPassword)
+        private void SetBusy(bool busy)
         {
-            OldPassword = oldPassword;
-            NewPassword = newPassword;
+            _okButton.Enabled = _oldBox.Enabled = _newBox.Enabled = _confirmBox.Enabled = _showPwdCheck.Enabled = !busy;
+            if (CancelButton is Control cancel) cancel.Enabled = !busy;
+        }
+        private void OnLockStateChanged(object sender, Gdterm.Security.Models.LockStateChangedEventArgs e)
+        {
+            if (!e.IsLocked || !IsHandleCreated || IsDisposed) return;
+            try { BeginInvoke((Action)(() => {
+                if (IsDisposed || Disposing) return;
+                _oldBox.Text = _newBox.Text = _confirmBox.Text = ""; Close();
+            })); } catch (InvalidOperationException) { }
         }
     }
+
 }

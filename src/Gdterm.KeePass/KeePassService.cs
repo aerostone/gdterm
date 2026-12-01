@@ -117,7 +117,7 @@ namespace Gdterm.KeePass
                 if (string.IsNullOrEmpty(oldMasterPassword) || string.IsNullOrEmpty(newMasterPassword))
                     return Task.FromResult(false);
                 // 1) 先用旧主密码解锁（不解锁的状态下无法重加密）
-                var opened = UnlockAsync(oldMasterPassword).GetAwaiter().GetResult();
+                var opened = OpenExistingAsync(oldMasterPassword).GetAwaiter().GetResult();
                 if (!opened) return Task.FromResult(false);
                 if (string.Equals(oldMasterPassword, newMasterPassword, StringComparison.Ordinal))
                     return Task.FromResult(true);

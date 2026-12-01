@@ -43,6 +43,7 @@ internal sealed class CredentialsWindow : Window
             var report = security.Vault.AnalyzeHealth();
             await Dialogs.Choose(this, L10n.T("密码健康"), report.HealthScore + "/100 · " + report.Summary, L10n.T("关闭"));
         });
+        Add(L10n.T("修改主密码"), () => security.IsLocked ? Task.CompletedTask : new PasswordChangeWindow(security).ShowDialog(this));
         var layout = new DockPanel { Margin = new Thickness(16) };
         DockPanel.SetDock(toolbar, Dock.Top); DockPanel.SetDock(search, Dock.Top); DockPanel.SetDock(error, Dock.Bottom);
         layout.Children.Add(toolbar); layout.Children.Add(search); layout.Children.Add(error); layout.Children.Add(list); Content = layout;
@@ -51,6 +52,8 @@ internal sealed class CredentialsWindow : Window
             if (e.Key == Key.Escape) { e.Handled = true; Close(); }
             else if (e.Key == Key.N && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
             { e.Handled = true; if (await CredentialEditor.Show(this, security)) Refresh(); }
+            else if (e.Key == Key.M && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift))
+            { e.Handled = true; if (!security.IsLocked) await new PasswordChangeWindow(security).ShowDialog(this); }
         }, RoutingStrategies.Tunnel);
         Opened += (_, _) => search.Focus();
         void Locked() { if (security.IsLocked) Close(); }

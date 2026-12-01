@@ -39,7 +39,7 @@ internal sealed class LockScreen : Border
         fields.Children[4].IsVisible = confirmation.IsVisible;
         description.Text = security.IsRecoveringExistingVault ? L10n.T("请输入已有密码库的主密码以恢复配置。") : L10n.T("主密码保护凭据，闲时自动锁定。");
         password.Text = ""; confirmation.Text = "";
-        error.Text = security.ConfigurationError == null ? "" : L10n.T("主密码配置损坏，请恢复备份后重试。");
+        error.Text = security.ConfigurationError == null ? "" : L10n.T("安全数据恢复或配置读取失败：") + security.ConfigurationError;
         if (IsVisible) Avalonia.Threading.Dispatcher.UIThread.Post(() => password.Focus());
     }
 

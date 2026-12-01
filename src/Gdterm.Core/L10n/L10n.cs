@@ -1026,6 +1026,7 @@ namespace Gdterm.Core
             ["请输入证书路径"] = "Enter the certificate path",
             ["输入本地证书路径；勾选远程需先绑定 SSH。默认安装到本机受信任根。"] = "Enter the local certificate path; checking remote requires a bound SSH. Installs into the local trusted root by default.",
             ["远程证书安装"] = "Remote certificate install",
+            ["安全数据恢复或配置读取失败："] = "Security data recovery or configuration loading failed: ",
             // —— 修改主密码（批次4j：ChangeMasterPasswordForm） ——
             ["命令就绪"] = "Command ready",
             ["无输出"] = "No output",

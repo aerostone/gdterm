@@ -20,6 +20,7 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
     private readonly string root;
     private SecurityManager manager;
     private readonly SessionLockWorkflow workflow;
+    private MasterPasswordChange passwordChange;
     private readonly Action clear;
     private bool disposed, unlocking;
     private int revision;
@@ -36,7 +37,7 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
     {
         this.root = root; this.clear = clear;
         Gdterm.Security.Models.MasterPasswordConfig config = null;
-        try { config = MasterPasswordStore.Load(root); }
+        try { MasterPasswordChange.RecoverInterrupted(root); config = MasterPasswordStore.Load(root); }
         catch (Exception ex) { ConfigurationError = ex.Message; }
         IsFirstUse = config == null;
         IsRecoveringExistingVault = IsFirstUse && File.Exists(Path.Combine(root, "gdterm.kdbx"));
@@ -45,6 +46,7 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
         Folders = new FolderCredentialStoreJson(Path.Combine(root, "folder-credentials.json"));
         Credentials = new CredentialResolver(Vault, Folders);
         workflow = new SessionLockWorkflow(Vault, this, audit);
+        passwordChange = new MasterPasswordChange(root, manager, Vault);
     }
 
     private SecurityManager CreateManager(Gdterm.Security.Models.MasterPasswordConfig config)
@@ -87,6 +89,8 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
                 if (disposed || ticket != Volatile.Read(ref revision) || restored == null) return false;
                 var replacement = CreateManager(restored);
                 manager.Dispose(); manager = replacement;
+                // Recovery replaces the manager, so the transaction must use it too.
+                passwordChange = new MasterPasswordChange(root, manager, Vault);
             }
             else if (IsFirstUse)
             {
@@ -104,6 +108,13 @@ internal sealed class WorkspaceSecurity : IDisposable, ISessionLockActions
         }
         catch { workflow.Lock("unlock-failed"); manager.LockNow(); throw; }
         finally { password = null; unlocking = false; }
+    }
+
+    public async Task ChangePassword(string current, string replacement)
+    {
+        if (IsLocked || unlocking) throw new InvalidOperationException(Gdterm.Core.L10n.T("应用已锁定，请先解锁"));
+        await passwordChange.ChangeAsync(current, replacement);
+        if (!disposed) Activity();
     }
 
     void ISessionLockActions.ClearCachedCredentials() => Dispatcher.UIThread.Post(clear);

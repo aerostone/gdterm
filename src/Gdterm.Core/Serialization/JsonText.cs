@@ -19,6 +19,81 @@ namespace Gdterm.Core
     /// </summary>
     public static class JsonText
     {
+        /// <summary>Validate JSON and transform only string property values, preserving all other bytes.</summary>
+        public static string TransformStringProperties(string json, Func<string, string, string> transform)
+        {
+            if (json == null || transform == null) throw new ArgumentNullException();
+            int position = 0, copied = 0;
+            var output = new StringBuilder(json.Length);
+            void White() { while (position < json.Length && " \t\r\n".IndexOf(json[position]) >= 0) position++; }
+            void Need(char token)
+            {
+                White();
+                if (position >= json.Length || json[position++] != token) throw new FormatException("Invalid JSON.");
+            }
+            string ReadString()
+            {
+                Need('"'); int start = position;
+                while (position < json.Length)
+                {
+                    char c = json[position++];
+                    if (c == '"') return Unescape(json.Substring(start, position - start - 1));
+                    if (c < 32) throw new FormatException("Invalid JSON string.");
+                    if (c != '\\') continue;
+                    if (position >= json.Length) break;
+                    c = json[position++];
+                    if (c == 'u')
+                    {
+                        for (int i = 0; i < 4; i++)
+                            if (position >= json.Length || !Uri.IsHexDigit(json[position++])) throw new FormatException("Invalid JSON escape.");
+                    }
+                    else if ("\"\\/bfnrt".IndexOf(c) < 0) throw new FormatException("Invalid JSON escape.");
+                }
+                throw new FormatException("Unterminated JSON string.");
+            }
+            void Value(string property, int depth)
+            {
+                White();
+                if (depth > 128 || position >= json.Length) throw new FormatException("Invalid JSON value.");
+                char token = json[position];
+                if (token == '"')
+                {
+                    int start = position; string original = ReadString();
+                    string changed = property == null ? original : transform(property, original);
+                    if (changed != original)
+                    {
+                        output.Append(json, copied, start - copied).Append('"').Append(Escape(changed)).Append('"');
+                        copied = position;
+                    }
+                }
+                else if (token == '{' || token == '[')
+                {
+                    position++; char closing = token == '{' ? '}' : ']'; White();
+                    if (position < json.Length && json[position] == closing) { position++; return; }
+                    while (true)
+                    {
+                        string key = null;
+                        if (token == '{') { key = ReadString(); Need(':'); }
+                        Value(key, depth + 1); White();
+                        if (position < json.Length && json[position] == closing) { position++; break; }
+                        Need(',');
+                    }
+                }
+                else
+                {
+                    int start = position;
+                    while (position < json.Length && ",]} \t\r\n".IndexOf(json[position]) < 0) position++;
+                    string scalar = json.Substring(start, position - start);
+                    if (scalar != "true" && scalar != "false" && scalar != "null" &&
+                        !System.Text.RegularExpressions.Regex.IsMatch(scalar, @"\A-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?\z"))
+                        throw new FormatException("Invalid JSON scalar.");
+                }
+            }
+            Value(null, 0); White();
+            if (position != json.Length) throw new FormatException("Trailing JSON content.");
+            return output.Append(json, copied, json.Length - copied).ToString();
+        }
+
         /// <summary>把任意字符串转成可安全放进 JSON 双引号内的文本。</summary>
         public static string Escape(string value)
         {

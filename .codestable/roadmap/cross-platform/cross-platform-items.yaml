@@ -46,6 +46,6 @@ items:
   - slug: desktop-local-pty
     description: 现代本地真实 PTY 和共享终端交互
     depends_on: [desktop-route-transfer]
-    status: in-progress
+    status: done
     feature: 2026-12-01-desktop-local-pty
     minimal_loop: false

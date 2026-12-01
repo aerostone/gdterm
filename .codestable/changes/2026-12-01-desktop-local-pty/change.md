@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-01-desktop-local-pty
-status: in-progress
+status: accepted
 mode: standard
 summary: 现代桌面本地真实 PTY 与工作区异步锁定边界
 risk: {level: high, reasons: [native_process, cross_module, session_lifecycle]}
@@ -54,7 +54,7 @@ contract:
 
 - [x] P1：平台 PTY 适配及真实进程/尺寸/控制字节/输出/退出回归，依赖与许可证检查。
 - [x] P2：现代本地页、现有会话页边界与安全输入复用，异步锁定检查。
-- [ ] P3：Linux 真实窗口保存/取消/锁定/关闭，本地及三 OS CI 验证、文档与现状回写。
+- [x] P3：Linux 真实窗口保存/取消/锁定/关闭，本地及三 OS CI 验证、文档与现状回写。
 
 ## 验收契约
 
@@ -79,3 +79,11 @@ contract:
 ## 遗留事项
 
 本地GUI目前由Linux X11验证；Windows/macOS界面、Wayland/真实IME等真机范围未验。RDP、其他协议/宏/日志/会话恢复等完整迁移仍未完成。代理密码仍沿旧混淆字段，后续单独处理同源密钥及密码更改兼容，不能称为加密保障。
+
+## 验收结果
+
+最终 dc50267 / CI run 46539415856 的 verify、ssh-jump、Windows/Linux/macOS 三个现代矩阵全部 success。三平台真实PTY、共享契约、构建、许可和自包含发布通过；Linux原生完整all suite含本地页与选择器锁定通过。此前f3521dd中两个失败均保留记录，未把取消任务当成功。
+
+命中项：真实平台PTY、共享会话边界、异步锁定与原生窗口输入。
+留痕位置：本包、architecture/ARCHITECTURE.md、docs/CROSS-PLATFORM.md及cross-platform路线图。
+判定：非平凡改动，已留痕；后续安全事务包独立推进，不据此宣称全产品迁移完成。

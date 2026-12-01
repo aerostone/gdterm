@@ -7,6 +7,7 @@
   <ItemGroup>
     <Compile Include="$(ProductSource)/Gdterm.Connections/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Application/*.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.AI/AiModelStore.cs;$(ProductSource)/Gdterm.AI/Models/AiModelConfig.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Tools/IToolModule.cs;$(ProductSource)/Gdterm.Tools/ToolRegistry.cs;$(ProductSource)/Gdterm.Tools/ToolConfigBase.cs;$(ProductSource)/Gdterm.Tools/ISshRemoteSession.cs;$(ProductSource)/Gdterm.Tools/Models/*.cs;$(ProductSource)/Gdterm.Tools/Modules/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Tools/SshNetRemoteSession.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Tools/LocalToolProcess.cs" />

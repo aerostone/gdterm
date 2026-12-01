@@ -52,32 +52,6 @@ namespace Gdterm.Connections
         }
 
         public static string DecryptLegacy(string payload, string master)
-        {
-            var all = Convert.FromBase64String(payload);
-            if (all.Length < 33) return payload;
-            var salt = new byte[16];
-            var iv = new byte[16];
-            Buffer.BlockCopy(all, 0, salt, 0, 16);
-            Buffer.BlockCopy(all, 16, iv, 0, 16);
-            var cipher = new byte[all.Length - 32];
-            Buffer.BlockCopy(all, 32, cipher, 0, cipher.Length);
-            byte[] key;
-            using (var derive = new System.Security.Cryptography.Rfc2898DeriveBytes(master, salt, 10000))
-                key = derive.GetBytes(32);
-            using (var aes = System.Security.Cryptography.Aes.Create())
-            {
-                aes.KeySize = 256;
-                aes.Mode = System.Security.Cryptography.CipherMode.CBC;
-                aes.Padding = System.Security.Cryptography.PaddingMode.PKCS7;
-                aes.Key = key;
-                aes.IV = iv;
-                using (var dec = aes.CreateDecryptor())
-                {
-                    var bytes = dec.TransformFinalBlock(cipher, 0, cipher.Length);
-                    return System.Text.Encoding.UTF8.GetString(bytes);
-                }
-            }
-        }
-
+            => Gdterm.Core.PasswordCipher.Decrypt(payload, master, false);
     }
 }

@@ -218,21 +218,24 @@ namespace Gdterm.UI.Services
 
         public void OpenAiSettings()
         {
-            var aiModelStore = new AiModelStore(
-                Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data", "config", "ai-models.json"));
-            // ApiKey 用主密码派生 AES（gdk2）；锁定时退回 gdk1
-            aiModelStore.SetMasterPasswordProvider(() =>
-                _securityManager != null && !_isSessionLocked()
-                    ? _securityManager.GetMasterPassword()
-                    : null);
-            try { aiModelStore.UpgradeSecretsToMasterKey(); }
+            if (_isSessionLocked())
+            {
+                MessageBox.Show(_owner, L10n.T("应用已锁定，请先解锁")); return;
+            }
+            try
+            {
+                var aiModelStore = new AiModelStore(
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data", "config", "ai-models.json"));
+                aiModelStore.SetMasterPasswordProvider(() =>
+                    _securityManager != null && !_isSessionLocked() ? _securityManager.GetMasterPassword() : null);
+                aiModelStore.UpgradeSecretsToMasterKey();
+                using (var form = new AiSettingsForm(aiModelStore)) form.ShowDialog(_owner);
+            }
             catch (Exception ex)
             {
-                // 密钥升级失败必须留痕（finding-12）：静默失败会让后续排障无从下手
-                Gdterm.UI.Diagnostics.DiagLog.Swallowed("ToolsDialogs.UpgradeSecretsToMasterKey", ex);
+                Gdterm.UI.Diagnostics.DiagLog.Swallowed("ToolsDialogs.AiSettings", ex);
+                MessageBox.Show(_owner, L10n.T("加载配置失败：") + ex.Message, L10n.T("错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
-            using (var form = new AiSettingsForm(aiModelStore))
-                form.ShowDialog(_owner);
         }
 
         /// <summary>
@@ -364,32 +367,9 @@ namespace Gdterm.UI.Services
 
             using (var form = new ChangeMasterPasswordForm(_securityManager))
             {
-                // async 事件处理器（finding-06）：重加密可能耗时数秒，禁止同步阻塞 UI 线程；
-                // 异常必须接住（async void 会直接打进消息循环）并回传给对话框展示。
-                form.ChangeRequested += async (s, args) =>
-                {
-                    try
-                    {
-                        // 1) 重加密 kdbx：用旧主密码解锁已存在库，再用新主密码重新加密保存
-                        if (_keepassService != null)
-                        {
-                            var ok = await _keepassService.ChangeMasterPasswordAsync(args.OldPassword, args.NewPassword);
-                            if (!ok)
-                                throw new InvalidOperationException(L10n.T("密码库重加密失败：旧密码不正确或文件损坏"));
-                        }
-
-                        // 2) 更新 SecurityManager 哈希（同时会重新强度校验）
-                        _securityManager.SetMasterPassword(args.OldPassword, args.NewPassword);
-
-                        // 3) 持久化 master-password.ini
-                        Program.PersistMasterPasswordConfig(_securityManager);
-                    }
-                    catch (Exception ex)
-                    {
-                        Gdterm.UI.Diagnostics.DiagLog.Swallowed("ToolsDialogs.ChangeMasterPassword", ex);
-                        MessageBox.Show(form, L10n.T("修改主密码失败: ") + ex.Message, L10n.T("错误"), MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    }
-                };
+                var change = new Gdterm.ApplicationServices.MasterPasswordChange(
+                    Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data"), _securityManager, _keepassService);
+                form.ChangePasswordAsync = change.ChangeAsync;
                 form.ShowDialog(_owner);
             }
         }

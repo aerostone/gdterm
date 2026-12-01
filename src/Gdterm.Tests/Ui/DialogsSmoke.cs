@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Gdterm.AI;
 using Gdterm.Connections;
@@ -35,7 +36,15 @@ namespace Gdterm.Tests.Ui
 
             Show("ai-settings", () => (Form)new AiSettingsForm(new AiModelStore(Path.Combine(tmp, "ai.json"))), outDir, log, check);
             Show("appearance-settings", () => (Form)new AppearanceSettingsForm(tmp), outDir, log, check);
-            Show("change-masterpwd", () => (Form)new ChangeMasterPasswordForm(security), outDir, log, check);
+            Show("change-masterpwd", () => (Form)new ChangeMasterPasswordForm(security), outDir, log, check, f => {
+                foreach (string name in new[] { "_oldBox", "_newBox", "_confirmBox" })
+                {
+                    var input = GetField<AntdUI.Input>(f, name);
+                    check(input.Parent != null && input.Visible && input.Parent.ClientRectangle.Contains(input.Bounds), "master-password-input-mounted-" + name);
+                    check(input.UseSystemPasswordChar, "master-password-input-masked-" + name);
+                }
+            });
+            CheckMasterPasswordWorkflow(check);
             ShowConnectionVariants(keepass, outDir, log, check);
             Show("dangerous-cmd", () => (Form)new DangerousCommandConfigForm(detector), outDir, log, check);
             Show("keepass-picker", () => (Form)new KeePassEntryPicker(keepass), outDir, log, check);
@@ -421,6 +430,33 @@ namespace Gdterm.Tests.Ui
             {
                 _oneFails++;
                 log("[FAIL-ONE] dialog-" + name + "-failed: " + UiSmokeRunner.FlatEx(ex));
+            }
+        }
+
+        private static void CheckMasterPasswordWorkflow(Action<bool, string> check)
+        {
+            using (var security = new SecurityManager())
+            using (var form = new ChangeMasterPasswordForm(security))
+            {
+                security.Unlock("DialogCurrent!43859");
+                form.Show(); Application.DoEvents();
+                GetField<AntdUI.Input>(form, "_oldBox").Text = "DialogCurrent!43859";
+                GetField<AntdUI.Input>(form, "_newBox").Text = "DialogReplacement!73459";
+                GetField<AntdUI.Input>(form, "_confirmBox").Text = "DialogReplacement!73459";
+                var pending = new TaskCompletionSource<bool>();
+                form.ChangePasswordAsync = (oldPassword, newPassword) => pending.Task;
+                var save = GetField<AntdUI.Button>(form, "_okButton");
+                save.PerformClick(); Application.DoEvents();
+                check(!form.IsChanged && form.Visible && !save.Enabled, "password-dialog-awaits-persistence");
+                form.Close(); Application.DoEvents();
+                check(!form.IsDisposed && form.Visible, "password-dialog-cannot-close-during-save");
+                pending.SetException(new IOException("Simulated transaction failure"));
+                var deadline = System.Diagnostics.Stopwatch.StartNew();
+                while (!save.Enabled && deadline.Elapsed < TimeSpan.FromSeconds(5)) { Application.DoEvents(); Thread.Sleep(10); }
+                check(form.Visible && !form.IsChanged && save.Enabled, "password-dialog-save-failure-keeps-form-and-reenables-actions");
+                form.ChangePasswordAsync = (oldPassword, newPassword) => Task.CompletedTask;
+                save.PerformClick(); Application.DoEvents();
+                check(form.IsChanged && form.DialogResult == DialogResult.OK, "password-dialog-reports-success-only-after-save");
             }
         }
 
