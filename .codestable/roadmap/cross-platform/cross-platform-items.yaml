@@ -78,6 +78,6 @@ items:
   - slug: desktop-terminal-macro-parity
     description: SSH、本地PTY、Telnet和串口共用输入宏生命周期
     depends_on: [desktop-macro-workspace, desktop-device-terminals]
-    status: in-progress
+    status: done
     feature: 2026-12-01-desktop-terminal-macro-parity
     minimal_loop: false

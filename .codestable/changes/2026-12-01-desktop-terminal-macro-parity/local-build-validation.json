@@ -41,6 +41,21 @@
         "feature-map.py --check --ascii"
       ],
       "exit_code": 0
+    },
+    {
+      "command": "GDT_FRAMEWORK=net10.0 GDT_SZ=/tmp/gdterm-lrzsz/root/usr/bin/sz python3 tools/zmodem-smoke/run.py",
+      "exit_code": 0,
+      "log": "/tmp/gdterm-macro-parity-zmodem-final2.log",
+      "scope": "Real sz CRC16/32, three SSH endpoints, native and temporary senders, tmux/screen, upload/download, resume, cancellation and terminal restoration."
+    },
+    {
+      "command": "dotnet publish desktop/Gdterm.Desktop/Gdterm.Desktop.csproj -c Release -r linux-x64 --self-contained true -o /tmp/gdterm-macro-parity-publish",
+      "exit_code": 0,
+      "log": "/tmp/gdterm-macro-parity-publish.log",
+      "license_components": 55,
+      "license_files": 147,
+      "source_snapshot_verified": true
     }
-  ]
+  ],
+  "production_sources_unchanged_through": "673828e"
 }

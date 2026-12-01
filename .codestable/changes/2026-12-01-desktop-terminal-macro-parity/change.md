@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-01-desktop-terminal-macro-parity
-status: in-progress
+status: accepted
 mode: standard
 summary: SSH、本地PTY、Telnet和串口共用输入宏生命周期
 tags: [cross-platform, terminal, macro]
@@ -122,7 +122,7 @@ contract:
 - [x] S1：共享宏会话与成功发送回调（退出：生命周期边界断言通过）。
 - [x] S2：公共终端与现代宏管理接入（退出：构建和既有SSH宏专项通过）。
 - [x] S3：本地和设备原生宏场景（退出：真实PTY/TCP/串口PTY字节与取消证据通过）。
-- [ ] S4：完整回归、CI与事实回写（退出：对应提交构建/运行证据完整）。
+- [x] S4：完整回归、CI与事实回写（退出：对应提交构建/运行证据完整）。
 
 ## 执行证据
 
@@ -146,3 +146,37 @@ contract:
 - 最终0b4df7a的本地完整原生all第2轮退出0、passed=true；原SSH宏全部路径与新增本地PTY/TCP Telnet/串口PTY均通过，取消交互分别1.571/1.620/1.568秒，随后等待完整6秒预算仍无剩余输入。跨协议切签源固定、协议回复不入宏且回放期间可用、逐帧GTR成功输入审计通过。完整结果已归档native-validation.json，人工复核本地与串口宏窗口截图，按钮和文案可读。
 - 最终0b4df7a三平台共享构建、两个运行时契约、真实PTY及自包含发布均通过；net8/net10各自计数为Linux 1365/1365、Windows 1349/1349、macOS 1363/1363。55组件/147许可文件及对应源码快照均核验通过，已归档ci-build-validation.json；平台差异来自各自专属用例，不假设计数相同。其余最终CI任务和AppVeyor仍待完整结果。
 - 0b4df7a的AppVeyor 55201458成功；GitHub三平台及经典verify成功（1844/0单测、10/0 UI冒烟、128张像素和显示矩阵通过），Linux原生完整all也通过。ssh-jump整项在后续ZMODEM集成阶段触发既有15分钟任务上限，GitHub annotation明确为“The job has exceeded the maximum execution time of 15m0s”；不能将该取消批次当作全部通过。扩展本包最小契约至ci.yml，将此任务预算设为30分钟，保留全部场景和失败条件；重新推送后核验最终提交的全部CI。
+
+- 本地补充真实ZMODEM/三跳全套：首次缺sz前置而未执行；显式使用此前解包的lrzsz实程序后，net10整套退出0。覆盖CRC16/32、已有sz与临时Python、tmux/screen、目录/命令输出、源变化/64位续传、取消清理/终端属性恢复和重新两次跳转续传，日志`/tmp/gdterm-macro-parity-zmodem-final2.log`；不是以桩替代真实发送器。
+
+- 673828e的AppVeyor 55201612（0.1.632）success；GitHub Windows/Linux共享与经典verify成功，最终Windows制品重新下载核验1844/0、10/0 UI冒烟、7项录制流程、128张像素和6格×78页矩阵，证据ci-windows-validation.json。macOS ARM64任务因GitHub容量不足、未分配执行器而取消（annotation: The job was not acquired by Runner of type hosted even after multiple attempts；steps为空）；Linux集成仍运行，GitHub暂不允许在该run完成前重跑macOS，待其结束后针对同一SHA重试。
+
+- 673828e的Linux集成任务142708642954最终success：原生all 12分03秒，随后工具、SSH跳板、SFTP、端口转发、多会话48/0和ZMODEM三跳4分14秒均成功、临时资源清理正常。完整任务包含本轮慢依赖安装共约26分45秒，30分钟预算使全部既有门执行完毕。macOS同SHA已提交job rerun（HTTP 201，attempt 2），等待执行器；不得借用0b4df7a的macOS通过结果替代最终SHA。
+
+- 最终673828e的原生制品独立核验：suite=all、passed=true、各应用退出0，SSH旧宏与新增三类终端所有行为通过；本地、Telnet、串口实际保存宏均10步，控制键/粘贴/回车齐全且无CPR自动回复。独立逐帧核对最终GTR完整输入顺序与尾标记通过，ci-native-validation.json已归档；人工查看最终本地和串口宏截图。
+
+## 验收结果
+
+- accepted：scenario-01至scenario-04均pass；最终提交673828e的五项GitHub任务和AppVeyor均success。accept --converge退出0；standards.required_commands为空，适用构建、测试和静态门已通过，无本切片阻断缺口。
+- 接口和行为：Application新增的TerminalMacroSession固定ITerminalSession，经典/现代直接编译同源MacroWorkflow，保留原公开重载和v1文件。发送成功后观察、失败不记成功输入、快速锁定再解锁不恢复旧确认均由共享断言验证。
+- 结构：现代宏窗口只依赖公共TerminalView，不再依赖SshPane；SSH重复录制/取消状态已删除，工具窗口仍使用的TargetLabel保留。Application没有引入UI或绘图依赖，分层门通过。
+- 本地构建和原生证据：经典14工程分别编译、现代构建和自包含发布通过；双运行时各1365条全量断言、80条宏专项通过。本机完整all和最终CI完整all均通过，真实文件、操作系统输入、远端副作用及控制字节已复核；不把机器生成的场景列表当作通过证据。
+- Windows：最终673828e的1844/0单测、10/0 UI冒烟、7项录制流程、128张像素与6格×78页矩阵通过；字号/DPI各156/156点，OLED/Darker各78/78页生效。每个组合的combo.json为轴元数据，468页计数按targets.json声明页面逐一验证。
+- CI最终门：提交673828e的GitHub 46666185754五项任务和AppVeyor 55201612（0.1.632）全部success；同SHA的macOS执行器容量取消在attempt 2重试后成功。未借用旧提交结果，最终状态保存ci-validation.json，三平台实际日志计数保存ci-build-validation.json。
+- 回写：架构已记录固定宏会话、暂停/恢复和成功输入审计职责；需求愿景未改变，无需回写；baseline_mode=off无需入队。路线图仅更新本切片，不将整体跨平台迁移标为完成。
+- 命中项：跨宿主业务、远端输入、异步取消、敏感输入持久化和CI完整验证，为非平凡变更。
+- 留痕位置：本Change Package及`.codestable/architecture/ARCHITECTURE.md`“同源终端宏与宿主生命周期”；快照确认、会话固定、锁定取消不可复活和协议回复隔离可供后续复用。
+- 纯机械，无留痕：不适用，已保留必要架构和证据。
+
+| 设计场景 | 当前结果 | 可复核证据 |
+| --- | --- | --- |
+| scenario-01 四类真实终端录制和回放 | pass | native-validation.json、ci-native-validation.json：macro_workspace与terminal_macro_parity；实际v1文件各10步及真实接收/副作用 |
+| scenario-02 源/目标固定与输入隔离 | pass | 同文件record_source_fixed_across_protocol_tabs、recording_source_fixed_across_tabs、replay_target_fixed_across_tabs、protocol_replies_excluded_from_macro_and_live_during_replay |
+| scenario-03 危险拒绝、取消与会话生命周期 | pass | 同文件三类终端dangerous_macro_denied、cancel_and_lock_stop_delayed_input、lock_discards_unsaved_recording、disconnect_reconnect_does_not_retarget；共享快速解锁和Dispose断言 |
+| scenario-04 成功输入审计与完整验证 | pass | 最终GTR逐步骤完整帧核验、失败发送观察断言、local-build-validation.json、ci-windows-validation.json、ci-build-validation.json与ci-validation.json全部通过 |
+
+## 遗留事项
+
+- 无本切片阻断项。最终673828e的macOS重试已成功，GitHub五项与AppVeyor均通过。
+- 串口原生测试使用Unix PTY，不代表物理串口硬件或驱动验收。Win7 VM、Windows实桌、Wayland、macOS硬件及真实输入法仍未执行，本切片不宣称已验证。
+- 整体迁移剩余RDP、现代Sixel/Kitty图像显示、系统发布集成与目标真机验收；本轮只完成四类终端输入宏，不将其描述为整个产品功能已齐全。

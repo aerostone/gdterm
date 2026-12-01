@@ -232,6 +232,8 @@ xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suit
 
 该套件使用操作系统键盘、剪贴板、文件选择器和隔离 SSH 服务；验证远端实际副作用、录制源/回放目标固定、危险命令拒绝，以及取消/锁定/断线后不发送后续命令。也纳入 `--suite all`。`--suite macros`同时运行SSH和本地/设备专项；只跑新增部分可用`--suite terminal-macros`，其中Telnet使用真实TCP，串口使用Unix PTY。
 
+四类终端宏验证提交`673828e`已通过GitHub Actions `46666185754`全部五项及AppVeyor `55201612`（0.1.632）。本机与CI完整原生all均通过，包含实际录制文件重开回放、跨协议切签源固定、协议自动回复隔离、锁定/断线/取消和逐帧输入审计。三平台net8/net10各自共享断言为Linux 1365、Windows 1349、macOS 1363；经典Windows 1844条单测、128张像素和6格×78页矩阵通过。串口仍以Unix PTY为验证范围，不替代物理硬件验收；证据见`.codestable/changes/2026-12-01-desktop-terminal-macro-parity/`。
+
 
 ## 会话录制与文本日志
 

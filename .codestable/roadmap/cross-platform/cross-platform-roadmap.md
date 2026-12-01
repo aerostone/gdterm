@@ -61,4 +61,4 @@ related_architecture: [ARCHITECTURE]
 
 2026-12-01：同源会话录制、文本日志和现代本地回放中心通过76d2a01的GitHub 46642345918与AppVeyor 55200856；三平台共享契约/真实PTY/自包含发布、Windows 1815条单测及显示矩阵、Linux完整原生all通过。desktop-session-recording标done；desktop-workspace、platform-adapters仍in-progress，release-parity仍planned，RDP/系统集成与目标真机继续单列。
 
-2026-12-01：补齐四类终端输入宏，公共TerminalView接共享TerminalMacroSession，移除SSH页专有宏生命周期。net8/net10共享各1365断言、14工程经典编译和本地/Telnet/串口PTY原生专项通过；完整all和同提交CI继续验证。platform-adapters补齐最先交付的本地PTY切片引用以满足YAML契约，整项保持in-progress；该链接不表示RDP/系统集成已验收。
+2026-12-01：四类终端输入宏切片通过673828e的GitHub 46666185754全部五项与AppVeyor 55201612。公共TerminalView接共享TerminalMacroSession，移除SSH页专有宏生命周期；三平台net8/net10分别Linux 1365、Windows 1349、macOS 1363断言，经典1844/0及界面矩阵、本地和CI完整原生all、三跳传输与自包含发布均通过。desktop-terminal-macro-parity标done。platform-adapters的feature引用仅为已交付PTY切片，整项仍in-progress；RDP、现代图像显示、发布系统集成和目标真机验收继续单列。

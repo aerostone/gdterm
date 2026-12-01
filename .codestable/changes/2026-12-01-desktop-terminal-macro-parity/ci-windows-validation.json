@@ -1,0 +1,18 @@
+{
+  "commit": "673828e",
+  "run_id": 46666185754,
+  "job_id": 142708643299,
+  "classic_unit_assertions": 1844,
+  "classic_unit_failures": 0,
+  "ui_smoke_cases": 10,
+  "recording_workflow_cases": 7,
+  "consent_decision_injected": true,
+  "ui_tree_passed": true,
+  "pixel_images": 128,
+  "matrix_combinations": 6,
+  "matrix_pages_each": 78,
+  "matrix_dumps": 468,
+  "font_axis_effective_points": 156,
+  "dpi_axis_effective_points": 156,
+  "oled_and_darker_theme_effective_pages_each": 78
+}

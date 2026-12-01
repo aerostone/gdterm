@@ -1,0 +1,246 @@
+{
+  "passed": true,
+  "suite": "all",
+  "build_sha256": "daf2ffed8eb2cb4b20221e37f48f0eacdc9475799db6c296f3f8454ea10d563a",
+  "build_artifacts_sha256": {
+    "Gdterm.Desktop.dll": "daf2ffed8eb2cb4b20221e37f48f0eacdc9475799db6c296f3f8454ea10d563a",
+    "Gdterm.Shared.dll": "24e2ad3a3c4ba83da8b230c6dcfc5073cf12e9d59bfb9455005d780a368074ba",
+    "Gdterm.Platform.dll": "3f5d3865385aa254ab85113cb813775d61611f4405a865b048bb72e57675d0c8"
+  },
+  "renderer": {
+    "window": "gdterm · VT rendering smoke",
+    "screenshot": "/home/runner/work/gdterm/gdterm/cross-platform-smoke-evidence/cross-platform-terminal.png",
+    "image_size": [
+      1280,
+      1024
+    ],
+    "green_marker_pixels": 171,
+    "marker_bounds": [
+      310,
+      397,
+      318,
+      415
+    ],
+    "cursor_pixels": 171,
+    "cursor_centroid": [
+      314.0,
+      425.0
+    ],
+    "red_truecolor_pixels": 585,
+    "orange_256color_pixels": 534
+  },
+  "workspace": {
+    "invalid_form_not_saved": true,
+    "create_persisted": true,
+    "cancel_unchanged": true,
+    "import_preview_cancel_unchanged": true,
+    "import_preview_confirm_merged": true,
+    "edit_persisted": true,
+    "saved_connection_opened_tab": true,
+    "three_tabs_then_close": true,
+    "reopened_editor_from_tree": true,
+    "export_cancel_unchanged": true,
+    "export_readback": true,
+    "delete_cancel_unchanged": true,
+    "delete_confirm_removed_only_selected": true,
+    "app_exit_code": 0
+  },
+  "ssh_window": {
+    "window": "gdterm · 1",
+    "host_key_rejected_then_saved": true,
+    "private_key_authentication": true,
+    "remote_command_marker": "/tmp/gdterm-ui-ade848ad35144029af44cc827a744496",
+    "remote_command_executed": true,
+    "known_hosts_written": true,
+    "critical_command_cancelled": true,
+    "input_resumed_after_cancel": true,
+    "two_independent_ssh_tabs": true,
+    "cancel_tab_close_preserved_session": true,
+    "first_session_survived_second_close": true,
+    "app_exit_code": 0
+  },
+  "logon_script": {
+    "saved_connection_loaded_script": true,
+    "automatic_remote_marker_verified": true,
+    "app_exit_code": 0
+  },
+  "secure_workspace": {
+    "native_key_credential_saved_and_used": true,
+    "locked_input_blocked": true,
+    "unlock_preserved_ssh_session": true,
+    "sftp_native_upload_download_bytes_match": true,
+    "sftp_chmod_rename_mkdir_delete_cancel_confirm": true,
+    "lock_closed_sftp": true,
+    "exit_code": 0
+  },
+  "session_workflows": {
+    "settings_saved_and_canceled": true,
+    "script_step_created_and_saved": true,
+    "native_dns_subnet_port_scan": true,
+    "saved_script_executed_over_ssh": true,
+    "terminal_buffer_search_and_text_html_exports": true,
+    "script_edit_toggle_delete_cancel_confirm": true,
+    "system_change_canceled": true,
+    "sensitive_window_closed_on_lock": true,
+    "exit_code": 0
+  },
+  "route_transfer": {
+    "two_saved_jump_hops_authenticated": true,
+    "nested_route_cancel_did_not_write": true,
+    "directory_upload_download_bytes_match": true,
+    "native_picker_cancel_and_selected_paths": true,
+    "proxy_save_clear_and_hop_order": true,
+    "empty_directory_preserved": true,
+    "full_stdout_stderr_saved": true,
+    "canceled_command_did_not_execute": true,
+    "lock_closed_transfer_editor": true,
+    "exit_code": 0
+  },
+  "proxy_authentication": {
+    "encrypted_store_loaded": true,
+    "socks5_password_authentication": true,
+    "verified_ssh_host_key": true,
+    "real_remote_command": true,
+    "exit_code": 0
+  },
+  "legacy_recovery": {
+    "wrong_password_did_not_write": true,
+    "verified_weak_password_recovered": true,
+    "original_kdbx_unchanged": true,
+    "restarted_with_recovered_password": true,
+    "exit_code": 0
+  },
+  "local_pty": {
+    "real_tty_command_and_buffer": true,
+    "native_export_cancel_then_save": true,
+    "window_resize_reached_pty": true,
+    "locked_input_blocked": true,
+    "unlock_preserved_local_pid": true,
+    "close_cancel_preserved_shell": true,
+    "close_confirm_terminated_shell": true,
+    "exit_code": 0
+  },
+  "device_terminals": {
+    "telnet_editor_cancel_and_input": true,
+    "serial_editor_cancel_and_input": true,
+    "new_cancel_invalid_save": true,
+    "existing_protocol_immutable": true,
+    "serial_form_roundtrip": true,
+    "serial_lock_blocks_input_and_releases_port": true,
+    "real_serial_pty": true,
+    "exit_code": 0
+  },
+  "picker_lock": {
+    "export_picker_lock_no_write": true,
+    "import_picker_lock_no_write": true,
+    "delete_confirmation_lock_no_write": true,
+    "exit_code": 0
+  },
+  "password_change": {
+    "masked_fields_mounted": true,
+    "cancel_no_write": true,
+    "weak_password_no_write": true,
+    "wrong_password_no_write": true,
+    "successful_change_awaited": true,
+    "old_password_rejected": true,
+    "new_password_unlocked": true,
+    "lock_closed_sensitive_form": true,
+    "restart_with_new_password": true,
+    "proxy_secret_survived_password_change": true,
+    "otp_survived_password_change": true,
+    "exit_code": 0
+  },
+  "otp_management": {
+    "add_cancel_no_write": true,
+    "invalid_input_keeps_form": true,
+    "authenticated_secret_persistence": true,
+    "independent_totp_and_period_refresh": true,
+    "hotp_64bit_copy_and_advance": true,
+    "advance_cancel_no_write": true,
+    "delete_cancel_and_confirm": true,
+    "lock_closes_editor_and_manager": true,
+    "unlock_and_restart_preserve_hotp": true,
+    "exit_code": 0
+  },
+  "macro_workspace": {
+    "keyboard_control_arrow_clipboard_recorded": true,
+    "save_reopen_replay_remote_effect": true,
+    "native_import_export_roundtrip": true,
+    "record_consent_cancel_no_write": true,
+    "overwrite_cancel_and_confirm": true,
+    "invalid_import_rejected": true,
+    "delete_cancel_and_confirm": true,
+    "critical_macro_denied_zero_send": true,
+    "recording_source_fixed_across_tabs": true,
+    "replay_target_fixed_across_tabs": true,
+    "cancel_lock_disconnect_stop_delayed_input": true,
+    "lock_discards_unsaved_recording": true,
+    "narrow_window": [
+      520,
+      420
+    ],
+    "exit_code": 0
+  },
+  "session_recordings": {
+    "default_off_and_consent_cancel": true,
+    "real_ssh_ansi_utf8_recording": true,
+    "stop_finalizes_and_reopens": true,
+    "native_import_export_delete_roundtrip": true,
+    "invalid_header_rejected": true,
+    "local_vt_pixels_pause_restart_seek": true,
+    "recorded_input_never_executes": true,
+    "record_source_fixed_across_tabs": true,
+    "native_speed_half_and_eight": true,
+    "export_cancel_no_write": true,
+    "text_log_chunks_ansi_preview_export": true,
+    "lock_disconnect_finalize_no_resume": true,
+    "local_pty_capture": true,
+    "persisted_auto_log_and_explicit_stop": true,
+    "auto_log_setting_save_cancel_roundtrip": true,
+    "narrow_window": [
+      560,
+      480
+    ],
+    "exit_code": 0
+  },
+  "data_root_isolated": true,
+  "terminal_macro_parity": {
+    "local": {
+      "real_record_save_reopen": true,
+      "real_replay_effect_or_bytes": true,
+      "dangerous_macro_denied": true,
+      "manual_input_blocked_during_replay": true,
+      "cancel_and_lock_stop_delayed_input": true,
+      "lock_discards_unsaved_recording": true,
+      "native_cancel_latency_seconds": 1.547,
+      "fixture_delay_seconds": 6
+    },
+    "telnet": {
+      "real_record_save_reopen": true,
+      "real_replay_effect_or_bytes": true,
+      "dangerous_macro_denied": true,
+      "manual_input_blocked_during_replay": true,
+      "cancel_and_lock_stop_delayed_input": true,
+      "lock_discards_unsaved_recording": true,
+      "native_cancel_latency_seconds": 1.594,
+      "fixture_delay_seconds": 6
+    },
+    "serial": {
+      "real_record_save_reopen": true,
+      "real_replay_effect_or_bytes": true,
+      "dangerous_macro_denied": true,
+      "manual_input_blocked_during_replay": true,
+      "cancel_and_lock_stop_delayed_input": true,
+      "lock_discards_unsaved_recording": true,
+      "native_cancel_latency_seconds": 1.543,
+      "fixture_delay_seconds": 6
+    },
+    "disconnect_reconnect_does_not_retarget": true,
+    "record_source_fixed_across_protocol_tabs": true,
+    "protocol_replies_excluded_from_macro_and_live_during_replay": true,
+    "native_macro_replay_captured_as_session_input": true,
+    "serial_coverage": "Unix PTY; no physical serial hardware claim",
+    "exit_code": 0
+  },
+  "operating_system_ui_input": "X11 keyboard events through libxdo"
+}
