@@ -1,0 +1,43 @@
+{
+  "commit": "0b4df7a",
+  "run_id": 46661857391,
+  "platforms": {
+    "linux-x64": {
+      "job_id": 142693280144,
+      "shared_assertions_net8_net10": [
+        1365,
+        1365
+      ],
+      "real_pty_passed": true,
+      "self_contained_publish_passed": true,
+      "license_components": 55,
+      "license_files": 147,
+      "source_snapshot_verified": true
+    },
+    "win-x64": {
+      "job_id": 142693280603,
+      "shared_assertions_net8_net10": [
+        1349,
+        1349
+      ],
+      "real_pty_passed": true,
+      "self_contained_publish_passed": true,
+      "license_components": 55,
+      "license_files": 147,
+      "source_snapshot_verified": true
+    },
+    "osx-arm64": {
+      "job_id": 142693280012,
+      "shared_assertions_net8_net10": [
+        1363,
+        1363
+      ],
+      "real_pty_passed": true,
+      "self_contained_publish_passed": true,
+      "license_components": 55,
+      "license_files": 147,
+      "source_snapshot_verified": true
+    }
+  },
+  "count_variation": "Platform-specific tests include Linux serial PTY, Unix symlink and permission cases; each count is taken from the actual job log."
+}

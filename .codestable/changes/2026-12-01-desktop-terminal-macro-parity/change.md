@@ -10,7 +10,7 @@ risk:
   level: high
   reasons: [远端输入, 异步锁定和断开, 跨宿主共享规则]
 contract:
-  include: [src/Gdterm.Application/MacroWorkflow.cs, src/Gdterm.Application/TerminalMacroSession.cs, src/Gdterm.Application/Gdterm.Application.csproj, src/Gdterm.Tests/Terminal/MacroRecorderTests.cs, desktop/Gdterm.Desktop/TerminalView.cs, desktop/Gdterm.Desktop/Workspace/SshPane.cs, desktop/Gdterm.Desktop/Workspace/LocalPane.cs, desktop/Gdterm.Desktop/Workspace/Macros/MacroWindow.cs, desktop/Gdterm.Desktop/Workspace/WorkspaceWindow.cs, tools/cross-platform-smoke/**, docs/CROSS-PLATFORM.md, .codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-01-desktop-terminal-macro-parity/**]
+  include: [src/Gdterm.Application/MacroWorkflow.cs, src/Gdterm.Application/TerminalMacroSession.cs, src/Gdterm.Application/Gdterm.Application.csproj, src/Gdterm.Tests/Terminal/MacroRecorderTests.cs, desktop/Gdterm.Desktop/TerminalView.cs, desktop/Gdterm.Desktop/Workspace/SshPane.cs, desktop/Gdterm.Desktop/Workspace/LocalPane.cs, desktop/Gdterm.Desktop/Workspace/Macros/MacroWindow.cs, desktop/Gdterm.Desktop/Workspace/WorkspaceWindow.cs, tools/cross-platform-smoke/**, .github/workflows/ci.yml, docs/CROSS-PLATFORM.md, .codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-01-desktop-terminal-macro-parity/**]
   exclude: []
   preexisting_changes: [.codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md, .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
   architecture_impact: update
@@ -120,7 +120,7 @@ contract:
 ## 执行计划
 
 - [x] S1：共享宏会话与成功发送回调（退出：生命周期边界断言通过）。
-- [ ] S2：公共终端与现代宏管理接入（退出：构建和既有SSH宏专项通过）。
+- [x] S2：公共终端与现代宏管理接入（退出：构建和既有SSH宏专项通过）。
 - [x] S3：本地和设备原生宏场景（退出：真实PTY/TCP/串口PTY字节与取消证据通过）。
 - [ ] S4：完整回归、CI与事实回写（退出：对应提交构建/运行证据完整）。
 
@@ -142,3 +142,7 @@ contract:
 
 - 加强后的第5轮专项退出0，三类终端实际取消耗时在6秒预算内，跨协议切签源固定通过，`/tmp/gdterm-terminal-macros-05/result.json`。
 - fadd54c的GitHub 46658334659原生任务失败在GTR输入审计断言：夹具假设粘贴正文紧邻Enter，未考虑较新bash启用的bracketed-paste结束标记。改为逐步匹配实际已保存宏的完整输入帧（含控制和粘贴包装），且按顺序严格核对；失败前也保存GTR及宏文件。产品源码未改，最终提交CI将重跑全部。
+
+- 最终0b4df7a的本地完整原生all第2轮退出0、passed=true；原SSH宏全部路径与新增本地PTY/TCP Telnet/串口PTY均通过，取消交互分别1.571/1.620/1.568秒，随后等待完整6秒预算仍无剩余输入。跨协议切签源固定、协议回复不入宏且回放期间可用、逐帧GTR成功输入审计通过。完整结果已归档native-validation.json，人工复核本地与串口宏窗口截图，按钮和文案可读。
+- 最终0b4df7a三平台共享构建、两个运行时契约、真实PTY及自包含发布均通过；net8/net10各自计数为Linux 1365/1365、Windows 1349/1349、macOS 1363/1363。55组件/147许可文件及对应源码快照均核验通过，已归档ci-build-validation.json；平台差异来自各自专属用例，不假设计数相同。其余最终CI任务和AppVeyor仍待完整结果。
+- 0b4df7a的AppVeyor 55201458成功；GitHub三平台及经典verify成功（1844/0单测、10/0 UI冒烟、128张像素和显示矩阵通过），Linux原生完整all也通过。ssh-jump整项在后续ZMODEM集成阶段触发既有15分钟任务上限，GitHub annotation明确为“The job has exceeded the maximum execution time of 15m0s”；不能将该取消批次当作全部通过。扩展本包最小契约至ci.yml，将此任务预算设为30分钟，保留全部场景和失败条件；重新推送后核验最终提交的全部CI。

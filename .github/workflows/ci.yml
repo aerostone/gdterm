@@ -65,7 +65,9 @@ jobs:
 
   ssh-jump:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The native all suite now takes about 12 minutes; leave time for the
+    # subsequent SSH/SFTP/forwarding/ZMODEM regressions and evidence upload.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
