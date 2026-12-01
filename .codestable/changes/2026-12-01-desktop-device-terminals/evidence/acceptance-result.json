@@ -1,0 +1,960 @@
+{
+  "reviewed_code": "b3798ac",
+  "native_code": "a5f997a",
+  "product_code_unchanged_since_native_run": true,
+  "independent_worktree": "/tmp/gdterm-accept-a5f997a",
+  "native_log": "/tmp/gdterm-final-accept-native.log",
+  "native_result": {
+    "passed": true,
+    "suite": "all",
+    "build_sha256": "73b97c382cd336055f322be0733adf27a7a9c050027be35e4da3856d8dbf1891",
+    "build_artifacts_sha256": {
+      "Gdterm.Desktop.dll": "73b97c382cd336055f322be0733adf27a7a9c050027be35e4da3856d8dbf1891",
+      "Gdterm.Shared.dll": "f54610855553460dc0a9ab9db28e0219d05684430d35ce0ccea8f05be9a35471",
+      "Gdterm.Platform.dll": "5c559dea20f2c9d4010d7af1e1022b4bc121c20bfee8e101fc9b12770746b526"
+    },
+    "renderer": {
+      "window": "gdterm · VT rendering smoke",
+      "screenshot": "/tmp/gdterm-final-accept-native/cross-platform-terminal.png",
+      "image_size": [
+        1280,
+        1024
+      ],
+      "green_marker_pixels": 171,
+      "marker_bounds": [
+        310,
+        397,
+        318,
+        415
+      ],
+      "cursor_pixels": 171,
+      "cursor_centroid": [
+        314.0,
+        425.0
+      ],
+      "red_truecolor_pixels": 585,
+      "orange_256color_pixels": 534
+    },
+    "workspace": {
+      "invalid_form_not_saved": true,
+      "create_persisted": true,
+      "cancel_unchanged": true,
+      "import_preview_cancel_unchanged": true,
+      "import_preview_confirm_merged": true,
+      "edit_persisted": true,
+      "saved_connection_opened_tab": true,
+      "three_tabs_then_close": true,
+      "reopened_editor_from_tree": true,
+      "export_cancel_unchanged": true,
+      "export_readback": true,
+      "delete_cancel_unchanged": true,
+      "delete_confirm_removed_only_selected": true,
+      "app_exit_code": 0
+    },
+    "ssh_window": {
+      "window": "gdterm · 1",
+      "host_key_rejected_then_saved": true,
+      "private_key_authentication": true,
+      "remote_command_marker": "/tmp/gdterm-ui-284434b58b6f43aba7c3e958093505d5",
+      "remote_command_executed": true,
+      "known_hosts_written": true,
+      "critical_command_cancelled": true,
+      "input_resumed_after_cancel": true,
+      "two_independent_ssh_tabs": true,
+      "cancel_tab_close_preserved_session": true,
+      "first_session_survived_second_close": true,
+      "app_exit_code": 0
+    },
+    "logon_script": {
+      "saved_connection_loaded_script": true,
+      "automatic_remote_marker_verified": true,
+      "app_exit_code": 0
+    },
+    "secure_workspace": {
+      "native_key_credential_saved_and_used": true,
+      "locked_input_blocked": true,
+      "unlock_preserved_ssh_session": true,
+      "sftp_native_upload_download_bytes_match": true,
+      "sftp_chmod_rename_mkdir_delete_cancel_confirm": true,
+      "lock_closed_sftp": true,
+      "exit_code": 0
+    },
+    "session_workflows": {
+      "settings_saved_and_canceled": true,
+      "script_step_created_and_saved": true,
+      "native_dns_subnet_port_scan": true,
+      "saved_script_executed_over_ssh": true,
+      "terminal_buffer_search_and_text_html_exports": true,
+      "script_edit_toggle_delete_cancel_confirm": true,
+      "system_change_canceled": true,
+      "sensitive_window_closed_on_lock": true,
+      "exit_code": 0
+    },
+    "route_transfer": {
+      "two_saved_jump_hops_authenticated": true,
+      "nested_route_cancel_did_not_write": true,
+      "directory_upload_download_bytes_match": true,
+      "native_picker_cancel_and_selected_paths": true,
+      "proxy_save_clear_and_hop_order": true,
+      "empty_directory_preserved": true,
+      "full_stdout_stderr_saved": true,
+      "canceled_command_did_not_execute": true,
+      "lock_closed_transfer_editor": true,
+      "exit_code": 0
+    },
+    "proxy_authentication": {
+      "encrypted_store_loaded": true,
+      "socks5_password_authentication": true,
+      "verified_ssh_host_key": true,
+      "real_remote_command": true,
+      "exit_code": 0
+    },
+    "legacy_recovery": {
+      "wrong_password_did_not_write": true,
+      "verified_weak_password_recovered": true,
+      "original_kdbx_unchanged": true,
+      "restarted_with_recovered_password": true,
+      "exit_code": 0
+    },
+    "local_pty": {
+      "real_tty_command_and_buffer": true,
+      "native_export_cancel_then_save": true,
+      "window_resize_reached_pty": true,
+      "locked_input_blocked": true,
+      "unlock_preserved_local_pid": true,
+      "close_cancel_preserved_shell": true,
+      "close_confirm_terminated_shell": true,
+      "exit_code": 0
+    },
+    "device_terminals": {
+      "telnet_editor_cancel_and_input": true,
+      "serial_editor_cancel_and_input": true,
+      "new_cancel_invalid_save": true,
+      "existing_protocol_immutable": true,
+      "serial_form_roundtrip": true,
+      "serial_lock_blocks_input_and_releases_port": true,
+      "real_serial_pty": true,
+      "exit_code": 0
+    },
+    "picker_lock": {
+      "export_picker_lock_no_write": true,
+      "import_picker_lock_no_write": true,
+      "delete_confirmation_lock_no_write": true,
+      "exit_code": 0
+    },
+    "password_change": {
+      "masked_fields_mounted": true,
+      "cancel_no_write": true,
+      "weak_password_no_write": true,
+      "wrong_password_no_write": true,
+      "successful_change_awaited": true,
+      "old_password_rejected": true,
+      "new_password_unlocked": true,
+      "lock_closed_sensitive_form": true,
+      "restart_with_new_password": true,
+      "proxy_secret_survived_password_change": true,
+      "otp_survived_password_change": true,
+      "exit_code": 0
+    },
+    "otp_management": {
+      "add_cancel_no_write": true,
+      "invalid_input_keeps_form": true,
+      "authenticated_secret_persistence": true,
+      "independent_totp_and_period_refresh": true,
+      "hotp_64bit_copy_and_advance": true,
+      "advance_cancel_no_write": true,
+      "delete_cancel_and_confirm": true,
+      "lock_closes_editor_and_manager": true,
+      "unlock_and_restart_preserve_hotp": true,
+      "exit_code": 0
+    },
+    "data_root_isolated": true,
+    "operating_system_ui_input": "X11 keyboard events through libxdo"
+  },
+  "final_contracts": {
+    "net8.0": {
+      "assertions": 1203,
+      "exit_code": 0,
+      "log": "/tmp/gdterm-pending-lifecycle-contracts8.log"
+    },
+    "net10.0": {
+      "assertions": 1203,
+      "exit_code": 0,
+      "log": "/tmp/gdterm-pending-lifecycle-contracts.log"
+    }
+  },
+  "routes_after_fix": {
+    "exit_code": 0,
+    "log": "/tmp/gdterm-hostkey-window-routes.log"
+  },
+  "zmodem_after_fix": {
+    "exit_code": 0,
+    "log": "/tmp/gdterm-zmodem-route-final.log"
+  },
+  "windows_matrix_from_ci": {
+    "source_run": 46590989126,
+    "combos": 6,
+    "pages": 78,
+    "dumps": 468,
+    "exit_code": 0,
+    "log": "/tmp/gdterm-final-matrix-check.log"
+  },
+  "unverified": [
+    "physical serial hardware",
+    "Win7 VM",
+    "Windows/macOS native UI on physical hardware",
+    "Linux Wayland native UI"
+  ],
+  "ci": {
+    "sha": "b3798aca86780dce5d802324a02ca6e29eccb25e",
+    "runs": [
+      {
+        "id": 46594753844,
+        "sha": "b3798aca86780dce5d802324a02ca6e29eccb25e",
+        "status": "completed",
+        "conclusion": "success",
+        "url": "https://github.com/aerostone/gdterm/actions/runs/46594753844",
+        "jobs": [
+          {
+            "id": 142461115330,
+            "name": "verify",
+            "status": "completed",
+            "conclusion": "success",
+            "steps": [
+              {
+                "name": "Set up job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 1,
+                "started_at": "2026-12-01T06:59:55Z",
+                "completed_at": "2026-12-01T06:59:56Z"
+              },
+              {
+                "name": "Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 2,
+                "started_at": "2026-12-01T06:59:56Z",
+                "completed_at": "2026-12-01T07:00:02Z"
+              },
+              {
+                "name": "Fetch net462 reference assemblies",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 3,
+                "started_at": "2026-12-01T07:00:02Z",
+                "completed_at": "2026-12-01T07:00:15Z"
+              },
+              {
+                "name": "Ensure msbuild on PATH",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 4,
+                "started_at": "2026-12-01T07:00:15Z",
+                "completed_at": "2026-12-01T07:00:33Z"
+              },
+              {
+                "name": "Restore",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 5,
+                "started_at": "2026-12-01T07:00:33Z",
+                "completed_at": "2026-12-01T07:00:52Z"
+              },
+              {
+                "name": "Build",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 6,
+                "started_at": "2026-12-01T07:00:52Z",
+                "completed_at": "2026-12-01T07:01:22Z"
+              },
+              {
+                "name": "Unit tests",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 7,
+                "started_at": "2026-12-01T07:01:22Z",
+                "completed_at": "2026-12-01T07:05:46Z"
+              },
+              {
+                "name": "Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 8,
+                "started_at": "2026-12-01T07:05:46Z",
+                "completed_at": "2026-12-01T07:05:49Z"
+              },
+              {
+                "name": "Classic and modern vault bidirectional interoperability",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 9,
+                "started_at": "2026-12-01T07:05:49Z",
+                "completed_at": "2026-12-01T07:06:41Z"
+              },
+              {
+                "name": "Verify classic distribution licenses and source",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 10,
+                "started_at": "2026-12-01T07:06:41Z",
+                "completed_at": "2026-12-01T07:06:45Z"
+              },
+              {
+                "name": "UI smoke",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 11,
+                "started_at": "2026-12-01T07:06:45Z",
+                "completed_at": "2026-12-01T07:09:02Z"
+              },
+              {
+                "name": "ui-tree-check gate",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 12,
+                "started_at": "2026-12-01T07:09:02Z",
+                "completed_at": "2026-12-01T07:09:03Z"
+              },
+              {
+                "name": "L3 pixel fingerprint gate",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 13,
+                "started_at": "2026-12-01T07:09:03Z",
+                "completed_at": "2026-12-01T07:09:17Z"
+              },
+              {
+                "name": "UI matrix gate (DPI x font x theme)",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 14,
+                "started_at": "2026-12-01T07:09:17Z",
+                "completed_at": "2026-12-01T07:14:19Z"
+              },
+              {
+                "name": "Render perf bench",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 15,
+                "started_at": "2026-12-01T07:14:19Z",
+                "completed_at": "2026-12-01T07:14:24Z"
+              },
+              {
+                "name": "Static gates (encoding / ui-ux-lint / gen-tokens / feature-map / sec-gate)",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 16,
+                "started_at": "2026-12-01T07:14:24Z",
+                "completed_at": "2026-12-01T07:14:27Z"
+              },
+              {
+                "name": "Upload evidence",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 17,
+                "started_at": "2026-12-01T07:14:27Z",
+                "completed_at": "2026-12-01T07:14:30Z"
+              },
+              {
+                "name": "Post Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 33,
+                "started_at": "2026-12-01T07:14:30Z",
+                "completed_at": "2026-12-01T07:14:30Z"
+              },
+              {
+                "name": "Post Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 34,
+                "started_at": "2026-12-01T07:14:30Z",
+                "completed_at": "2026-12-01T07:14:32Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 35,
+                "started_at": "2026-12-01T07:14:32Z",
+                "completed_at": "2026-12-01T07:14:32Z"
+              }
+            ]
+          },
+          {
+            "id": 142461115549,
+            "name": "cross-platform-contracts (ubuntu-latest, linux-x64)",
+            "status": "completed",
+            "conclusion": "success",
+            "steps": [
+              {
+                "name": "Set up job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 1,
+                "started_at": "2026-12-01T06:59:54Z",
+                "completed_at": "2026-12-01T06:59:56Z"
+              },
+              {
+                "name": "Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 2,
+                "started_at": "2026-12-01T06:59:56Z",
+                "completed_at": "2026-12-01T06:59:58Z"
+              },
+              {
+                "name": "Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 3,
+                "started_at": "2026-12-01T06:59:58Z",
+                "completed_at": "2026-12-01T06:59:58Z"
+              },
+              {
+                "name": "Shared business layer boundaries",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 4,
+                "started_at": "2026-12-01T06:59:58Z",
+                "completed_at": "2026-12-01T06:59:58Z"
+              },
+              {
+                "name": "Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 5,
+                "started_at": "2026-12-01T06:59:58Z",
+                "completed_at": "2026-12-01T06:59:59Z"
+              },
+              {
+                "name": "Build shared SSH desktop",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 6,
+                "started_at": "2026-12-01T06:59:59Z",
+                "completed_at": "2026-12-01T07:00:14Z"
+              },
+              {
+                "name": "Run existing test host contracts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 7,
+                "started_at": "2026-12-01T07:00:14Z",
+                "completed_at": "2026-12-01T07:01:05Z"
+              },
+              {
+                "name": "Run modern desktop runtime contracts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 8,
+                "started_at": "2026-12-01T07:01:05Z",
+                "completed_at": "2026-12-01T07:01:48Z"
+              },
+              {
+                "name": "Real platform PTY regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 9,
+                "started_at": "2026-12-01T07:01:48Z",
+                "completed_at": "2026-12-01T07:01:50Z"
+              },
+              {
+                "name": "License packaging regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 10,
+                "started_at": "2026-12-01T07:01:50Z",
+                "completed_at": "2026-12-01T07:01:52Z"
+              },
+              {
+                "name": "Publish with licenses and corresponding source",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 11,
+                "started_at": "2026-12-01T07:01:52Z",
+                "completed_at": "2026-12-01T07:01:59Z"
+              },
+              {
+                "name": "Run actions/upload-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 12,
+                "started_at": "2026-12-01T07:01:59Z",
+                "completed_at": "2026-12-01T07:02:03Z"
+              },
+              {
+                "name": "Post Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 22,
+                "started_at": "2026-12-01T07:02:03Z",
+                "completed_at": "2026-12-01T07:02:03Z"
+              },
+              {
+                "name": "Post Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 23,
+                "started_at": "2026-12-01T07:02:03Z",
+                "completed_at": "2026-12-01T07:02:03Z"
+              },
+              {
+                "name": "Post Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 24,
+                "started_at": "2026-12-01T07:02:03Z",
+                "completed_at": "2026-12-01T07:02:03Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 25,
+                "started_at": "2026-12-01T07:02:03Z",
+                "completed_at": "2026-12-01T07:02:04Z"
+              }
+            ]
+          },
+          {
+            "id": 142461115650,
+            "name": "cross-platform-contracts (windows-latest, win-x64)",
+            "status": "completed",
+            "conclusion": "success",
+            "steps": [
+              {
+                "name": "Set up job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 1,
+                "started_at": "2026-12-01T06:59:55Z",
+                "completed_at": "2026-12-01T06:59:57Z"
+              },
+              {
+                "name": "Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 2,
+                "started_at": "2026-12-01T06:59:57Z",
+                "completed_at": "2026-12-01T07:00:03Z"
+              },
+              {
+                "name": "Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 3,
+                "started_at": "2026-12-01T07:00:03Z",
+                "completed_at": "2026-12-01T07:00:03Z"
+              },
+              {
+                "name": "Shared business layer boundaries",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 4,
+                "started_at": "2026-12-01T07:00:03Z",
+                "completed_at": "2026-12-01T07:00:10Z"
+              },
+              {
+                "name": "Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 5,
+                "started_at": "2026-12-01T07:00:10Z",
+                "completed_at": "2026-12-01T07:00:17Z"
+              },
+              {
+                "name": "Build shared SSH desktop",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 6,
+                "started_at": "2026-12-01T07:00:17Z",
+                "completed_at": "2026-12-01T07:00:57Z"
+              },
+              {
+                "name": "Run existing test host contracts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 7,
+                "started_at": "2026-12-01T07:00:57Z",
+                "completed_at": "2026-12-01T07:01:58Z"
+              },
+              {
+                "name": "Run modern desktop runtime contracts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 8,
+                "started_at": "2026-12-01T07:01:58Z",
+                "completed_at": "2026-12-01T07:02:56Z"
+              },
+              {
+                "name": "Real platform PTY regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 9,
+                "started_at": "2026-12-01T07:02:56Z",
+                "completed_at": "2026-12-01T07:02:59Z"
+              },
+              {
+                "name": "License packaging regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 10,
+                "started_at": "2026-12-01T07:02:59Z",
+                "completed_at": "2026-12-01T07:03:05Z"
+              },
+              {
+                "name": "Publish with licenses and corresponding source",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 11,
+                "started_at": "2026-12-01T07:03:05Z",
+                "completed_at": "2026-12-01T07:03:24Z"
+              },
+              {
+                "name": "Run actions/upload-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 12,
+                "started_at": "2026-12-01T07:03:24Z",
+                "completed_at": "2026-12-01T07:03:31Z"
+              },
+              {
+                "name": "Post Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 22,
+                "started_at": "2026-12-01T07:03:31Z",
+                "completed_at": "2026-12-01T07:03:31Z"
+              },
+              {
+                "name": "Post Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 23,
+                "started_at": "2026-12-01T07:03:31Z",
+                "completed_at": "2026-12-01T07:03:31Z"
+              },
+              {
+                "name": "Post Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 24,
+                "started_at": "2026-12-01T07:03:31Z",
+                "completed_at": "2026-12-01T07:03:34Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 25,
+                "started_at": "2026-12-01T07:03:34Z",
+                "completed_at": "2026-12-01T07:03:34Z"
+              }
+            ]
+          },
+          {
+            "id": 142461115800,
+            "name": "cross-platform-contracts (macos-latest, osx-arm64)",
+            "status": "completed",
+            "conclusion": "success",
+            "steps": [
+              {
+                "name": "Set up job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 1,
+                "started_at": "2026-12-01T06:59:55Z",
+                "completed_at": "2026-12-01T06:59:57Z"
+              },
+              {
+                "name": "Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 2,
+                "started_at": "2026-12-01T06:59:57Z",
+                "completed_at": "2026-12-01T07:00:00Z"
+              },
+              {
+                "name": "Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 3,
+                "started_at": "2026-12-01T07:00:00Z",
+                "completed_at": "2026-12-01T07:00:00Z"
+              },
+              {
+                "name": "Shared business layer boundaries",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 4,
+                "started_at": "2026-12-01T07:00:00Z",
+                "completed_at": "2026-12-01T07:00:01Z"
+              },
+              {
+                "name": "Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 5,
+                "started_at": "2026-12-01T07:00:01Z",
+                "completed_at": "2026-12-01T07:00:05Z"
+              },
+              {
+                "name": "Build shared SSH desktop",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 6,
+                "started_at": "2026-12-01T07:00:05Z",
+                "completed_at": "2026-12-01T07:00:27Z"
+              },
+              {
+                "name": "Run existing test host contracts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 7,
+                "started_at": "2026-12-01T07:00:27Z",
+                "completed_at": "2026-12-01T07:02:10Z"
+              },
+              {
+                "name": "Run modern desktop runtime contracts",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 8,
+                "started_at": "2026-12-01T07:02:10Z",
+                "completed_at": "2026-12-01T07:03:47Z"
+              },
+              {
+                "name": "Real platform PTY regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 9,
+                "started_at": "2026-12-01T07:03:47Z",
+                "completed_at": "2026-12-01T07:03:53Z"
+              },
+              {
+                "name": "License packaging regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 10,
+                "started_at": "2026-12-01T07:03:53Z",
+                "completed_at": "2026-12-01T07:03:56Z"
+              },
+              {
+                "name": "Publish with licenses and corresponding source",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 11,
+                "started_at": "2026-12-01T07:03:56Z",
+                "completed_at": "2026-12-01T07:04:07Z"
+              },
+              {
+                "name": "Run actions/upload-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 12,
+                "started_at": "2026-12-01T07:04:07Z",
+                "completed_at": "2026-12-01T07:04:15Z"
+              },
+              {
+                "name": "Post Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 22,
+                "started_at": "2026-12-01T07:04:15Z",
+                "completed_at": "2026-12-01T07:04:15Z"
+              },
+              {
+                "name": "Post Run actions/setup-python@v5",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 23,
+                "started_at": "2026-12-01T07:04:15Z",
+                "completed_at": "2026-12-01T07:04:15Z"
+              },
+              {
+                "name": "Post Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 24,
+                "started_at": "2026-12-01T07:04:15Z",
+                "completed_at": "2026-12-01T07:04:16Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 25,
+                "started_at": "2026-12-01T07:04:16Z",
+                "completed_at": "2026-12-01T07:04:21Z"
+              }
+            ]
+          },
+          {
+            "id": 142461116100,
+            "name": "ssh-jump",
+            "status": "completed",
+            "conclusion": "success",
+            "steps": [
+              {
+                "name": "Set up job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 1,
+                "started_at": "2026-12-01T06:59:55Z",
+                "completed_at": "2026-12-01T06:59:56Z"
+              },
+              {
+                "name": "Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 2,
+                "started_at": "2026-12-01T06:59:56Z",
+                "completed_at": "2026-12-01T07:00:01Z"
+              },
+              {
+                "name": "Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 3,
+                "started_at": "2026-12-01T07:00:01Z",
+                "completed_at": "2026-12-01T07:00:02Z"
+              },
+              {
+                "name": "Install isolated SSH test prerequisites",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 4,
+                "started_at": "2026-12-01T07:00:02Z",
+                "completed_at": "2026-12-01T07:00:39Z"
+              },
+              {
+                "name": "Build cross-platform desktop on Linux",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 5,
+                "started_at": "2026-12-01T07:00:39Z",
+                "completed_at": "2026-12-01T07:00:58Z"
+              },
+              {
+                "name": "Build native test vault fixture",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 6,
+                "started_at": "2026-12-01T07:00:58Z",
+                "completed_at": "2026-12-01T07:01:01Z"
+              },
+              {
+                "name": "Build desktop lock regression host",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 7,
+                "started_at": "2026-12-01T07:01:01Z",
+                "completed_at": "2026-12-01T07:01:03Z"
+              },
+              {
+                "name": "Native terminal renderer and SSH window smoke",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 8,
+                "started_at": "2026-12-01T07:01:03Z",
+                "completed_at": "2026-12-01T07:07:19Z"
+              },
+              {
+                "name": "Remote tool workflow integration regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 9,
+                "started_at": "2026-12-01T07:07:19Z",
+                "completed_at": "2026-12-01T07:07:34Z"
+              },
+              {
+                "name": "SSH jump integration regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 10,
+                "started_at": "2026-12-01T07:07:34Z",
+                "completed_at": "2026-12-01T07:08:08Z"
+              },
+              {
+                "name": "SFTP integration regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 11,
+                "started_at": "2026-12-01T07:08:08Z",
+                "completed_at": "2026-12-01T07:08:09Z"
+              },
+              {
+                "name": "Port forwarding integration regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 12,
+                "started_at": "2026-12-01T07:08:09Z",
+                "completed_at": "2026-12-01T07:08:12Z"
+              },
+              {
+                "name": "Multi-session command integration regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 13,
+                "started_at": "2026-12-01T07:08:12Z",
+                "completed_at": "2026-12-01T07:08:14Z"
+              },
+              {
+                "name": "ZMODEM multi-hop command download regression",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 14,
+                "started_at": "2026-12-01T07:08:14Z",
+                "completed_at": "2026-12-01T07:12:31Z"
+              },
+              {
+                "name": "Run actions/upload-artifact@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 15,
+                "started_at": "2026-12-01T07:12:31Z",
+                "completed_at": "2026-12-01T07:12:32Z"
+              },
+              {
+                "name": "Post Run actions/setup-dotnet@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 29,
+                "started_at": "2026-12-01T07:12:32Z",
+                "completed_at": "2026-12-01T07:12:32Z"
+              },
+              {
+                "name": "Post Run actions/checkout@v4",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 30,
+                "started_at": "2026-12-01T07:12:32Z",
+                "completed_at": "2026-12-01T07:12:32Z"
+              },
+              {
+                "name": "Complete job",
+                "status": "completed",
+                "conclusion": "success",
+                "number": 31,
+                "started_at": "2026-12-01T07:12:32Z",
+                "completed_at": "2026-12-01T07:12:32Z"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "appveyor": {
+      "buildId": 55199193,
+      "version": "0.1.625",
+      "status": "success",
+      "commitId": "b3798aca86780dce5d802324a02ca6e29eccb25e",
+      "started": "2026-12-01T07:00:34.137901+00:00",
+      "finished": "2026-12-01T07:14:25.7845063+00:00",
+      "url": "https://ci.appveyor.com/project/aerostone/gdterm/builds/55199193"
+    }
+  },
+  "verdict": "accepted"
+}

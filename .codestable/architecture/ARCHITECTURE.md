@@ -215,7 +215,9 @@ Windows 完整产品仍构建 `gdterm.sln` / net462，未切换其运行时或�
   系统 known_hosts 仅读。旧便携产品的数据布局不变，现代端不迁移或保存登录密码。
 - `tools/zmodem-smoke` 引用 Shared，运行原测试和实际多跳传输；
   `tools/cross-platform-smoke/run.py` 用 Xvfb/Openbox 和真实 X11 事件验证界面、登录与像素，
-  JSON 记录构建 SHA256，失败退出非零。三 OS CI 构建/契约矩阵已配置，真机支持范围另行验收。
+  JSON 记录构建 SHA256，失败退出非零。三 OS CI 构建/契约矩阵已通过，真机支持范围另行验收。
+  原生连续同名主机提示按窗口ID等待关闭；测试事务在失败路径仍等待后台任务结束再清理。
+  经典通知中心由UiPageCatalog固定数据并恢复静态缓冲，空态/有数据分别进入像素和矩阵覆盖清单。
 
 选择独立工程是为了避免把现代桌面依赖引入 Win7 构建。现代端使用 .NET 10 LTS；平台打包和功能一致性验收仍在 cross-platform roadmap 后续项。
 当前运行方式和证据边界见 `docs/CROSS-PLATFORM.md`。

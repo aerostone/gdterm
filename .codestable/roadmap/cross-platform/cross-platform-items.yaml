@@ -52,12 +52,12 @@ items:
   - slug: shared-otp
     description: 两宿主安全 OTP 存储、动态码管理与 HOTP 完整流程
     depends_on: [desktop-workspace]
-    status: in-progress
+    status: done
     feature: 2026-12-01-shared-otp
     minimal_loop: false
   - slug: desktop-device-terminals
     description: 同源 Telnet/串口会话、完整配置与现代设备工作区
     depends_on: [desktop-local-pty]
-    status: in-progress
+    status: done
     feature: 2026-12-01-desktop-device-terminals
     minimal_loop: false

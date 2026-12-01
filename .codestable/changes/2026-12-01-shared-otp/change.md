@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-01-shared-otp
-status: in-progress
+status: accepted
 mode: standard
 summary: 两宿主共享安全 OTP 存储和完整动态码管理
 risk: {level: high, reasons: [secrets, persistence, cross_module]}
@@ -50,7 +50,7 @@ contract:
 
 - [x] O1：共享安全存储、输入校验、64 位 HOTP 和主密码重包，真实密码与坏数据回归。
 - [x] O2：现代管理窗口与经典端共用、锁定关闭、失败反馈和 HOTP 推进。
-- [ ] O3：两运行时契约、经典构建、原生往返/取消/失败/锁定/重启、五项 CI 与独立验收。
+- [x] O3：两运行时契约、经典构建、原生往返/取消/失败/锁定/重启、五项 CI 与独立验收。
 
 ## 验收契约
 
@@ -69,3 +69,17 @@ Astrolabe 无 C# LSP，find_refs 已实际调用；仅词法结果漏调用，�
 - 完整原生首跑在旧渲染窗口关闭超时处失败（未通过，不标绿）；第二跑继续检查全部工作流，结果待收集。
 
 - 最终完整原生`/tmp/gdterm-otp-all2/result.json` all suite退出0，产物Gdterm.Desktop/Shared/Platform摘要与运行代码一致。真实OTP流程及主密码修改后OTP解密通过，全部原有SSH/SFTP/路由/代理/传输/脚本/工具/PTY/选择器锁定场景一起通过。经典新增UI操作断言覆盖URI预填后名称编辑、64位HOTP保留、真实落盘加密与锁定关闭管理器；最终经典14工程编译退出0（`/tmp/gdterm-otp-ui-classic.log`）。
+
+## 验收结果
+
+最终代码 b3798ac 的 GitHub Actions run 46594753844 五项任务全部 success，AppVeyor 55199193 / 0.1.625 success。包括经典构建/单测、新旧密码库互读、UI/tree/128张像素、6格×78页矩阵、性能与静态门，以及三 OS 现代构建/契约/真实PTY/许可发布和 Linux 原生、多跳传输集成。初始 dabc704 的超时不作通过证据，后续 CI 测试夹具修复在设备包记录。
+
+独立工作树 /tmp/gdterm-accept-a5f997a 的产品、锁定测试宿主和凭据夹具构建退出0；完整原生 all 退出0（native-ui-result.json），实际添加/取消/错误输入、认证加密、独立HMAC动态码跨周期刷新、64位HOTP复制/推进/取消、删除取消/确认、锁定/解锁及重启全部通过。a5f997a 至 b3798ac 无 OTP 或其他产品源码变化；最后 net8/net10 共享各1203断言退出0，真实主密码重包与四个中断点恢复包含三种OTP格式。接口、失败语义、同源存储/校验与 UI 归属均符合契约。
+
+命中项：OTP认证加密、安全旧格式升级、64位计数器和两宿主共用工作流。
+留痕位置：ARCHITECTURE.md 的“同源 OTP 存储与宿主适配”、docs/CROSS-PLATFORM.md 的“OTP 动态码”。
+判定：非平凡安全与跨宿主改动已有当前架构事实；baseline_mode=off，无正式基线入队要求。
+
+## 遗留事项
+
+Win7 VM、Windows/macOS 真机原生UI与Linux Wayland未执行；这些属于release-parity，不能用三OS契约/发布成功替代。现代宏、日志、RDP和其他工作区仍按路线图推进。本包只验收OTP能力；gdo2旧客户端不兼容的升级边界已记在用户文档。

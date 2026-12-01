@@ -1,15 +1,15 @@
 {
   "passed": true,
   "suite": "all",
-  "build_sha256": "5485d4ea2719fb3656ae51a1deb85848712b7b2943360beb726438ff2aca74ad",
+  "build_sha256": "73b97c382cd336055f322be0733adf27a7a9c050027be35e4da3856d8dbf1891",
   "build_artifacts_sha256": {
-    "Gdterm.Desktop.dll": "5485d4ea2719fb3656ae51a1deb85848712b7b2943360beb726438ff2aca74ad",
-    "Gdterm.Shared.dll": "ec2f2c8ebed821580b9a4fbaf294d7bccd302a6ec2041459cc29f1bc65b7cd9a",
-    "Gdterm.Platform.dll": "f98a948284d0fae110d233eb029bb93cc951da5dbb5350b7b3bfe901f00a342b"
+    "Gdterm.Desktop.dll": "73b97c382cd336055f322be0733adf27a7a9c050027be35e4da3856d8dbf1891",
+    "Gdterm.Shared.dll": "f54610855553460dc0a9ab9db28e0219d05684430d35ce0ccea8f05be9a35471",
+    "Gdterm.Platform.dll": "5c559dea20f2c9d4010d7af1e1022b4bc121c20bfee8e101fc9b12770746b526"
   },
   "renderer": {
     "window": "gdterm \u00b7 VT rendering smoke",
-    "screenshot": "/tmp/gdterm-otp-all2/cross-platform-terminal.png",
+    "screenshot": "/tmp/gdterm-final-accept-native/cross-platform-terminal.png",
     "image_size": [
       1280,
       1024
@@ -49,7 +49,7 @@
     "window": "gdterm \u00b7 1",
     "host_key_rejected_then_saved": true,
     "private_key_authentication": true,
-    "remote_command_marker": "/tmp/gdterm-ui-82cf570155f94391af7980fc78ff5d02",
+    "remote_command_marker": "/tmp/gdterm-ui-284434b58b6f43aba7c3e958093505d5",
     "remote_command_executed": true,
     "known_hosts_written": true,
     "critical_command_cancelled": true,
@@ -118,6 +118,16 @@
     "unlock_preserved_local_pid": true,
     "close_cancel_preserved_shell": true,
     "close_confirm_terminated_shell": true,
+    "exit_code": 0
+  },
+  "device_terminals": {
+    "telnet_editor_cancel_and_input": true,
+    "serial_editor_cancel_and_input": true,
+    "new_cancel_invalid_save": true,
+    "existing_protocol_immutable": true,
+    "serial_form_roundtrip": true,
+    "serial_lock_blocks_input_and_releases_port": true,
+    "real_serial_pty": true,
     "exit_code": 0
   },
   "picker_lock": {

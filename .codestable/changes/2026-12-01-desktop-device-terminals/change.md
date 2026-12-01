@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-01-desktop-device-terminals
-status: in-progress
+status: accepted
 mode: standard
 summary: 两宿主同源 Telnet 和串口终端及现代设备连接工作流
 risk: {level: high, reasons: [network_protocol, hardware_io, cross_module, session_lifecycle]}
@@ -52,7 +52,7 @@ Telnet保持原最小NVT策略：DO回WONT、WILL回DONT，DONT/WONT不循环应
 
 - [x] D1：Telnet/Serial共享传输修复、增量协议/编码与失败/关闭/真实网络回归。
 - [x] D2：串口完整持久化、共享设备保存/校验、现代编辑/会话/路由适配。
-- [ ] D3：两运行时契约、经典构建、真实TCP/伪串口与原生保存/取消/锁定/重开、CI和独立验收。
+- [x] D3：两运行时契约、经典构建、真实TCP/伪串口与原生保存/取消/锁定/重开、CI和独立验收。
 
 ## 验收契约
 
@@ -83,3 +83,19 @@ Astrolabe find_refs已调用，当前无C# LSP且词法漏调用；按项目约�
 - Windows 矩阵实际 6 格 × 78 页 = 468 dumps 全部布局断言通过，失败原因是新加 notification-center-empty 未同步登记 `tools/ui-matrix-ratchet.txt`；已补登记，保留棘轮规则。ZMODEM 本地 `GDT_FRAMEWORK=net10.0 GDT_SZ=/tmp/gdterm-lrzsz/root/usr/bin/sz python3 tools/zmodem-smoke/run.py` 退出 0，CRC16/32、三层交互 SSH、免安装 Python、目录、命令输出、取消、断线与续传全部通过；显式共享契约仍 1203 断言退出 0。AppVeyor 55199088 / 0.1.623 全部通过。
 
 - ea53cb8 AppVeyor 55199164 的原始异常终于可见：`Password change did not enter its transaction.`，来自并发用例 `entered.Wait(10000)`，不是中断子进程。原 finally 仅释放检查点，等待 pending 写在 finally 外，入口超时时跳过等待，后台事务仍持锁而目录清理失败；前述子进程修复未覆盖此路径。将 pending 等待放入 finally，保证失败也等事务回滚结束后再 Dispose 事件/清理目录；进入和释放检查点均保持有界 60 秒，兼容 AppVeyor 较慢的真实 KDBX 重加密。产品事务不变，原始超时仍判失败。
+
+## 验收结果
+
+最终产品代码 b3798ac：GitHub Actions run 46594753844 的五个任务全部 success；AppVeyor 55199193 success。经典 net462 构建/单测、双向密码库、UI/tree/128张像素、6格×78页矩阵、性能和静态门全部通过，三OS现代契约/真实PTY/许可发布与Linux完整原生、多跳SSH/SFTP/转发/多会话/ZMODEM集成全部通过。中间失败及根因保留在执行证据，不将取消/失败的旧run当通过。
+
+独立干净工作树 /tmp/gdterm-accept-a5f997a 重新构建产品、锁定宿主和凭据夹具退出0，完整原生all退出0；本包 evidence/acceptance-result.json 留档实际结果、构建摘要和最终CI状态。设备表单取消/非法输入/保存、已有协议固定、串口所有字段往返、真实TCP/UnixPTY双向输入、锁定阻止输入与释放端口、解锁重开与退出均通过。a5f997a以后仅测试/文档调整，产品源码与独立原生证据一致。最后net8/net10共享各1203断言退出0，经典14工程分别编译退出0，14项许可回归和分层九项反例通过。
+
+接口、增量协议/编码、生命周期、失败不默默直连、存储完整性与界面分层符合设计。通知测试固定数据隔离恢复，连续主机提示按窗口ID等待，异步事务测试在失败路径仍等待结束；下载实际Windows矩阵产物重跑全绿，不放宽产品或视觉容差。
+
+命中项：同源设备传输、完整配置持久化、跨宿主状态与测试生命周期。
+留痕位置：ARCHITECTURE.md 的设备终端与验证约定、docs/CROSS-PLATFORM.md 的设备范围。
+判定：非平凡协议/生命周期与跨宿主改动已有架构和证据记录；baseline_mode=off。
+
+## 遗留事项
+
+串口实测使用Linux UnixPTY，未运行物理串口、Win7 VM、Windows/macOS真机原生UI和Linux Wayland。CI的三OS构建/契约不能替代这些硬件验收。宏/日志、RDP、发布系统集成和release-parity继续在跨平台路线图中保持未完成；OTP与设备两切片验收不代表全部跨平台改造完成。
