@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-02-desktop-terminal-images
-status: in-progress
+status: accepted
 mode: standard
 summary: 现代 Avalonia 终端显示共享 VT 引擎解码的 Sixel 与 Kitty 图像
 tags: [cross-platform, terminal, rendering]
@@ -100,19 +100,34 @@ contract:
 ## 执行计划
 
 - [x] S1：现代终端图像事件、解码缓存、滚动定位、删除和资源释放（退出：代码审查确认边界与生命周期；图片格式输入经过可绘制位图转换）。
-- [ ] S2：原生截图冒烟覆盖 Sixel/Kitty 颜色、滚动定位和删除；运行现代构建、共享契约、原生 `all` 与经典 Windows 回归（退出：当前提交证据齐全，架构和路线图回写完成）。
+- [x] S2：原生截图冒烟覆盖 Sixel/Kitty 颜色、滚动定位和删除；运行现代构建、共享契约、原生 `all` 与经典 Windows 回归（退出：当前提交证据齐全，架构和路线图回写完成）。
 
 ## 执行证据
 
-- RED：在未实现画布图像前，扩展已有 `--ui-smoke` 窗口的原生像素测试。运行 `capture_renderer`，退出 1；RGBA/PNG/Sixel 三类目标像素均为 0，失败明确命中缺失的图像绘制，证据目录 `/tmp/gdterm-images-red`。
-- GREEN：画布接入后原生专项退出 0，`/tmp/gdterm-images-green-02/result.json`：RGBA 1406、PNG 1444、Sixel 138、透明像素 1406；滚动两行移动 38px，回看恢复、同放置替换、ID/全部删除、坏 PNG 后恢复、后台线程输出、25张淘汰及30次重复放置均通过。复核截图含真实图像内容。
-- 生命周期：`ClearImages` 推进事件代次，回放重建前清空；`TerminalView.Dispose` 和录制舞台清理释放画布。原生专项验证 reset 后旧事件不再显现、Dispose 后输出被忽略；完整原生 `all` 对最终场景继续验证。
-- 现代 `dotnet build tools/desktop-contracts/DesktopContracts.csproj` 退出 0、0警告/0错误；共享 smoke 构建退出 0，net8现有3个警告保持不变。两套 `--contracts` 退出 0，各1365断言。`bash tools/csc-check.sh` 退出0，446源文件、14工程清单无错误。
-- 分层反例门、编码、i18n、安全闸门、UI静态门、token、feature-map均退出0；许可回归14项通过。细节在 `local-validation.json`。
-- 实现提交 `65cf51d` 已推送，GitHub 46699091153 与 AppVeyor 正在运行；验收保持 in-progress 至当前提交门完成。
+- RED：未接入画布图像时，原生 renderer 专项退出 1，RGBA/PNG/Sixel 目标像素均为 0。证据 `/tmp/gdterm-images-red`，证明判据实际命中图像显示缺口。
+- 实现：`65cf51d` 接入共享图像事件、Avalonia 位图、缓存和回放生命周期；`b6b73b9` 修正专用冒烟场景键及异步设备粘贴夹具。共享 VT、WinForms renderer 和 net462 工程未修改。
+- 本地最终构建与门禁：DesktopContracts 构建 0警告/0错误；net8/net10 共享契约各1365条；`bash tools/csc-check.sh` 退出0、446源文件及14工程清单通过，现有5项经典编译告警；分层及反例、编码、i18n、安全门、UI lint、tokens、feature-map、许可14项及差异检查均通过，详见 `local-validation.json`。
+- 本地最终完整原生 all：`xvfb-run -a -e /tmp/gdterm-images-all-02-xvfb.log dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir /tmp/gdterm-images-all-02` 退出0、`passed=true`，完整结果见 `native-validation.json`。本机为Linux ARM64/X11虚拟显示环境。
+- 最终 CI：`b6b73b9` 的 [GitHub 46701676288](https://github.com/aerostone/gdterm/actions/runs/46701676288) 五项全部 success，AppVeyor 55202925 / 0.1.634 为 success，已核对两端构建提交与待验代码一致。Windows/Linux/macOS各自net8/net10契约分别1349/1365/1363条，真实PTY和自包含发布通过；经典Windows1844 passed/0 failed，六组合×78目标共468份dump零失败。详见 `ci-log-validation.json`、`ci-windows-validation.json`。
+- CI最终原生 all：Linux X11/Xvfb完整流程`passed=true`，构建哈希和完整结构化结果见 `ci-native-validation.json`；多会话48/0、SFTP集成75项及37纯断言、三跳文件SHA-256、tmux/screen双向传输、断线续传及夹具清理均通过。
+- 失败与修复：首轮CI在图像替换场景窗口消失、ImageMagick找不到窗口，前三格式和滚动已通过且renderer日志无异常；专用窗口场景由F键改为普通键，并补场景/关闭诊断及十六进制XID。本地完整all首轮串口宏缺Enter，夹具固定等待未等异步粘贴送达；改为等待实际设备字节后发Enter，再等Enter到达后切窗保存。生产宏逻辑未变；最终本地和CI完整all均退出0，首轮失败未计作通过。
 
-- RED：扩展 `--ui-smoke` 的原生键盘夹具与截图判据后，现代构建退出 0；原生 renderer 退出 1，报 `rgba=0, png=0, sixel=0`，`/tmp/gdterm-images-red/terminal-images-formats.png`。证明判据能抓到原功能缺口。
-- S1 GREEN：现代项目及 DesktopContracts 构建退出 0。原生 `/tmp/gdterm-images-green-02/result.json` 显示 RGBA 1406、PNG 1444、Sixel 138、半透明像素 1406；滚动两行移动38像素且回看复位；替换、按ID删除、全部删除、后台输出、坏PNG恢复、24项缓存淘汰、30次重复放置不挤掉其他项、回放清理和Dispose后忽略输出均通过。已直接审查当前生成的图像，不以像素数代替截图来源核实。
-- S2本地：net8/net10 全量共享契约各1365条，退出0；`tools/csc-check.sh`退出0、446源文件和14工程清单通过，现有5项经典编译告警保持原样。分层门及反例通过、Python语法和`git diff --check`通过。完整原生all和对应提交CI待完成后补录。
+## 验收结果
 
-- 回归失败及夹具修复：Linux CI首轮在图像替换场景窗口消失、ImageMagick找不到窗口，前三种图像和滚动/回看截图已存在且renderer日志无异常；把专用场景从F键改为普通键，增加场景/退出日志并使用明确十六进制XID。完整本地all首轮在串口宏缺少Enter失败，记录只有粘贴和控制字符；夹具固定睡眠未等待异步粘贴送达，改为等待实际设备收到粘贴后再发Enter，并等待Enter到达才切换窗口保存，生产宏行为不变。
+- 结论：accepted。`check-compliance.py --phase accept --converge --agent`与`--phase accept --archive --agent`均退出0，归档检查`ready=true`；当前包运行指针已清理。
+- 接口与兼容：共享`TerminalImage`、事件和`ViewportTopRow`直接复用；无新增共享API或依赖，经典WinForms/net462源码未修改。以两个实现提交diff、现代构建和同提交Windows全量回归核对。
+- scenario-01：通过。本地及CI当前构建RGBA1406、PNG1444、Sixel138、半透明1406像素；既有文字、真彩、256色、光标和CJK断言通过，已审查原生截图来源与内容。
+- scenario-02：通过。滚动两行移动38px、回看复位，同放置替换、按ID删除和全部删除均通过。
+- scenario-03：通过。后台线程输出、坏PNG后恢复、25项触发24项上限、30次重复放置、清空后的旧事件隔离及Dispose后忽略输出均通过。位图释放路径经代码复核；64MiB是额外资源上限，未以进程内存曲线宣称泄漏测试通过。
+- scenario-04：通过。本地现代构建、共享契约、完整原生all，以及同提交三平台构建/契约/发布、Windows经典全量回归全部退出0；GitHub与AppVeyor最终success。
+- 结构与术语：协议与终端历史模型仍在共享VT，画布只承担平台绘制；四类终端共用画布，回放重建和关闭均接入相同清理路径。支持边界为现有Sixel/Kitty子集。
+- 回写：架构的现代终端图像职责已更新，路线图`desktop-terminal-images=done`；整体迁移项保持进行中。需求边界未变，无需回写；baseline_mode=off，无基线入队；attention无新增硬约束。
+- 命中项：行为增量、UI线程调度、图像资源生命周期及原生测试策略，非纯机械。
+- 留痕位置：`.codestable/architecture/ARCHITECTURE.md`的“现代终端图像绘制”，及本包的设计、执行证据和验收结果。
+- 归并结论：共享解析/平台绘制边界、24项/64MiB缓存和清空事件代次已归并架构；不另建重复经验文档。
+
+## 遗留事项
+
+- 本切片没有未处理失败项。
+- 未执行且按设计不阻断本切片验收：Windows Avalonia、macOS实际显示和Wayland目标机图像绘制；Linux Xvfb及三平台构建/契约不等于这些真机验收。
+- 迁移范围外待办：现代RDP、系统集成/平台分发及Win7/Win10/11/Linux/macOS目标真机矩阵，保留在跨平台路线图；物理串口仍未验证。

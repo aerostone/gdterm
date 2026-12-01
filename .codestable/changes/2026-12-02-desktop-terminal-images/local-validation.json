@@ -1,0 +1,123 @@
+{
+  "commit": "65cf51d708dd1a6d7cb3ef5d313faa9efd5acc98",
+  "platform": "Linux ARM64 / X11 under Xvfb + Openbox",
+  "commands": [
+    {
+      "command": "dotnet build tools/desktop-contracts/DesktopContracts.csproj",
+      "exit_code": 0,
+      "warnings": 0,
+      "errors": 0
+    },
+    {
+      "command": "dotnet build tools/zmodem-smoke/ZmodemSmoke.csproj",
+      "exit_code": 0,
+      "net8_existing_warnings": 3
+    },
+    {
+      "command": "dotnet run --no-build --project tools/zmodem-smoke -f net8.0 -- --contracts",
+      "exit_code": 0,
+      "assertions": 1365
+    },
+    {
+      "command": "dotnet run --no-build --project tools/zmodem-smoke -f net10.0 -- --contracts",
+      "exit_code": 0,
+      "assertions": 1365
+    },
+    {
+      "command": "bash tools/csc-check.sh",
+      "exit_code": 0,
+      "source_files": 446,
+      "project_manifests": 14
+    },
+    {
+      "command": "python3 tools/check-layer-boundaries.py --self-test",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 tools/check-encoding.py; ui-ux-lint.py; gen-tokens.py --check; feature-map.py --check --ascii; check-sec-gate.py; check-i18n.py",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 tools/test-package-licenses.py",
+      "exit_code": 0,
+      "tests": 14
+    }
+  ],
+  "red": {
+    "directory": "/tmp/gdterm-images-red",
+    "exit_code": 1,
+    "reason": "No rendered RGBA, PNG or Sixel pixels before canvas implementation"
+  },
+  "native_specialized": {
+    "window": "gdterm · VT rendering smoke",
+    "screenshot": "/tmp/gdterm-images-scenes-03/cross-platform-terminal.png",
+    "image_size": [
+      1280,
+      1024
+    ],
+    "green_marker_pixels": 171,
+    "marker_bounds": [
+      310,
+      397,
+      318,
+      415
+    ],
+    "cursor_pixels": 171,
+    "cursor_centroid": [
+      314.0,
+      425.0
+    ],
+    "red_truecolor_pixels": 585,
+    "orange_256color_pixels": 534,
+    "terminal_images": {
+      "format_pixels": {
+        "rgba": 1406,
+        "png": 1444,
+        "sixel": 138,
+        "replacement": 0,
+        "alpha": 1406
+      },
+      "scroll_displacement": 38,
+      "viewport_restore": true,
+      "replacement": true,
+      "delete_id": true,
+      "delete_all": true,
+      "invalid_png_recovery": true,
+      "background_output": true,
+      "cache_cap_pixels": {
+        "rgba": 0,
+        "png": 3933,
+        "sixel": 0,
+        "replacement": 0,
+        "alpha": 0
+      },
+      "repeat_placement_pixels": {
+        "rgba": 0,
+        "png": 3781,
+        "sixel": 0,
+        "replacement": 152,
+        "alpha": 0
+      },
+      "playback_reset": true,
+      "disposed_output_ignored": true
+    }
+  },
+  "unverified": [
+    "Windows Avalonia actual display",
+    "macOS actual display",
+    "Wayland",
+    "physical serial hardware"
+  ],
+  "final_commit": "b6b73b9",
+  "full_native": {
+    "directory": "/tmp/gdterm-images-all-02",
+    "exit_code": 0,
+    "passed": true,
+    "suite": "all",
+    "build_artifacts_sha256": {
+      "Gdterm.Desktop.dll": "5697260fe4399c72e3151c1a88364392caf1ed0632de751a84ad937dc626c624",
+      "Gdterm.Shared.dll": "44a517e039ed5e504fee18393b9d3b043145c8cd4a07444e2865ace80f66280d",
+      "Gdterm.Platform.dll": "6aa0f4e6b1bf2f31ba669087662083c1a6c775db53befbfdd3a93ee0f7528286"
+    }
+  }
+}

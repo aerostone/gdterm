@@ -1,0 +1,14 @@
+{
+  "commit": "b6b73b9",
+  "run_id": 46701676288,
+  "job_id": 142836725732,
+  "classic_unit_assertions": 1844,
+  "classic_unit_failures": 0,
+  "matrix": {
+    "combinations": 6,
+    "targets_each": 78,
+    "dumps": 468,
+    "failures": 0
+  },
+  "job_conclusion": "success"
+}

@@ -3,7 +3,7 @@ doc_type: roadmap
 slug: cross-platform
 status: active
 created: 2026-11-30
-last_reviewed: 2026-12-01
+last_reviewed: 2026-12-02
 tags: [desktop, compatibility, shared-core]
 related_requirements: []
 related_architecture: [ARCHITECTURE]
@@ -62,3 +62,5 @@ related_architecture: [ARCHITECTURE]
 2026-12-01：同源会话录制、文本日志和现代本地回放中心通过76d2a01的GitHub 46642345918与AppVeyor 55200856；三平台共享契约/真实PTY/自包含发布、Windows 1815条单测及显示矩阵、Linux完整原生all通过。desktop-session-recording标done；desktop-workspace、platform-adapters仍in-progress，release-parity仍planned，RDP/系统集成与目标真机继续单列。
 
 2026-12-01：四类终端输入宏切片通过673828e的GitHub 46666185754全部五项与AppVeyor 55201612。公共TerminalView接共享TerminalMacroSession，移除SSH页专有宏生命周期；三平台net8/net10分别Linux 1365、Windows 1349、macOS 1363断言，经典1844/0及界面矩阵、本地和CI完整原生all、三跳传输与自包含发布均通过。desktop-terminal-macro-parity标done。platform-adapters的feature引用仅为已交付PTY切片，整项仍in-progress；RDP、现代图像显示、发布系统集成和目标真机验收继续单列。
+
+2026-12-02：现代终端图像绘制通过b6b73b9的GitHub 46701676288全部五项与AppVeyor 55202925（0.1.634）。两宿主消费同一Sixel/Kitty事件，现代画布补齐RGBA/PNG、透明度、滚动/回看、替换/删除及位图生命周期。本地与Linux CI完整原生all均退出0；三平台net8/net10分别Linux 1365、Windows 1349、macOS 1363断言，经典1844/0、显示矩阵468份dump零失败、三跳和tmux/screen传输均通过。desktop-terminal-images标done；desktop-workspace和platform-adapters仍in-progress，release-parity仍planned。RDP、发布系统集成和Win7/现代Windows/Wayland/macOS目标真机验收尚未完成。
