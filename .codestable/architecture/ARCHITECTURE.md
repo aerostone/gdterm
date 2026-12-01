@@ -419,3 +419,14 @@ ConnectionStoreJson实例接收动态主密码提供者，真正保存代理pass
 `Gdterm.Security/Otp` 由经典 Security 和现代 Shared 直接编译同一源码。`OtpStoreJson(path, Func<string>)` 使用实例主密码提供者，gdo2沿PasswordCipher认证加密，兼容gdo1和明文读取但不允许保护失败降级；序列化完成后临时文件替换。JSON语法和顶层字段校验、重复ID和64位计数边界在存储层，Add/Delete/AdvanceCounter同一进程锁内读改写；不声称跨进程并发编辑合并。
 
 `OtpEntry.FromInput/Validate`统一两宿主表单与持久化校验。现代OtpWindow/OtpEditor、经典OtpManagerForm/AddOtpForm只承担布局、确认、剪贴板和定时展示；计时器使用内存条目而非每秒解密磁盘。HOTP显式确认后持久化推进，复制不推进；锁定关闭管理和编辑窗口、清理缓存。主密码事务重包gdo2并升级gdo1/明文，不新增独立密钥生命周期。
+
+
+### 同源终端宏与宿主生命周期（2026-12-01）
+
+`src/Gdterm.Terminal/MacroRecorder.cs` 负责成功发送输入的步骤、间隔、快照和 v1 JSON。两宿主直接编译该源码，严格加载完整 JSON 和类型后才替换内存录制；方括号、ANSI 控制序列和原时长可往返。保存使用同目录临时文件及替换，失败清理临时文件。
+
+`src/Gdterm.Application/MacroWorkflow.cs` 是两个界面的回放入口：快照一次 → 拼接所有输入并以 `InputSource.Macro` 调用既有确认 → 确认后重验 → 每步延时/取消/会话及传输状态重验 → 发送。检查与执行使用同一份快照，未提供非空宏确认回调则拒绝；速度必须有限且大于零。取消或失效只能停止后续发送，无法撤销已发送输入。
+
+经典 `MacroPanel` 与现代 `Workspace/Macros/MacroWindow` 只适配列表、对话框、文件选择和状态反馈；现代 `SshPane`/`TerminalView`、经典 `TerminalControl` 在成功发送后记录。录制源和回放目标分别在开始时固定，不跟随活动标签。锁定/断开取消回放并清除未保存录制，重连不复用旧会话；窗口关闭清理订阅和录制。宏明文格式沿用既有契约，开始前明示可能记录密码；本切片不包含输出录屏、宏加密和现代设备终端宏入口。
+
+可复用结论：宏的安全预检不能读取一份内容后再对可变录制器另取执行内容；预检及执行必须共享不可变快照，宿主确认返回后仍要重验会话。共享断言在两个运行时执行，原生 `tools/cross-platform-smoke/macros.py` 用真实 SSH 副作用验证界面挂载。

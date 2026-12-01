@@ -10,6 +10,8 @@ using Gdterm.Terminal;
 using Gdterm.UI.Diagnostics;
 using Gdterm.UI.Services;
 using Gdterm.Core;
+using Gdterm.ApplicationServices;
+using Gdterm.Security;
 
 namespace Gdterm.UI.Controls
 {
@@ -21,6 +23,8 @@ namespace Gdterm.UI.Controls
     {
         private readonly string _macroDir;
         private readonly Func<TerminalControl> _getActiveTerminal;
+        private readonly ISecurityManager _security;
+        private CancellationTokenSource _replay;
 
         private AntdUI.Button _btnRecord;
         private AntdUI.Button _btnStop;
@@ -36,13 +40,16 @@ namespace Gdterm.UI.Controls
         private ListShell _shell;
 
         private TerminalControl _recordSource;
+        private TerminalControl _pendingSource;
         private MacroRecorder _pendingMacro; // 刚录完未保存的
         private System.Windows.Forms.Timer _tickTimer;
 
-        public MacroPanel(string macroDir, Func<TerminalControl> getActiveTerminal)
+        public MacroPanel(string macroDir, Func<TerminalControl> getActiveTerminal, ISecurityManager security = null)
         {
             _macroDir = macroDir ?? throw new ArgumentNullException("macroDir");
             _getActiveTerminal = getActiveTerminal;
+            _security = security;
+            if (_security != null) _security.LockStateChanged += OnLockChanged;
             try { Directory.CreateDirectory(_macroDir); } catch { }
             InitializeComponent();
             // F16 回收站：删除的宏（文件）可经「工具 → 回收站」恢复
@@ -157,7 +164,7 @@ namespace Gdterm.UI.Controls
             // 再窄的宿主里由 … 收尾而不是溢出；完整语义仍在 tooltip 与无障碍描述里
             _statusLabel.AutoEllipsis = true;
             _statusLabel.AccessibleDescription = L10n.T("回放直接发送，不经过危险命令确认；请先在测试机验证。");
-            _statusLabel.ToolTipText2(L10n.T("回放直接发送，不经过危险命令确认；请先在测试机验证。"));
+            _statusLabel.ToolTipText2(L10n.T("宏会记录实际发送到终端的输入，可能包含密码；宏文件未加密并保存在本机。"));
 
             Controls.Add(_shell);
             Controls.Add(toolPanel);
@@ -205,9 +212,9 @@ namespace Gdterm.UI.Controls
             try
             {
                 bool recording = _recordSource != null && _recordSource.IsMacroRecording;
-                _btnRecord.Enabled = !recording;
-                _btnStop.Enabled = recording;
-                _btnReplay.Enabled = !recording && _macroList.SelectedItems.Count > 0;
+                _btnRecord.Enabled = !recording && _replay == null && _security?.IsLocked != true;
+                _btnStop.Enabled = recording || _replay != null;
+                _btnReplay.Enabled = !recording && _replay == null && _security?.IsLocked != true && _macroList.SelectedItems.Count > 0;
                 _btnSave.Enabled = !recording && _pendingMacro != null && _pendingMacro.StepCount > 0;
             }
             catch { }
@@ -217,6 +224,7 @@ namespace Gdterm.UI.Controls
 
         private void StartRecording()
         {
+            if (_security?.IsLocked == true || _replay != null || _recordSource?.IsMacroRecording == true) return;
             var tc = ActiveTerminal();
             if (tc == null)
             {
@@ -233,8 +241,14 @@ namespace Gdterm.UI.Controls
             }
             try
             {
+                if (MessageBox.Show(FindForm(), L10n.T("宏会记录实际发送到终端的输入，可能包含密码；宏文件未加密并保存在本机。"),
+                    L10n.T("宏录制"), MessageBoxButtons.OKCancel, MessageBoxIcon.Warning) != DialogResult.OK) return;
+                if (_security?.IsLocked == true || tc.Session != sess || !sess.IsConnected) return;
+                ClearRecording();
                 tc.StartMacroRecording();
                 _recordSource = tc;
+                tc.SessionDisconnected += OnSourceLost;
+                tc.Disposed += OnSourceLost;
                 _pendingMacro = null;
                 StartTick();
                 SetStatus(L10n.T("正在录制… 录制源锁定为当前标签页；切换标签不影响录制。"));
@@ -250,9 +264,11 @@ namespace Gdterm.UI.Controls
 
         private void StopRecording()
         {
+            _replay?.Cancel();
             try
             {
                 if (_recordSource == null) return;
+                _pendingSource = _recordSource;
                 _pendingMacro = _recordSource.StopMacroRecording();
                 StopTick();
                 if (_pendingMacro == null || _pendingMacro.StepCount == 0)
@@ -302,78 +318,81 @@ namespace Gdterm.UI.Controls
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) StopTick();
+            if (disposing)
+            {
+                if (_security != null) _security.LockStateChanged -= OnLockChanged;
+                ClearRecording(); _replay?.Cancel(); StopTick();
+            }
             base.Dispose(disposing);
+        }
+
+        private void OnLockChanged(object sender, Gdterm.Security.Models.LockStateChangedEventArgs e)
+        {
+            if (!e.IsLocked || IsDisposed) return;
+            _replay?.Cancel();
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action(() => { if (!IsDisposed) { ClearRecording(); UpdateButtons(); } })); }
+                catch (InvalidOperationException) when (IsDisposed || !IsHandleCreated) { }
+                return;
+            }
+            ClearRecording(); UpdateButtons();
+        }
+
+        private void ClearRecording()
+        {
+            foreach (var source in new[] { _recordSource, _pendingSource }.Where(s => s != null).Distinct())
+            { source.SessionDisconnected -= OnSourceLost; source.Disposed -= OnSourceLost; }
+            _recordSource?.StopMacroRecording()?.Dispose(); _recordSource = null;
+            _pendingMacro?.Dispose(); _pendingMacro = null;
+            _pendingSource = null;
+            StopTick();
+        }
+
+        private void OnSourceLost(object sender, EventArgs e)
+        {
+            if (IsDisposed) return;
+            if (InvokeRequired)
+            {
+                try { BeginInvoke(new Action(() => OnSourceLost(sender, e))); }
+                catch (InvalidOperationException) when (IsDisposed || !IsHandleCreated) { }
+                return;
+            }
+            ClearRecording(); SetStatus(L10n.T("录制源已断开或录制已结束。")); UpdateButtons();
         }
 
         // ── 回放 ──
 
-        private void ReplaySelected()
+        private async void ReplaySelected()
         {
-            if (_macroList.SelectedItems.Count == 0) return;
+            if (_replay != null || _recordSource?.IsMacroRecording == true || _security?.IsLocked == true || _macroList.SelectedItems.Count == 0) return;
             var path = _macroList.SelectedItems[0].Tag as string;
-            if (string.IsNullOrEmpty(path) || !File.Exists(path)) return;
             var tc = ActiveTerminal();
-            if (tc == null)
+            var sess = tc?.Session;
+            if (sess?.IsConnected != true)
             {
-                MessageBox.Show(FindForm(), L10n.T("请先打开终端标签。"), L10n.T("宏回放"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
+                SetStatus(L10n.T("当前终端未连接。")); return;
             }
-            var sess = tc.Session;
-            if (sess == null || !sess.IsConnected)
-            {
-                MessageBox.Show(FindForm(), L10n.T("当前终端未连接。"), L10n.T("宏回放"),
-                    MessageBoxButtons.OK, MessageBoxIcon.Information);
-                return;
-            }
-            // 旁路 #3（审计发现）：回放是“把录制时敲过的东西再灌一遍”，而录制时敲的都是已确认过的命令——
-            // 但录制可能是在别的机/别的会话上，且用户可能早就忘了里面有什么。回放前必须整批预演。
+            var current = new CancellationTokenSource(); _replay = current; UpdateButtons();
             try
             {
-                var rec0 = MacroRecorder.FromFile(path);
-                if (rec0 != null && !DangerousCommandPrompt.Confirm(
-                        FindForm(), tc.Gate, rec0.GetReplayText(), Gdterm.Security.InputSource.Macro,
-                        tc.Audit, tc.HostForAudit))
+                using (var macro = MacroRecorder.FromFile(path))
                 {
-                    SetStatus(L10n.T("已取消宏回放（含危险命令）"));
-                    return;
+                    bool completed = await new MacroWorkflow().ReplayAsync(macro, sess,
+                        (text, source) => Task.FromResult(DangerousCommandPrompt.Confirm(
+                            FindForm(), tc.Gate, text, source, tc.Audit, tc.HostForAudit)),
+                        () => !IsDisposed && !tc.IsDisposed && _security?.IsLocked != true && tc.Session == sess,
+                        Speed(), current.Token);
+                    if (!IsDisposed) SetStatus(completed ? L10n.T("回放完成。") : L10n.T("回放已取消或目标会话已变化。"));
                 }
             }
-            catch (Exception ex)
+            catch (OperationCanceledException) { if (!IsDisposed) SetStatus(L10n.T("已取消")); }
+            catch (Exception ex) { if (!IsDisposed) SetStatus(L10n.T("回放失败：") + ex.Message); }
+            finally
             {
-                // 读不出/判不了就不放：fail-closed
-                SetStatus(L10n.T("宏校验失败，已取消回放：") + ex.Message);
-                return;
+                if (_replay == current) _replay = null;
+                current.Dispose(); if (!IsDisposed) UpdateButtons();
             }
-
-            double speed = Speed();
-            SetStatus(L10n.T("正在回放 ") + Path.GetFileNameWithoutExtension(path) + L10n.T("（") + speed + L10n.T("x）…"));
-            Task.Run(async () =>
-            {
-                try
-                {
-                    var rec = MacroRecorder.FromFile(path);
-                    await rec.ReplayAsync(sess, speed, CancellationToken.None);
-                    return (object)null;
-                }
-                catch (Exception ex) { return ex; }
-            }).ContinueWith(t =>
-            {
-                var err = t.Result as Exception;
-                if (err != null)
-                {
-                    SetStatus(L10n.T("回放失败：") + err.Message);
-                    MessageBox.Show(FindForm(), L10n.T("回放失败：\n") + err.Message, L10n.T("宏回放"),
-                        MessageBoxButtons.OK, MessageBoxIcon.Error);
-                }
-                else
-                {
-                    SetStatus(L10n.T("回放完成。"));
-                    ToastNotifier.Success(L10n.T("宏回放完成"));
-                }
-                UpdateButtons();
-            }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
         // ── 文件管理 ──
@@ -423,10 +442,12 @@ namespace Gdterm.UI.Controls
 
         private void SavePending()
         {
+            if (_security?.IsLocked == true) return;
             if (_pendingMacro == null || _pendingMacro.StepCount == 0) return;
             using (var dlg = new Gdterm.UI.Forms.TextInputForm(L10n.T("保存宏"), L10n.T("宏名称（存于 data/macros/）："), "macro-" + DateTime.Now.ToString("yyyyMMdd-HHmm")))
             {
                 if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+                if (_security?.IsLocked == true || _pendingMacro == null) return;
                 var name = (dlg.InputText ?? "").Trim();
                 if (name.Length == 0) return;
                 foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c.ToString(), "_");
@@ -438,8 +459,9 @@ namespace Gdterm.UI.Controls
                 }
                 try
                 {
+                    if (_security?.IsLocked == true || _pendingMacro == null) return;
                     _pendingMacro.SaveToFile(path);
-                    _pendingMacro = null;
+                    ClearRecording();
                     RefreshMacroList();
                     SetStatus(L10n.T("已保存：") + name);
                     ToastNotifier.Success(L10n.T("宏已保存"));
@@ -455,6 +477,7 @@ namespace Gdterm.UI.Controls
 
         private void LoadFromFile()
         {
+            if (_security?.IsLocked == true) return;
             using (var dlg = new OpenFileDialog
             {
                 Title = L10n.T("载入宏文件"),
@@ -463,13 +486,22 @@ namespace Gdterm.UI.Controls
             })
             {
                 if (dlg.ShowDialog(FindForm()) != DialogResult.OK) return;
+                if (_security?.IsLocked == true) return;
                 try
                 {
                     var name = Path.GetFileNameWithoutExtension(dlg.FileName);
                     foreach (char c in Path.GetInvalidFileNameChars()) name = name.Replace(c.ToString(), "_");
                     var dest = Path.Combine(_macroDir, name + ".json");
-                    if (!string.Equals(dlg.FileName, dest, StringComparison.OrdinalIgnoreCase))
-                        File.Copy(dlg.FileName, dest, true);
+                    using (var macro = MacroRecorder.FromFile(dlg.FileName))
+                    {
+                        if (!string.Equals(Path.GetFullPath(dlg.FileName), Path.GetFullPath(dest), StringComparison.OrdinalIgnoreCase))
+                        {
+                            if (File.Exists(dest) && MessageBox.Show(FindForm(), L10n.T("已存在同名宏，覆盖？"), L10n.T("载入宏"),
+                                MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+                            if (_security?.IsLocked == true) return;
+                            macro.SaveToFile(dest);
+                        }
+                    }
                     RefreshMacroList();
                     SetStatus(L10n.T("已载入：") + name);
                 }
@@ -484,6 +516,7 @@ namespace Gdterm.UI.Controls
 
         private void DeleteSelected()
         {
+            if (_security?.IsLocked == true) return;
             // 勾选的多条一起删（之前的实现只认 SelectedItems[0]，勾了 10 条也只删 1 条）
             var picked = _shell.SelectedOrChecked();
             if (picked.Count == 0) return;
@@ -492,6 +525,7 @@ namespace Gdterm.UI.Controls
                 : L10n.T("删除选中的 ") + picked.Count + L10n.T(" 个宏？");
             if (MessageBox.Show(FindForm(), tip, L10n.T("删除宏"),
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if (_security?.IsLocked == true) return;
             int ok = 0, fail = 0;
             try
             {

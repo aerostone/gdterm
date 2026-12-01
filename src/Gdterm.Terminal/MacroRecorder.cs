@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,211 +11,192 @@ using Gdterm.Core;
 
 namespace Gdterm.Terminal
 {
-    /// <summary>
-    /// 终端宏录制器——录制键盘输入和延迟，可变速回放
-    /// </summary>
+    /// <summary>Records successfully sent terminal input and its timing. The shared application workflow owns consent.</summary>
     public class MacroRecorder : IDisposable
     {
-        private readonly List<MacroStep> _steps = new List<MacroStep>();
-        private Stopwatch _timer;
-        private bool _isRecording;
-        private long _lastTimestamp;
+        private readonly object sync = new object();
+        private readonly List<MacroStep> steps = new List<MacroStep>();
+        private Stopwatch timer;
+        private bool recording;
+        private long lastTimestamp;
+        private TimeSpan duration;
 
-        /// <summary>录制状态</summary>
-        public bool IsRecording { get { return _isRecording; } }
+        public bool IsRecording { get { lock (sync) return recording; } }
+        public int StepCount { get { lock (sync) return steps.Count; } }
+        public TimeSpan Duration { get { lock (sync) return recording ? timer.Elapsed : duration; } }
 
-        /// <summary>录制的步骤数</summary>
-        public int StepCount { get { return _steps.Count; } }
+        public IReadOnlyList<MacroStep> SnapshotSteps()
+        {
+            lock (sync)
+            {
+                var copy = new List<MacroStep>(steps.Count);
+                foreach (var step in steps)
+                    copy.Add(new MacroStep { DelayMs = step.DelayMs, Input = step.Input, StepType = step.StepType });
+                return copy.AsReadOnly();
+            }
+        }
 
-        /// <summary>录制的总时长</summary>
-        public TimeSpan Duration { get; private set; }
-
-        /// <summary>开始录制</summary>
         public void StartRecording()
         {
-            _steps.Clear();
-            _timer = Stopwatch.StartNew();
-            _lastTimestamp = 0;
-            _isRecording = true;
+            lock (sync)
+            {
+                steps.Clear();
+                duration = TimeSpan.Zero;
+                timer = Stopwatch.StartNew();
+                lastTimestamp = 0;
+                recording = true;
+            }
         }
 
-        /// <summary>记录一个输入步骤</summary>
         public void RecordInput(string input)
         {
-            if (!_isRecording) return;
-
-            var now = _timer.ElapsedMilliseconds;
-            var delay = now - _lastTimestamp;
-            _lastTimestamp = now;
-
-            _steps.Add(new MacroStep
+            lock (sync)
             {
-                DelayMs = delay,
-                Input = input,
-                StepType = MacroStepType.Input
-            });
+                if (!recording || string.IsNullOrEmpty(input)) return;
+                long now = timer.ElapsedMilliseconds;
+                steps.Add(new MacroStep { DelayMs = now - lastTimestamp, Input = input, StepType = MacroStepType.Input });
+                lastTimestamp = now;
+            }
         }
 
-        /// <summary>停止录制</summary>
         public void StopRecording()
         {
-            if (!_isRecording) return;
-            _timer.Stop();
-            Duration = _timer.Elapsed;
-            _isRecording = false;
+            lock (sync)
+            {
+                if (!recording) return;
+                timer.Stop(); duration = timer.Elapsed; recording = false;
+            }
         }
 
-        /// <summary>回放到终端会话</summary>
-        /// <summary>
-        /// 回放前的判定素材：把所有 Input 步骤按录制顺序拼回去（录制是逐次 SafeSend，
-        /// 一行命令可能被拆成 r/m/空格/…/回车 十几步，必须拼完再判，否则逐片判定等于不判）。
-        /// </summary>
+        /// <summary>Reassembles fragmented keystrokes before command inspection.</summary>
         public string GetReplayText()
         {
-            var sb = new System.Text.StringBuilder();
-            foreach (var step in _steps)
-            {
-                if (step.StepType == MacroStepType.Input && !string.IsNullOrEmpty(step.Input))
-                    sb.Append(step.Input);
-            }
-            return sb.ToString();
+            var text = new StringBuilder();
+            foreach (var step in SnapshotSteps())
+                if (step.StepType == MacroStepType.Input) text.Append(step.Input);
+            return text.ToString();
         }
 
-        public async Task ReplayAsync(ITerminalSession session, double speed = 1.0, CancellationToken ct = default)
+        // Low-level replay remains for existing consumers; UI entry points use MacroWorkflow.
+        public async Task ReplayAsync(ITerminalSession session, double speed = 1.0, CancellationToken ct = default(CancellationToken))
         {
             if (session == null) throw new ArgumentNullException("session");
-            if (_steps.Count == 0) return;
-
-            foreach (var step in _steps)
+            ValidateSpeed(speed);
+            var snapshot = SnapshotSteps(); ValidateSteps(snapshot);
+            foreach (var step in snapshot)
             {
                 ct.ThrowIfCancellationRequested();
-
-                if (step.DelayMs > 0)
-                {
-                    var delay = (int)(step.DelayMs / speed);
-                    if (delay > 0) await Task.Delay(delay, ct);
-                }
-
-                if (step.StepType == MacroStepType.Input)
-                {
-                    session.SendInput(step.Input);
-                }
+                await DelayAsync(step.DelayMs, speed, ct);
+                ct.ThrowIfCancellationRequested();
+                if (!session.IsConnected || session.IsZmodemReceiving) throw new OperationCanceledException();
+                if (step.StepType == MacroStepType.Input) session.SendInput(step.Input);
             }
         }
 
-        /// <summary>保存宏到文件</summary>
         public void SaveToFile(string filePath)
         {
-            var dir = Path.GetDirectoryName(filePath);
-            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
-
-            var sb = new StringBuilder();
-            sb.AppendLine("{\"version\":1,\"duration\":").Append((long)Duration.TotalMilliseconds);
-            sb.Append(",\"steps\":[");
-            for (int i = 0; i < _steps.Count; i++)
+            var snapshot = SnapshotSteps(); ValidateSteps(snapshot);
+            var text = new StringBuilder("{\"version\":1,\"duration\":").Append((long)Duration.TotalMilliseconds).Append(",\"steps\":[");
+            for (int i = 0; i < snapshot.Count; i++)
             {
-                if (i > 0) sb.Append(',');
-                var step = _steps[i];
-                sb.Append("{\"delay\":").Append(step.DelayMs);
-                sb.Append(",\"type\":").Append((int)step.StepType);
-                sb.Append(",\"input\":\"").Append(EscapeJson(step.Input)).Append("\"}");
+                if (i > 0) text.Append(',');
+                var step = snapshot[i];
+                text.Append("{\"delay\":").Append(step.DelayMs).Append(",\"type\":").Append((int)step.StepType)
+                    .Append(",\"input\":\"").Append(JsonText.Escape(step.Input)).Append("\"}");
             }
-            sb.Append("]}");
-            File.WriteAllText(filePath, sb.ToString(), Encoding.UTF8);
+            text.Append("]}");
+            string full = Path.GetFullPath(filePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(full));
+            string temporary = full + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, text.ToString(), new UTF8Encoding(false));
+                if (File.Exists(full)) File.Replace(temporary, full, null);
+                else File.Move(temporary, full);
+            }
+            finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
 
-        /// <summary>从文件加载宏</summary>
         public void LoadFromFile(string filePath)
         {
             if (!File.Exists(filePath)) throw new FileNotFoundException(L10n.T("宏文件不存在"), filePath);
-
-            _steps.Clear();
-            var json = File.ReadAllText(filePath, Encoding.UTF8);
-
-            // 简单解析 steps 数组
-            var stepsIdx = json.IndexOf("\"steps\"");
-            if (stepsIdx < 0) return;
-            var arrStart = json.IndexOf('[', stepsIdx);
-            var arrEnd = json.IndexOf(']', arrStart);
-            if (arrStart < 0 || arrEnd < 0) return;
-
-            var content = json.Substring(arrStart + 1, arrEnd - arrStart - 1);
-            var objects = SplitJsonObjects(content);
-
-            long totalMs = 0;
-            foreach (var obj in objects)
+            try
             {
-                var delay = ExtractLong(obj, "delay");
-                var type = ExtractInt(obj, "type");
-                var input = ExtractString(obj, "input") ?? "";
-
-                _steps.Add(new MacroStep { DelayMs = delay, StepType = (MacroStepType)type, Input = input });
-                totalMs += delay;
+                string json = File.ReadAllText(filePath, Encoding.UTF8);
+                JsonText.TransformStringProperties(json, (property, value) => value);
+                Recording loaded;
+                using (var input = new MemoryStream(Encoding.UTF8.GetBytes(json)))
+                    loaded = (Recording)new DataContractJsonSerializer(typeof(Recording)).ReadObject(input);
+                if (loaded == null || loaded.Version != 1 || loaded.Steps == null) throw new SerializationException();
+                ValidateSteps(loaded.Steps);
+                long total = 0;
+                foreach (var step in loaded.Steps) total = checked(total + step.DelayMs);
+                if (loaded.Duration < 0) throw new SerializationException();
+                var loadedDuration = TimeSpan.FromMilliseconds(Math.Max(total, loaded.Duration ?? total));
+                lock (sync)
+                {
+                    timer?.Stop(); recording = false;
+                    steps.Clear(); steps.AddRange(loaded.Steps); duration = loadedDuration;
+                }
             }
-
-            Duration = TimeSpan.FromMilliseconds(totalMs);
+            catch (Exception ex) when (ex is FormatException || ex is SerializationException || ex is OverflowException || ex is ArgumentException)
+            { throw new InvalidDataException(L10n.T("宏文件已损坏或格式不受支持。"), ex); }
         }
 
-        /// <summary>从文件加载宏（静态工厂）</summary>
         public static MacroRecorder FromFile(string filePath)
         {
             var recorder = new MacroRecorder();
-            recorder.LoadFromFile(filePath);
-            return recorder;
+            try { recorder.LoadFromFile(filePath); return recorder; }
+            catch { recorder.Dispose(); throw; }
         }
 
-        // ── JSON 辅助 ──
-        private static string EscapeJson(string s)
+        public static void ValidateSteps(IReadOnlyList<MacroStep> snapshot)
         {
-            // 审计 F1：统一转义契约（原来不转 \b/\f 与控制符，读取端还原集合不一致）
-            return Gdterm.Core.JsonText.Escape(s);
+            if (snapshot == null) throw new ArgumentNullException("snapshot");
+            foreach (var step in snapshot)
+                if (step == null || step.DelayMs < 0 || !Enum.IsDefined(typeof(MacroStepType), step.StepType) ||
+                    (step.StepType == MacroStepType.Input && step.Input == null))
+                    throw new InvalidDataException(L10n.T("宏文件已损坏或格式不受支持。"));
         }
 
-        private static List<string> SplitJsonObjects(string content)
+        public static void ValidateSpeed(double speed)
         {
-            // 审计 F1：统一走 JsonText（旧实现自数括号，内容里的括号会切坏对象）
-            return Gdterm.Core.JsonText.SplitObjects(content);
+            if (speed <= 0 || double.IsNaN(speed) || double.IsInfinity(speed)) throw new ArgumentOutOfRangeException("speed");
         }
 
-        private static string ExtractString(string json, string key)
+        public static async Task DelayAsync(long milliseconds, double speed, CancellationToken token)
         {
-            return Gdterm.Core.JsonText.ExtractString(json, key); // 审计 F1：统一反转义
-        }
-
-        private static long ExtractLong(string json, string key)
-        {
-            var p = "\"" + key + "\"";
-            var idx = json.IndexOf(p); if (idx < 0) return 0;
-            var c = json.IndexOf(':', idx + p.Length); if (c < 0) return 0;
-            var s = c + 1; while (s < json.Length && json[s] == ' ') s++;
-            var e = s; while (e < json.Length && (char.IsDigit(json[e]) || json[e] == '-')) e++;
-            long v; long.TryParse(json.Substring(s, e - s), out v); return v;
-        }
-
-        private static int ExtractInt(string json, string key)
-        {
-            return (int)ExtractLong(json, key);
+            // Task.Delay only accepts Int32 milliseconds on the classic runtime. Preserve long recordings in chunks.
+            double remaining = milliseconds / speed;
+            while (remaining >= 1)
+            {
+                int chunk = (int)Math.Min(int.MaxValue, remaining);
+                await Task.Delay(chunk, token);
+                remaining -= chunk;
+            }
         }
 
         public void Dispose()
         {
-            _timer?.Stop();
-            _steps.Clear();
+            lock (sync) { timer?.Stop(); recording = false; steps.Clear(); duration = TimeSpan.Zero; }
+        }
+
+        [DataContract]
+        private sealed class Recording
+        {
+            [DataMember(Name = "version", IsRequired = true)] public int Version { get; set; }
+            [DataMember(Name = "duration")] public long? Duration { get; set; }
+            [DataMember(Name = "steps", IsRequired = true)] public List<MacroStep> Steps { get; set; }
         }
     }
 
-    /// <summary>宏步骤类型</summary>
-    public enum MacroStepType
-    {
-        Input = 0,
-        Delay = 1
-    }
+    public enum MacroStepType { Input = 0, Delay = 1 }
 
-    /// <summary>宏步骤</summary>
+    [DataContract]
     public class MacroStep
     {
-        public long DelayMs { get; set; }
-        public string Input { get; set; }
-        public MacroStepType StepType { get; set; }
+        [DataMember(Name = "delay", IsRequired = true)] public long DelayMs { get; set; }
+        [DataMember(Name = "input")] public string Input { get; set; }
+        [DataMember(Name = "type", IsRequired = true)] public MacroStepType StepType { get; set; }
     }
 }

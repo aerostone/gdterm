@@ -27,7 +27,7 @@
     <Compile Include="$(ProductSource)/Gdterm.Tunnel/SshPrivateKeyValidator.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Tunnel/TunnelManager.cs;$(ProductSource)/Gdterm.Tunnel/ITunnelManager.cs;$(ProductSource)/Gdterm.Tunnel/Models/*.cs;$(ProductSource)/Gdterm.Tunnel/Exceptions/*.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Sftp/*.cs;$(ProductSource)/Gdterm.Sftp/Models/*.cs" />
-    <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalSession.cs;$(ProductSource)/Gdterm.Terminal/ITerminalSession.cs;$(ProductSource)/Gdterm.Terminal/XtermKeys.cs;$(ProductSource)/Gdterm.Terminal/TerminalInteraction.cs" />
+    <Compile Include="$(ProductSource)/Gdterm.Terminal/TerminalSession.cs;$(ProductSource)/Gdterm.Terminal/ITerminalSession.cs;$(ProductSource)/Gdterm.Terminal/XtermKeys.cs;$(ProductSource)/Gdterm.Terminal/TerminalInteraction.cs;$(ProductSource)/Gdterm.Terminal/MacroRecorder.cs" />
     <Compile Include="$(ProductSource)/Gdterm.Terminal/Models/*.cs;$(ProductSource)/Gdterm.Terminal/Diagnostics/*.cs;$(ProductSource)/Gdterm.Terminal/Transfer/*.cs;$(ProductSource)/Gdterm.Terminal/Rendering/Vt/*.cs" />
     <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/portable-sz.py" LogicalName="Gdterm.PortableSz" />
     <EmbeddedResource Include="$(ProductSource)/Gdterm.Terminal/Transfer/session-loader.py" LogicalName="Gdterm.SessionLoader" />

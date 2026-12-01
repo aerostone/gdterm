@@ -34,6 +34,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     private readonly TabControl tabs = new();
     private readonly List<TabItem> tabItems = new();
     private readonly Dictionary<TabItem, ISessionPane> pages = new();
+    private MacroWindow macroWindow;
     private readonly ComboBox importFormat = new() { SelectedIndex = 0, ItemsSource = new[] { "gdterm JSON", "Xshell (.xsh)", "MobaXterm (.ini)", "WindTerm (user.sessions)" }, Margin = new Thickness(8), HorizontalAlignment = HorizontalAlignment.Stretch };
     private bool closing, closed, askingClose;
 
@@ -64,6 +65,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         Add(toolbar, L10n.T("登录脚本"), OpenScripts);
         Add(toolbar, L10n.T("终端设置"), OpenTerminalSettings);
         Add(toolbar, L10n.T("工具箱"), OpenTools);
+        Add(toolbar, L10n.T("宏管理"), OpenMacros);
         Add(toolbar, L10n.T("OTP 管理器"), OpenOtp);
         Add(toolbar, L10n.T("锁定"), () => { security.Lock(); return Task.CompletedTask; });
         var imports = new WrapPanel { Margin = new Thickness(5) };
@@ -120,6 +122,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
             else if (e.Key == Key.P) { e.Handled = true; await Run(OpenTerminalSettings); }
             else if (e.Key == Key.G) { e.Handled = true; await Run(OpenOtp); }
             else if (e.Key == Key.U) { e.Handled = true; await Run(OpenTools); }
+            else if (e.Key == Key.M) { e.Handled = true; await Run(OpenMacros); }
             else if (e.Key == Key.PageUp || e.Key == Key.PageDown)
             {
                 e.Handled = true;
@@ -249,6 +252,15 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     {
         var pane = tabs.SelectedItem is TabItem item && pages.TryGetValue(item, out var selected) ? selected : null;
         new ToolsWindow(security, pane as SshPane).Show(this); return Task.CompletedTask;
+    }
+    private Task OpenMacros()
+    {
+        if (macroWindow?.IsVisible == true) { macroWindow.Activate(); return Task.CompletedTask; }
+        macroWindow = new MacroWindow(Path.Combine(root, "macros"), security, () =>
+            tabs.SelectedItem is TabItem tab && pages.TryGetValue(tab, out var pane) ? pane as SshPane : null);
+        macroWindow.Closed += (_, _) => macroWindow = null;
+        macroWindow.Show(this);
+        return Task.CompletedTask;
     }
     private async Task OpenTerminalSettings()
     {

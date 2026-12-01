@@ -32,6 +32,7 @@
     <Compile Include="../../src/Gdterm.Tests/Security/SshKeyFixtures.cs;../../src/Gdterm.Tests/Security/SshKeyAuthenticationTests.cs" />
     <Compile Include="../../src/Gdterm.Tests/Tools/NetworkDiagnosticsExecutionTests.cs;../../src/Gdterm.Tests/Tools/NetworkDiagnosticsToolTests.cs" />
     <Compile Include="../../src/Gdterm.UI/Platform/WindowsRdpCredentialStore.cs" />
+    <Compile Include="../../src/Gdterm.Tests/Terminal/MacroRecorderTests.cs" />
     <Compile Include="Program.cs" />
     <Compile Include="SshRoundtrip.cs" />
     <Compile Include="ToolSessionIntegration.cs" />

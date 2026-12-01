@@ -1687,6 +1687,7 @@ public async void Connect()
         /// </summary>
         public bool DisconnectSession()
         {
+            _macroRecorder?.Dispose(); _macroRecorder = null;
             var session = _session;
             if (session == null) return false;
             DiagLog.Try("TerminalControl.DisconnectSession", () =>
@@ -1807,6 +1808,7 @@ public async void Connect()
         /// <summary>开始宏录制：旁录本标签页后续全部发送动作，正常发送不受影响。</summary>
         public void StartMacroRecording()
         {
+            if (_disposed || _session?.IsConnected != true) throw new InvalidOperationException(L10n.T("当前终端未连接。"));
             if (_macroRecorder == null) _macroRecorder = new MacroRecorder();
             _macroRecorder.StartRecording();
         }
@@ -1816,7 +1818,9 @@ public async void Connect()
         {
             if (_macroRecorder == null || !_macroRecorder.IsRecording) return null;
             _macroRecorder.StopRecording();
-            return _macroRecorder;
+            var completed = _macroRecorder;
+            _macroRecorder = null;
+            return completed;
         }
 
         /// <summary>确保补全器已按当前 store 构建（懒初始化）。</summary>
@@ -2022,6 +2026,7 @@ public async void Connect()
         public void ClearCachedCredentials()
         {
             Credentials = null;
+            _macroRecorder?.Dispose(); _macroRecorder = null;
         }
 
         protected override void Dispose(bool disposing)
@@ -2031,6 +2036,7 @@ public async void Connect()
                 _disposed = true;
                 if (disposing)
                 {
+                    _macroRecorder?.Dispose(); _macroRecorder = null;
                     try { _pasteCancellation?.Cancel(); } catch { }
                     RestoreMousePointer();
                     Credentials = null;

@@ -772,7 +772,7 @@ def main():
         raise RuntimeError("DISPLAY is required; run under xvfb-run")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--evidence-dir", type=pathlib.Path, default=ROOT / "cross-platform-smoke-evidence")
-    parser.add_argument("--suite", choices=("all", "secure", "workflows", "routes", "recovery", "local", "devices", "locks", "password", "otp"), default="all")
+    parser.add_argument("--suite", choices=("all", "secure", "workflows", "routes", "recovery", "local", "devices", "locks", "password", "otp", "macros"), default="all")
     options = parser.parse_args()
     evidence = options.evidence_dir.resolve()
     evidence.mkdir(parents=True, exist_ok=True)
@@ -826,6 +826,8 @@ def main():
                 otp_result = otp.check(sys.modules[__name__], evidence, home) if options.suite in ("all", "otp") else None
                 import password
                 password_result = password.check(sys.modules[__name__], evidence, home) if options.suite in ("all", "password") else None
+                import macros
+                macro_result = macros.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "macros") else None
             except Exception:
                 server_log.flush()
                 diagnostic = fixture[4].read_text(errors="replace") if fixture[4].exists() else ""
@@ -844,7 +846,7 @@ def main():
             result = {"passed": True, "suite": options.suite, "build_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                       "build_artifacts_sha256": {name: hashlib.sha256((dll.parent / name).read_bytes()).hexdigest()
                                                  for name in ("Gdterm.Desktop.dll", "Gdterm.Shared.dll", "Gdterm.Platform.dll")},
-                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "route_transfer": route_result, "proxy_authentication": proxy_result, "legacy_recovery": recovery_result, "local_pty": local_result, "device_terminals": devices_result, "picker_lock": lock_result, "password_change": password_result, "otp_management": otp_result, "data_root_isolated": True,
+                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "route_transfer": route_result, "proxy_authentication": proxy_result, "legacy_recovery": recovery_result, "local_pty": local_result, "device_terminals": devices_result, "picker_lock": lock_result, "password_change": password_result, "otp_management": otp_result, "macro_workspace": macro_result, "data_root_isolated": True,
                       "operating_system_ui_input": "X11 keyboard events through libxdo"}
             (evidence / "result.json").write_text(json.dumps(result, indent=2) + "\n")
             print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)

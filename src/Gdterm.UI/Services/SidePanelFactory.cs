@@ -116,7 +116,7 @@ namespace Gdterm.UI.Services
         public Control CreateMacroPanel()
         {
             var dir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data", "macros");
-            return new MacroPanel(dir, () => _tabs != null ? _tabs.GetActiveTerminalControl() : null);
+            return new MacroPanel(dir, () => _tabs != null ? _tabs.GetActiveTerminalControl() : null, _securityManager);
         }
 
         public Control CreateBatchPanel()

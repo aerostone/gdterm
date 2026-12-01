@@ -20,6 +20,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private readonly ITerminalSession session;
     private readonly Func<string, InputSource, Task<bool>> confirm;
     private readonly Action<string> status, recordCommand;
+    private readonly Action<string> recordInput;
     private readonly StringBuilder line = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly MouseWheelDeltaAccumulator wheel = new();
@@ -32,9 +33,11 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     public event Action FindRequested;
 
     public TerminalView(ITerminalSession session, Func<string, InputSource, Task<bool>> confirm,
-        Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines), profile)
+        Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null,
+        Action<string> recordInput = null) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines), profile)
     {
         this.session = session; this.confirm = confirm; this.status = status; this.recordCommand = recordCommand;
+        this.recordInput = recordInput;
         this.profile = profile;
         this.canInteract = canInteract ?? (() => true);
         ime = new TerminalImeClient(this);
@@ -42,7 +45,11 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         Engine.TerminalName = profile.TerminalType;
         Engine.SetCursorProfile(profile.CursorStyle, profile.CursorBlink);
         Focusable = true;
-        Engine.SendToHost += (_, bytes) => { if (!disposed && this.canInteract() && session.IsConnected) session.SendBytes(bytes); };
+        Engine.SendToHost += (_, bytes) => {
+            if (disposed || !this.canInteract() || !session.IsConnected) return;
+            try { session.SendBytes(bytes); RecordSent(Encoding.UTF8.GetString(bytes)); }
+            catch (Exception ex) { status(ex.Message); }
+        };
         session.OutputReceived += Output;
         timer.Tick += (_, _) => { if (!disposed) { ime.UpdateCursor(); InvalidateVisual(); } };
         AttachedToVisualTree += (_, _) => { if (!disposed) timer.Start(); };
@@ -102,8 +109,13 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private bool Send(string text)
     {
         if (!Available) return false;
-        try { session.SendInput(text); return true; }
+        try { session.SendInput(text); RecordSent(text); return true; }
         catch (Exception ex) { status(ex.Message); return false; }
+    }
+    private void RecordSent(string text)
+    {
+        try { recordInput?.Invoke(text); }
+        catch (Exception ex) { status(L10n.T("宏输入记录失败：") + ex.Message); }
     }
     private async Task<bool> Inspect(string text, InputSource source)
     {
