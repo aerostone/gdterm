@@ -18,7 +18,7 @@ related_architecture: [ARCHITECTURE]
 
 1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
 2. **shared-application-boundaries**：共享凭据/锁定/登录脚本流程，工具执行与面板分离，Windows 凭据/输入适配隔离。本切片已完成，本地编译/共享契约/原生 SSH 回归通过。
-3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读已通过 Windows CI；现代终端设置、脚本编辑、六工具与缓冲界面已通过完整原生回归及远端 CI。高级连接/完整传输表单和旧库恢复已通过本机回归与 e430f16 的全部五个 CI 任务；宏工作区已接入并正在验收，日志等工作区仍需迁移。
+3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读已通过 Windows CI；现代终端设置、脚本编辑、六工具与缓冲界面已通过完整原生回归及远端 CI。高级连接/完整传输表单和旧库恢复已通过本机回归与 e430f16 的全部五个 CI 任务；宏工作区通过daab353全部五项GitHub CI与AppVeyor验收，日志等工作区仍需迁移。
 4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。本地 PTY 已通过 dc50267 的三平台真实PTY和全部五项CI；RDP 和发布系统集成尚未完成。
 5. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
 
@@ -56,3 +56,5 @@ related_architecture: [ARCHITECTURE]
 2026-12-01：Telnet/串口设备批次已接入同源传输、完整串口持久化和现代新建/编辑/会话入口；真实 TCP/Unix PTY 和原生输入通过，补充表单保存、锁定与重开验证中。对应提交 CI 尚待验证，设备批次保持 in-progress；物理串口、RDP 和剩余工作区不在本次完成声明内。
 
 2026-12-01：OTP与设备终端两切片通过b3798ac的全部五项GitHub CI和AppVeyor 55199193；独立完整原生all、两运行时各1203断言和实际Windows矩阵/像素门通过。shared-otp与desktop-device-terminals标记done；desktop-workspace、platform-adapters及release-parity不提前完成，物理串口/Win7及其他真机保留。
+
+2026-12-01：宏工作区通过daab353的GitHub 46619983172与AppVeyor 55200089，两运行时各1254断言、完整原生all、Windows像素/矩阵及三平台发布通过。desktop-macro-workspace标done；日志/输出录制、RDP、系统集成与目标真机验收仍待后续。

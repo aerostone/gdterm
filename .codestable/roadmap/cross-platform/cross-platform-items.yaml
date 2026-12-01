@@ -64,6 +64,6 @@ items:
   - slug: desktop-macro-workspace
     description: 同源终端输入宏、文件管理和安全回放
     depends_on: [desktop-session-workflows]
-    status: in-progress
+    status: done
     feature: 2026-12-01-desktop-macro-workspace
     minimal_loop: false

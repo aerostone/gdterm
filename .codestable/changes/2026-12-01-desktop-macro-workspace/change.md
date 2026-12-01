@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-01-desktop-macro-workspace
-status: in-progress
+status: accepted
 mode: standard
 summary: 将终端宏录制、文件管理和安全回放接入现代工作区并共用业务流程
 tags: [desktop, workspace, macro, security, cross-platform]
@@ -165,7 +165,7 @@ sequenceDiagram
 - [x] S2：现代终端输入捕获与会话级录制/锁定/断连生命周期。
 - [x] S3：现代宏文件列表与录制、保存、导入、导出、删除、回放完整界面。
 - [x] S4：经典端使用相同回放工作流，锁定清理和读取兼容。
-- [ ] S5：真实界面与 SSH 往返、两目标断言、经典编译、发布门和 CI。
+- [x] S5：真实界面与 SSH 往返、两目标断言、经典编译、发布门和 CI。
 
 ## 执行证据
 
@@ -178,3 +178,35 @@ sequenceDiagram
 - Linux X11 原生宏专项 `--suite macros --evidence-dir /tmp/gdterm-macros-native-08` 退出 0：真实键盘/控制键/箭头/剪贴板、保存重开/远端回放、导入导出/覆盖取消及确认、坏文件拒绝、删除取消/确认、危险确认拒绝零发送、两标签录制源与回放目标固定、取消/锁定/自然断线阻止后续输入、锁定丢弃未保存录制。结果 `/tmp/gdterm-macros-native-08/result.json`；截图审查 760×560 与 520×420，按钮自动换行、名称可编辑、警告及状态可见。
 - 原生验证发现并修复：空 ListBox 不可获得焦点导致快捷键无响应；断线宿主抢占敏感子窗口焦点；导入后原 v1 duration 丢尾部时长。测试夹具修正 shell 的 Ctrl+U 光标语义、粘贴异步完成等待及远端文件写入完成后再比较，未放宽产品安全断言。
 - 发布首次遇 NuGet 直连 restore 挂起/子节点退出；改用已配置镜像后发布退出 0，55 组件/147 文件的许可及对应源码打包核验通过。日志 `/tmp/gdterm-macro-publish3.log`。完整原生 all 与本轮远端 CI 待补。
+
+- 完整原生回归：`xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suite all --evidence-dir /tmp/gdterm-macro-all3` 最终退出 0，renderer、连接/SSH、脚本、凭据/SFTP、路由/传输、恢复、本地PTY、设备、锁定、密码、OTP与宏工作区均通过；结果同步 `native-validation.json`。回归同时修正连接失败返回表单的焦点恢复，后台自然断线不再抢宏窗口焦点。
+- 独立工作树 `/tmp/gdterm-macro-accept-daab353` 在提交 daab353 上重新构建现代桌面并运行宏专项：构建退出 0（仅4条既有警告），51 pass/0 fail；日志 `/tmp/gdterm-macro-independent.log`。
+- 已推送 daab353；GitHub 46619983172 与 AppVeyor 55200089 正在验证，不以较早批次CI代替本次结果。
+
+
+## 验收结果
+
+- accepted：本次宏切片的接口、行为、原生界面、安全边界、文件互通和分层契约通过。提交 `daab353` 的 GitHub Actions `46619983172` 全部5项 success；AppVeyor `55200089`（0.1.626）success，未使用旧批次结果代替。
+- 远端证据：三平台 net8/net10 契约、真实 PTY 和自包含发布通过；Windows 权威 MSBuild、单测、UI冒烟、L3像素与DPI/字号/主题矩阵、静态门通过；Linux原生完整all（含macro_workspace）及多跳SSH/SFTP/端口转发/多会话/ZMODEM通过。详见 `ci-validation.json`，本地最终完整原生证据 `native-validation.json`。
+- 本地证据：两运行时各1254断言；经典14工程独立编译；实际自包含linux-x64发布与55组件/147许可文件及对应源码核验；独立daab353工作树构建和51条宏专项退出0。
+- 架构与路线图回写：记录同源宏模型、快照安全编排、宿主生命周期；只将desktop-macro-workspace标done，desktop-workspace与platform-adapters继续in-progress，release-parity继续planned。
+- 命中项：跨宿主业务、远端输入安全、持久化和异步生命周期，属于非平凡变更。
+- 留痕位置：本Change Package及`.codestable/architecture/ARCHITECTURE.md`的“同源终端宏与宿主生命周期”；固定同一快照预检和执行的可复用约束。
+- 纯机械，无留痕：不适用，已记录必要的架构与验证事实。
+
+## 遗留事项
+
+- 无本宏切片阻断项。宏保持v1明文格式，录制前显式提示；此处不宣称加密或可撤销已发送命令。
+- 后续迁移：终端输出录制/日志工作区、RDP和系统发布集成。现代Telnet/串口宏入口不在本批范围。
+- 仍未执行Win7 VM、Windows真实桌面长期使用、Linux Wayland、macOS硬件及物理串口验收；CI矩阵与Linux X11不替代这些目标真机验证。
+
+- 已下载并复核本提交远端产物：`ssh-jump-evidence` 的原生 `result.json` 为 suite=all、passed=true，12项宏行为断言为true且退出0（同步`ci-native-validation.json`）；`ci-evidence` 的Windows单测、ui-tree、像素及矩阵报告成功。保留远端构建摘要，区分本地及CI证据。
+
+
+| 场景 | 结果 | 直接证据 |
+| --- | --- | --- |
+| scenario-01 现代宏全流程 | pass | ci-native-validation.json 的 macro_workspace；本机与远端真实文件选择器及SSH副作用 |
+| scenario-02 同源安全与中止 | pass | 两运行时1254断言、Windows1778/0；原生拒绝/切签/取消/锁定/断线 |
+| scenario-03 v1严格读取及往返 | pass | 51条宏专项、坏文件拒绝/保留旧录制、原生导入导出/覆盖、控制序列与时长往返 |
+
+Windows产物复核数：单测1778通过/0失败；ui-tree全过；像素128张全过；UI矩阵6格×78页全过，DPI/字号轴各156/156点生效，主题轴各78/78页生效。这些结论限本次CI镜像，不替代Win7或macOS硬件验收。
