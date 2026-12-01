@@ -88,17 +88,22 @@ namespace Gdterm.Tests.ApplicationServices
                 using (var release = new ManualResetEventSlim())
                 {
                     var change = new MasterPasswordChange(root, security, vault) { Checkpoint = stage => {
-                        if (stage == "vault") { entered.Set(); if (!release.Wait(10000)) throw new TimeoutException(); }
+                        if (stage == "vault") { entered.Set(); if (!release.Wait(60000)) throw new TimeoutException(); }
                     } };
                     Task pending = change.ChangeAsync(Old, New);
                     try
                     {
-                        if (!entered.Wait(10000)) throw new TimeoutException("Password change did not enter its transaction.");
+                        if (!entered.Wait(60000)) throw new TimeoutException("Password change did not enter its transaction.");
                         Reject(() => change.ChangeAsync(Old, New).GetAwaiter().GetResult(), "concurrent password changes rejected");
                         Assert.True(!security.Unlock(Old), "unlock cannot replace a transaction in progress");
                     }
-                    finally { release.Set(); }
-                    pending.GetAwaiter().GetResult();
+                    finally
+                    {
+                        release.Set();
+                        // Join even when the entry wait or an assertion fails. The
+                        // task owns the transaction lock until rollback completes.
+                        pending.GetAwaiter().GetResult();
+                    }
                 }
             });
 #if NETCOREAPP

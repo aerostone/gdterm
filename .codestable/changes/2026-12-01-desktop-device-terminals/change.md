@@ -81,3 +81,5 @@ Astrolabe find_refs已调用，当前无C# LSP且词法漏调用；按项目约�
 - 1d0dd4d 的原生/路由/SSH/SFTP/转发/多会话通过；ZMODEM 外层 60 秒失败，日志显示耗时仍在主密码契约而非传输，尚未启动 sz。tools/zmodem-smoke/Program 将完整共享契约收至显式 `--contracts` 分支，普通 sz/CRC16 和三跳传输按原协议检查直接运行；各 OS 原有独立契约步骤保持完整，传输 watchdog 不放宽。AppVeyor 已完成 vault/secrets/config/committed 四个真实中断点退出与恢复，继续跑其余检查。
 
 - Windows 矩阵实际 6 格 × 78 页 = 468 dumps 全部布局断言通过，失败原因是新加 notification-center-empty 未同步登记 `tools/ui-matrix-ratchet.txt`；已补登记，保留棘轮规则。ZMODEM 本地 `GDT_FRAMEWORK=net10.0 GDT_SZ=/tmp/gdterm-lrzsz/root/usr/bin/sz python3 tools/zmodem-smoke/run.py` 退出 0，CRC16/32、三层交互 SSH、免安装 Python、目录、命令输出、取消、断线与续传全部通过；显式共享契约仍 1203 断言退出 0。AppVeyor 55199088 / 0.1.623 全部通过。
+
+- ea53cb8 AppVeyor 55199164 的原始异常终于可见：`Password change did not enter its transaction.`，来自并发用例 `entered.Wait(10000)`，不是中断子进程。原 finally 仅释放检查点，等待 pending 写在 finally 外，入口超时时跳过等待，后台事务仍持锁而目录清理失败；前述子进程修复未覆盖此路径。将 pending 等待放入 finally，保证失败也等事务回滚结束后再 Dispose 事件/清理目录；进入和释放检查点均保持有界 60 秒，兼容 AppVeyor 较慢的真实 KDBX 重加密。产品事务不变，原始超时仍判失败。
