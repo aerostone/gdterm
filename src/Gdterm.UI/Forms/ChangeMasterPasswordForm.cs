@@ -72,7 +72,8 @@ namespace Gdterm.UI.Forms
             int clientW = DpiScale.V(this, 500);
             int pad = DpiScale.V(this, 20);
             int labelX = pad;
-            int boxX = DpiScale.V(this, 120);
+            int boxX = labelX + FormFontPolicy.LabelColumn(this, 100,
+                L10n.T("当前密码"), L10n.T("新密码"), L10n.T("确认新密码"));
             int boxWidth = clientW - boxX - pad;
             int fieldH = FormFontPolicy.FieldHeight(this);
             int rowH = fieldH + DpiScale.V(this, 8);

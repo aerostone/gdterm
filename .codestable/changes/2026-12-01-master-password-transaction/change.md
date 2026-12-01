@@ -76,6 +76,9 @@ contract:
 - 经典14工程独立编译退出0：`/tmp/gdterm-password-ai-classic.log`。现代产品和DesktopContracts构建退出0：`/tmp/gdterm-password-ai-desktop-build.log`。经典异步窗体生命周期测试必须继续由Windows CI执行，未以Linux编译替代。
 - i18n、层边界及9个禁止依赖夹具、编码、危险命令门、14工程源码清单、功能映射、UI规范、14项分发许可、diff检查与impl合规检查均退出0。完整原生all及本提交CI继续验收。
 - 最终完整回归首轮`/tmp/gdterm-password-ai-all2.log`退出1，保留`secure-workspace-failure.png`：SFTP远端重命名已经完成，但紧接着的新建目录快捷键没打开窗口。源码Run在重命名后仍等待Refresh并保持busy，远端文件存在不能作为界面就绪证据；X11模态关闭也可能先于焦点恢复。测试改为重新聚焦并有界重试只打开输入框的快捷键，15秒仍不能打开则失败，不重试任何文件写入或放宽功能断言。
+- `bb05fff`对应的最终完整原生回归`/tmp/gdterm-password-ai-all3/result.json`、进程退出0，已核对result内产品/共享/平台三个程序集SHA256与实际构建一致。SSH、两跳、SFTP与新建目录、完整传输、旧库恢复、工具/脚本、本地PTY、选择器锁定及密码专项全部通过。仓内留`native-ui-result.json`；人工查看password-fields/password-weak截图，三密码框与显示密码、长错误折行及底部按钮均可见且无重叠。
+- 已推送`bb05fff`，CI run `46546028837`继续监控；本地通过不代替经典Windows窗口及三平台验证。
+- `bb05fff`的三OS现代矩阵和ssh-jump任务全部success。经典verify的构建、单元、互读、界面操作与控件树均success；像素门仅change-masterpwd一页因挂载输入框及错误区变高而变化。矩阵另确认14pt/100%下两个标签与输入框重叠：原固定boxX=120未给大字号标签留空间，改用既有FormFontPolicy.LabelColumn实测列宽。未放宽任何门禁阈值，下一提交重跑Windows矩阵；像素基线只更新人工核对的该页。
 
 ## 遗留事项
 

@@ -164,16 +164,17 @@
   "whiteShare": 0.0029
  },
  "change-masterpwd": {
-  "blackShare": 0.9623,
+  "blackShare": 0.9488,
   "dominant": {
-   "#001010": 0.952,
-   "#101010": 0.009,
-   "#1060D0": 0.009
+   "#001010": 0.849,
+   "#101010": 0.1,
+   "#1060D0": 0.012,
+   "#202020": 0.015
   },
-  "h": 507,
-  "meanLum": 0.0802,
+  "h": 583,
+  "meanLum": 0.0821,
   "w": 516,
-  "whiteShare": 0.0049
+  "whiteShare": 0.0043
  },
  "command-history": {
   "blackShare": 0.9398,
