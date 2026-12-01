@@ -77,3 +77,7 @@ Astrolabe find_refs已调用，当前无C# LSP且词法漏调用；按项目约�
 - AppVeyor a5f997a / 55198984 单测失败，不能标绿：主密码真实中断子进程超过 30 秒时调用 Kill 后未 WaitForExit，Windows 异步退出仍持有 `.master-password-change.lock`，finally 清理目录异常掩盖超时原因。将正常等待改为有界 60 秒，终止后再有界等待 10 秒回收，并在错误中记录中断阶段；保持测试失败真实可见，不捕获后当通过。仅修测试进程生命周期，主密码产品事务不变。GitHub 同提交已通过对应单测，继续等待通知像素结果后推送此修复。
 
 - 832ab3a 仍未通过：Linux routes 截图显示第二个目标 `[127.0.0.1]:port` 的主机确认框已出现，`wait_gone` 按相同标题将下一跳误认为上一窗口仍未关闭。新增可选窗口 ID 匹配，连续主机确认仅等待当前窗口关闭，不改变产品主机密钥校验。AppVeyor 55199032 的锁占用清理异常仍然存在，说明前次终止回收修复不足以确认根因；增加中断阶段/子进程退出/恢复日志，临时目录清理最多重试 5 秒，原始测试异常始终保留。产品失败不会因清理容错变成通过。继续用真实 routes 和新 CI 验证，不提前验收。
+
+- 1d0dd4d 的原生/路由/SSH/SFTP/转发/多会话通过；ZMODEM 外层 60 秒失败，日志显示耗时仍在主密码契约而非传输，尚未启动 sz。tools/zmodem-smoke/Program 将完整共享契约收至显式 `--contracts` 分支，普通 sz/CRC16 和三跳传输按原协议检查直接运行；各 OS 原有独立契约步骤保持完整，传输 watchdog 不放宽。AppVeyor 已完成 vault/secrets/config/committed 四个真实中断点退出与恢复，继续跑其余检查。
+
+- Windows 矩阵实际 6 格 × 78 页 = 468 dumps 全部布局断言通过，失败原因是新加 notification-center-empty 未同步登记 `tools/ui-matrix-ratchet.txt`；已补登记，保留棘轮规则。ZMODEM 本地 `GDT_FRAMEWORK=net10.0 GDT_SZ=/tmp/gdterm-lrzsz/root/usr/bin/sz python3 tools/zmodem-smoke/run.py` 退出 0，CRC16/32、三层交互 SSH、免安装 Python、目录、命令输出、取消、断线与续传全部通过；显式共享契约仍 1203 断言退出 0。AppVeyor 55199088 / 0.1.623 全部通过。

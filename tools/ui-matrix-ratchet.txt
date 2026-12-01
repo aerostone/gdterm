@@ -13,6 +13,7 @@ command-template
 highlight-rule
 transfer-center
 notification-center
+notification-center-empty
 multi-channel
 batch-command
 health-monitor

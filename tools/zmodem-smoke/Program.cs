@@ -9,16 +9,8 @@ using Gdterm.Terminal.Transfer;
 
 internal static class Program
 {
-    private static async Task<int> Main(string[] args)
+    private static int RunContracts()
     {
-        if (Gdterm.Tests.Tools.NetworkDiagnosticsExecutionTests.RunFixture(args)) return 0;
-        if (Gdterm.Tests.ApplicationServices.MasterPasswordChangeTests.RunFixture(args)) return 0;
-        if (Gdterm.Tests.ApplicationServices.ProxyPasswordTests.RunFixture(args)) return 0;
-        if (Gdterm.Tests.Security.OtpTests.RunFixture(args)) return 0;
-        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
-        if (args.Length > 0 && args[0] == "--vault-interop") return Gdterm.Tests.ApplicationServices.VaultInteropFixture.Run(args);
-        if (args.Length > 0 && args[0] == "--tools-integration") return ToolSessionIntegration.Run(args);
-        if (args[0] == "ssh") return SshRoundtrip.Run(args);
         Gdterm.Tests.Security.OtpTests.Run();
         Gdterm.Tests.Security.SshKeyAuthenticationTests.Run();
         Gdterm.Tests.ApplicationServices.VaultPersistenceTests.Run();
@@ -53,7 +45,23 @@ internal static class Program
         Gdterm.Tests.Security.HostKeyVerificationTests.Run();
         if (Gdterm.Tests.Assert.Failures != 0) return 1;
         Console.WriteLine("PASS shared terminal assertions: " + Gdterm.Tests.Assert.Passes);
-        if (args[0] == "--contracts") return 0;
+        return 0;
+    }
+
+    private static async Task<int> Main(string[] args)
+    {
+        if (Gdterm.Tests.Tools.NetworkDiagnosticsExecutionTests.RunFixture(args)) return 0;
+        if (Gdterm.Tests.ApplicationServices.MasterPasswordChangeTests.RunFixture(args)) return 0;
+        if (Gdterm.Tests.ApplicationServices.ProxyPasswordTests.RunFixture(args)) return 0;
+        if (Gdterm.Tests.Security.OtpTests.RunFixture(args)) return 0;
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        if (args.Length > 0 && args[0] == "--vault-interop") return Gdterm.Tests.ApplicationServices.VaultInteropFixture.Run(args);
+        if (args.Length > 0 && args[0] == "--tools-integration") return ToolSessionIntegration.Run(args);
+        if (args.Length == 0) return 2;
+        if (args[0] == "ssh") return SshRoundtrip.Run(args);
+        // Shared contracts have their own CI steps. Transfer invocations must
+        // reach the actual sender within the transport watchdog's time budget.
+        if (args[0] == "--contracts") return RunContracts();
         string root = Path.Combine(Path.GetTempPath(), "gdterm-sz-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
