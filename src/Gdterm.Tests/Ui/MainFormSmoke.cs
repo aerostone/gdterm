@@ -118,18 +118,6 @@ namespace Gdterm.Tests.Ui
                     check(tabs.GetHitRegions().Count >= 1,
                         "hitregions>0 after open-tab (label close target must exist)");
 
-                    var terminal = tabs.GetActiveTerminalControl();
-                    var recordingDir = Path.Combine(tmp, "recordings");
-                    Directory.CreateDirectory(recordingDir);
-                    var recording = new SessionRecordingCoordinator(
-                        f, () => terminal, () => tabs, null, () => recordingDir);
-                    recording.ToggleRecording();
-                    var recordingPath = terminal != null ? terminal.SessionRecordingPath : null;
-                    check(terminal != null && terminal.IsSessionRecording && !string.IsNullOrEmpty(recordingPath),
-                        "session-recording-started");
-                    recording.ToggleRecording();
-                    check(terminal != null && !terminal.IsSessionRecording && !string.IsNullOrEmpty(recordingPath)
-                        && File.Exists(recordingPath), "session-recording-stopped-and-saved");
                 }
                 check(FindByType(f, "BottomBarPanel") != null, "bottombar-found");
                 // v2 单栏：StatusBarControl 已合并进 BottomBarPanel（独立状态条不存在），状态项由底栏承载
@@ -196,6 +184,7 @@ namespace Gdterm.Tests.Ui
                 }
             }
 
+            CheckRecordingWorkflow(tmp, outDir, check);
             try { Directory.Delete(tmp, true); } catch { }
             try { securityManager.Dispose(); } catch { }
             try { auditLogger.Dispose(); } catch { }
@@ -206,6 +195,54 @@ namespace Gdterm.Tests.Ui
             try { commandHistoryStore.Dispose(); } catch { }
             try { dangerousCmdDetector.Dispose(); } catch { }
             try { aiService.Dispose(); } catch { }
+        }
+
+        private static void CheckRecordingWorkflow(string tmp, string outDir, Action<bool, string> check)
+        {
+            // MainForm above deliberately stays locked and its local shell is only a layout fixture.
+            // Exercise capture separately with a connected session. Native MessageBox requires
+            // user interaction; inject only its decision, retaining both access checks.
+            string directory = Path.Combine(tmp, "recordings");
+            Directory.CreateDirectory(directory);
+            var session = new Gdterm.Tests.Terminal.MultiSessionFake();
+            using (var owner = new Form { ClientSize = new System.Drawing.Size(800, 480) })
+            using (var terminal = new Gdterm.UI.Controls.TerminalControl(session))
+            {
+                terminal.Dock = DockStyle.Fill;
+                owner.Controls.Add(terminal); owner.Show(); Application.DoEvents();
+                bool unlocked = false;
+                var coordinator = new SessionRecordingCoordinator(owner, () => terminal, null, null,
+                    () => directory, () => unlocked);
+                int consentCalls = 0;
+                bool accept = false;
+                coordinator.ConfirmRecordingForTest = () => { consentCalls++; return accept; };
+                coordinator.ToggleRecording();
+                check(!terminal.IsSessionRecording && Directory.GetFiles(directory).Length == 0 && consentCalls == 0,
+                    "session-recording-locked-does-not-start");
+                unlocked = true; session.Connected = false;
+                coordinator.ToggleRecording();
+                check(!terminal.IsSessionRecording && consentCalls == 0, "session-recording-disconnected-does-not-start");
+                session.Connected = true;
+                coordinator.ToggleRecording();
+                check(!terminal.IsSessionRecording && Directory.GetFiles(directory).Length == 0 && consentCalls == 1,
+                    "session-recording-cancel-does-not-write");
+                accept = true; coordinator.ToggleRecording();
+                string path = terminal.SessionRecordingPath;
+                check(terminal.IsSessionRecording && !string.IsNullOrEmpty(path), "session-recording-started");
+                session.Emit("\x1b[32mrecorded 中文\x1b[0m\r\n");
+                coordinator.ToggleRecording();
+                check(!terminal.IsSessionRecording && File.Exists(path), "session-recording-stopped-and-saved");
+                var saved = Gdterm.Core.Recording.SessionRecording.Load(path);
+                check(saved.Frames.Count == 1 && System.Text.Encoding.UTF8.GetString(saved.Frames[0].Data).Contains("recorded 中文"),
+                    "session-recording-reopens-actual-output");
+                // Consent is modal: lock changes while it is open must be rechecked before writing.
+                coordinator.ConfirmRecordingForTest = () => { unlocked = false; return true; };
+                coordinator.ToggleRecording();
+                check(!terminal.IsSessionRecording && Directory.GetFiles(directory).Length == 1,
+                    "session-recording-lock-during-consent-does-not-start");
+                File.WriteAllText(Path.Combine(outDir, "recording-workflow.json"),
+                    "{\"passed\":true,\"consentDecisionInjected\":true,\"cases\":7}");
+            }
         }
 
         private static int CountControls(Control root)

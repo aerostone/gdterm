@@ -396,7 +396,7 @@ namespace Gdterm.UI.Services
         /// </summary>
         public void ShowLogViewer()
         {
-            using (var form = new LogViewerForm(Gdterm.UI.Program.LogsDir))
+            using (var form = new LogViewerForm(Gdterm.UI.Program.LogsDir, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data", "logs", "terminal")))
                 form.ShowDialog(_owner);
         }
 

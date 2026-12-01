@@ -156,6 +156,24 @@ namespace Gdterm.Tests.Ui
                 new byte[] { 0x47, 0x44, 0x00, 0x0a, 0xff, 0x7f, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x4b });
             Show("log-viewer", () => (Form)new LogViewerForm(logDir), outDir, log, check);
 
+            string terminalLogs = Path.Combine(tmp, "data", "logs", "terminal");
+            Directory.CreateDirectory(terminalLogs);
+            string currentLog = Path.Combine(terminalLogs, "current-terminal.log");
+            File.WriteAllText(currentLog, "shared terminal output\n");
+            using (var viewer = new LogViewerForm(logDir, terminalLogs))
+            {
+                viewer.Show(); Application.DoEvents();
+                var rows = GetField<ListView>(viewer, "_list");
+                bool currentFound = false, legacyFound = false;
+                foreach (ListViewItem row in rows.Items)
+                {
+                    if ((row.Tag as string) == currentLog) currentFound = true;
+                    if ((row.Tag as string) == Path.Combine(logDir, "terminal", "smoke_host_20260101_000000.log")) legacyFound = true;
+                }
+                check(currentFound && legacyFound, "log-viewer-includes-current-and-legacy-terminal-roots");
+                viewer.Close();
+            }
+
             // 会话录制中心（P1-2）：灌一段真录制再开，锁"列表有行 + 回放引擎真的把字节画出来了"。
             // 只断言"窗开了"是骗自己——回放链（读文件→建渲染器→喂帧）断了照样是空白舞台。
             string recDir = Path.Combine(tmp, "recordings");

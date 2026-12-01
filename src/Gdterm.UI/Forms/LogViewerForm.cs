@@ -37,6 +37,7 @@ namespace Gdterm.UI.Forms
         private const int HexPageBytes = 4096;
 
         private readonly string _logsDir;
+        private readonly string _terminalLogsDir;
         private readonly ListView _list;
         private ListShell _shell;
         private EmptyStateView _empty;
@@ -58,8 +59,9 @@ namespace Gdterm.UI.Forms
         private long _hexOffset;
         private DateTime _currentMtime = DateTime.MinValue;
 
-        public LogViewerForm(string logsDir = null)
+        public LogViewerForm(string logsDir = null, string terminalLogsDir = null)
         {
+            _terminalLogsDir = terminalLogsDir;
             _logsDir = string.IsNullOrEmpty(logsDir) ? Gdterm.UI.Program.LogsDir : logsDir;
 
             Text = L10n.T("日志查看器");
@@ -336,6 +338,10 @@ namespace Gdterm.UI.Forms
                 // 深递归一旦有人把大目录塞进来会卡住 UI 线程
                 var files = new List<FileInfo>();
                 CollectFiles(new DirectoryInfo(_logsDir), 0, files);
+                if (!string.IsNullOrEmpty(_terminalLogsDir) && Directory.Exists(_terminalLogsDir))
+                    CollectFiles(new DirectoryInfo(_terminalLogsDir), 0, files);
+                var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                files.RemoveAll(file => !seen.Add(file.FullName));
 
                 files.Sort((a, b) => b.LastWriteTimeUtc.CompareTo(a.LastWriteTimeUtc));
                 foreach (var f in files)
@@ -418,7 +424,7 @@ namespace Gdterm.UI.Forms
                 }
             }
             catch (Exception ex) { DiagLog.Swallowed("LogViewerForm.RelativePath", ex); }
-            return f.Name;
+            return "terminal/" + f.Name;
         }
 
         private static string FormatSize(long bytes)

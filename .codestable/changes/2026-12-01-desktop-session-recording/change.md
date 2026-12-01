@@ -8,7 +8,7 @@ summary: 两个桌面宿主共用会话录制、文本日志和本地输出回�
 tags: [desktop, recording, logging, cross-platform]
 risk: {level: high, reasons: [cross_module, persistence, sensitive_output, lifecycle]}
 contract:
-  include: [src/Gdterm.Core/Recording/**, src/Gdterm.Core/Gdterm.Core.csproj, src/Gdterm.Core/L10n/L10n.cs, src/Gdterm.Terminal/TerminalAutoLogger.cs, src/Gdterm.Terminal/TerminalCapture.cs, src/Gdterm.Terminal/Gdterm.Terminal.csproj, src/Gdterm.UI/Controls/TerminalControl*, src/Gdterm.UI/Services/SessionRecordingCoordinator.cs, src/Gdterm.UI/Forms/SessionRecordingsForm.cs, src/Gdterm.UI/Forms/MainForm.cs, src/Gdterm.Tests/**, desktop/Gdterm.Shared/Gdterm.Shared.csproj, desktop/Gdterm.Desktop/TerminalView.cs, desktop/Gdterm.Desktop/TerminalCanvas.cs, desktop/Gdterm.Desktop/Workspace/**, tools/zmodem-smoke/**, tools/cross-platform-smoke/**, tools/check-layer-boundaries.py, docs/CROSS-PLATFORM.md, .codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-01-desktop-session-recording/**]
+  include: [src/Gdterm.Core/Recording/**, src/Gdterm.Core/Gdterm.Core.csproj, src/Gdterm.Core/L10n/L10n.cs, src/Gdterm.Terminal/TerminalAutoLogger.cs, src/Gdterm.Terminal/TerminalCapture.cs, src/Gdterm.Terminal/Gdterm.Terminal.csproj, src/Gdterm.UI/Controls/TerminalControl*, src/Gdterm.UI/Services/SessionRecordingCoordinator.cs, src/Gdterm.UI/Forms/SessionRecordingsForm.cs, src/Gdterm.UI/Forms/MainForm.cs, src/Gdterm.UI/Forms/LogViewerForm.cs, src/Gdterm.UI/Services/ToolsDialogsLauncher.cs, src/Gdterm.Tests/**, desktop/Gdterm.Shared/Gdterm.Shared.csproj, desktop/Gdterm.Desktop/TerminalView.cs, desktop/Gdterm.Desktop/TerminalCanvas.cs, desktop/Gdterm.Desktop/Workspace/**, tools/zmodem-smoke/**, tools/cross-platform-smoke/**, tools/check-layer-boundaries.py, docs/CROSS-PLATFORM.md, .codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-01-desktop-session-recording/**]
   exclude: []
   preexisting_changes: [.codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md, .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
   architecture_impact: update
@@ -64,7 +64,7 @@ contract:
 
 现状：SessionRecording/Writer 在 Core，经典控件持有 writer/timer；TerminalAutoLogger 按每个输出事件换行且文件可能覆盖，现代端没有这些挂接。经典 SessionRecordingsForm 自行累计定时器时间并筛输出帧。
 
-变化：TerminalCapture 统一拥有 writer/自动日志、刷新和失败/停止清理；SessionPlayback 统一拥有进度、速度、输出筛选、seek 重建，接受宿主输出/重置回调而不依赖 UI。Core Load 保留坏帧跳过语义，但拒绝非法头、超限文件并跳过逆序帧。现代 UI 放 Workspace/Recording，经典适配调用同一业务。
+变化：TerminalCapture 统一拥有 writer/自动日志、刷新和失败/停止清理；SessionPlayback 统一拥有进度、速度、输出筛选、seek 重建，接受宿主输出/重置回调而不依赖 UI。Core Load 保留坏帧跳过语义，但拒绝非法头、超限文件并跳过逆序帧。现代 UI 放 Workspace/Recording，经典适配调用同一业务。经典日志查看器同时枚举历史日志根和新的终端日志根，保留原文件而不做隐式迁移。
 
 接口示例（来源：TerminalControl.StartSessionRecording 与 SessionRecordingsForm.PlaybackTick）：`TerminalCapture.StartRecording(directory, header) → 唯一路径/异常`；`SessionPlayback.Seek(ms)` 从头重建输出，`Advance(elapsedMs)` 按单调时间推进，只调用本地输出回调。
 
@@ -139,3 +139,13 @@ contract:
 - 最终自包含linux-x64发布退出0、55组件/147文件许可及对应源码验证通过，`/tmp/gdterm-recording-publish-final2.log`。发布--no-restore因构建更改assets缺RID而失败后，显式镜像restore重跑通过。
 
 - 原生最终专项第8轮退出0，新增录制源切签固定、取消导出、下拉0.5/8倍速实选后VT像素断言全部通过，`/tmp/gdterm-recordings-native-08/result.json`。完整all最终顺序重跑中，远端CI待提交后验证。
+
+- 产品提交df2f07e已推送，GitHub Actions 46638207936、AppVeyor 55200683开始验证；不以宏切片的CI代替。本地完整all第3轮正在执行。
+- 独立工作树`/tmp/gdterm-recording-accept-df2f07e`按该提交重新构建现代桌面并运行录制专项：两命令退出0、82/0断言，`/tmp/gdterm-recording-independent.log`。许可14项测试最终重跑退出0。
+
+- 复核路径发现经典日志查看器仅枚举旧logs根；本批将自动终端日志收敛data/logs/terminal后，查看器必须同时接入新根。扩展同包适配范围为LogViewerForm/ToolsDialogsLauncher，并补实际窗口列表包含旧/新两根的Windows UI断言，避免新日志写入后无法从原入口找到。
+
+- 完整原生all最终第3轮退出0，包含新增recordings与既有宏、密码、OTP、锁定、设备、本地PTY、脚本、恢复、路由、SFTP/SSH和renderer；证据同步native-validation.json。损坏帧可恢复提示和0.5/8x实际选项也有截图。
+
+- df2f07e远端三平台共享构建/契约均通过（各net8/net10 1336条）；verify在经典MainForm录制冒烟失败，ssh-jump随后取消。旧夹具在刻意锁定的布局场景中直接ToggleRecording，未提供新敏感确认决策。改为独立已连接会话场景，仅通过internal测试入口注入确认决策，保留生产MessageBox与前后两次访问/连接检查；新增锁定、断线、取消无落盘、启停重开实际输出、确认期间锁定七项断言。现代真实确认对话框操作证据仍由原生专项覆盖；经典原生MessageBox点击未在该夹具中执行。
+- 本次补丁经典14工程独立编译退出0（`/tmp/gdterm-recording-ci-fix-compile.log`）；i18n、encoding、UI lint与diff检查通过。补丁推送后以最终SHA重新核验全部CI，不以df2f07e失败批次收尾。
