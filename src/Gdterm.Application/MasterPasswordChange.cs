@@ -4,6 +4,7 @@ using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Gdterm.Core;
+using Gdterm.Connections;
 using Gdterm.KeePass;
 using Gdterm.Security;
 
@@ -83,6 +84,9 @@ namespace Gdterm.ApplicationServices
         }
         private static string Rekey(string path, string key, string value, string oldPassword, string newPassword)
         {
+            if (path == "connections.json" && key.Equals("password", StringComparison.OrdinalIgnoreCase) &&
+                value.StartsWith(ProxyPasswordProtection.Prefix, StringComparison.Ordinal))
+                return ProxyPasswordProtection.Protect(ProxyPasswordProtection.Unprotect(value, oldPassword), newPassword);
             if (path == "connections.json" && (key.Equals("host", StringComparison.OrdinalIgnoreCase) ||
                 key.Equals("username", StringComparison.OrdinalIgnoreCase) || key.Equals("password", StringComparison.OrdinalIgnoreCase)) &&
                 value.StartsWith("gdh2:", StringComparison.Ordinal))

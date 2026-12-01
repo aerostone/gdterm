@@ -42,6 +42,8 @@ namespace Gdterm.UI.Services
         public void OpenConnection(ConnectionConfig config)
         {
             if (config == null) return;
+            // Search/palette/tree entries may have been cached before unlock.
+            if (!string.IsNullOrEmpty(config.Id)) config = _store?.GetById(config.Id) ?? config;
             try
             {
                 DiagLog.Info("ConnOpenCoordinator",

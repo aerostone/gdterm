@@ -8,10 +8,11 @@ def check(api,evidence,home):
     data=home/'password-data';data.mkdir();vault=data/'gdterm.kdbx'
     runner=api.ROOT/'tools/zmodem-smoke/bin/Debug/net10.0/ZmodemSmoke.dll'
     subprocess.run([api.DOTNET,str(runner),'--vault-interop','write-weak',str(vault)],check=True,timeout=30,stdout=subprocess.PIPE)
+    subprocess.run([api.DOTNET,str(runner),'--proxy-secret-fixture','write',str(data/'connections.json'),'old'],check=True,timeout=30,stdout=subprocess.PIPE)
     new='NativeChanged!73593'
     process,log=api.launch_app(data,home,evidence/'password.log',password='old');x=api.Xdo()
     def capture(name):subprocess.run(['import','-window','root',str(evidence/name)],check=True,timeout=10)
-    def digest():return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (vault,data/'master-password.ini')}
+    def digest():return {p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (vault,data/'master-password.ini',data/'connections.json')}
     def editor():
         x.focus(credentials);x.key(credentials,'ctrl+shift+m');w,_=api.wait_window('Change Master Password');x.focus(w);return w
     def fields(w,current,replacement,confirmation):
@@ -30,6 +31,7 @@ def check(api,evidence,home):
         x.key(w,'Escape');api.wait_gone('Change Master Password')
         w=editor();fields(w,'old',new,new);x.key(w,'Return');api.wait_gone('Change Master Password',timeout=15)
         if digest()==before:raise AssertionError('Password form closed without committing the change')
+        subprocess.run([api.DOTNET,str(runner),'--proxy-secret-fixture','check',str(data/'connections.json'),new],check=True,timeout=30,stdout=subprocess.PIPE)
         x.focus(credentials);x.key(credentials,'Escape');api.wait_gone('Credentials');x.focus(main)
         # The old password must fail against the actual lock screen.
         x.key(main,'ctrl+shift+l');time.sleep(.3);x.type(main,'old');x.key(main,'Return');time.sleep(.7)
@@ -55,7 +57,7 @@ def check(api,evidence,home):
         if process.returncode:raise AssertionError('Reopening with the changed password failed')
         return {'masked_fields_mounted':True,'cancel_no_write':True,'weak_password_no_write':True,'wrong_password_no_write':True,
                 'successful_change_awaited':True,'old_password_rejected':True,'new_password_unlocked':True,
-                'lock_closed_sensitive_form':True,'restart_with_new_password':True,'exit_code':process.returncode}
+                'lock_closed_sensitive_form':True,'restart_with_new_password':True,'proxy_secret_survived_password_change':True,'exit_code':process.returncode}
     finally:
         x.close()
         if process.poll() is None:process.terminate();process.wait(timeout=10)

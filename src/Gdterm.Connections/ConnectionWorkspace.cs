@@ -97,7 +97,7 @@ namespace Gdterm.Connections
             IList<ConnectionConfig> rows;
             switch (format)
             {
-                case ConnectionImportFormat.Native: rows = new ConnectionStoreJson(path).LoadAll(); break;
+                case ConnectionImportFormat.Native: rows = _store is ConnectionStoreJson source ? source.ReadFile(path) : new ConnectionStoreJson(path).LoadAll(); break;
                 case ConnectionImportFormat.Xshell: rows = ExternalFormatImporter.ImportXshell(path); break;
                 case ConnectionImportFormat.MobaXterm: rows = ExternalFormatImporter.ImportMobaXterm(path); break;
                 case ConnectionImportFormat.WindTerm: rows = ExternalFormatImporter.ImportWindTerm(path); break;
@@ -147,7 +147,7 @@ namespace Gdterm.Connections
 
         public static bool IsOpaque(string value)
         {
-            return value != null && (value.StartsWith("gdh1:", StringComparison.Ordinal) || value.StartsWith("gdh2:", StringComparison.Ordinal));
+            return value != null && (value.StartsWith("gdh1:", StringComparison.Ordinal) || value.StartsWith("gdh2:", StringComparison.Ordinal) || value.StartsWith(ProxyPasswordProtection.Prefix, StringComparison.Ordinal));
         }
 
         private static void Validate(ConnectionConfig row)
@@ -160,6 +160,8 @@ namespace Gdterm.Connections
                 throw new ArgumentException(L10n.T("请填写主机、端口和用户名。"));
             if (IsOpaque(row.Host) || IsOpaque(row.Username))
                 throw new ArgumentException(L10n.T("连接字段尚未解锁或已损坏，请先在经典端解锁并导出配置。"));
+            if (row.Proxy != null && IsOpaque(row.Proxy.Password))
+                throw new ArgumentException(L10n.T("代理配置无效，请检查地址、端口和认证信息。"));
         }
         private static bool HasControl(string text) { return text != null && text.Any(char.IsControl); }
         private static string Signature(ConnectionConfig row)

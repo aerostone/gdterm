@@ -34,6 +34,7 @@ namespace Gdterm.Tests.ApplicationServices
         public static void Run()
         {
             AiModelStoreTests.Run();
+            ProxyPasswordTests.Run();
             CheckJson();
             WithWorkspace((root, security, vault) => {
                 var original = Snapshot(root); var change = new MasterPasswordChange(root, security, vault);
@@ -51,6 +52,7 @@ namespace Gdterm.Tests.ApplicationServices
                 string connections = File.ReadAllText(Path.Combine(root, "connections.json"));
                 Assert.Equal("host.test", PasswordCipher.Decrypt(JsonText.ExtractString(connections, "host").Substring(5), New, false), "legacy encrypted host survives password change");
                 Assert.True(connections.Contains("9007199254740993") && connections.Contains("unknown"), "unknown fields and large numeric precision preserved");
+                Assert.Equal("proxy-test-value", Gdterm.Connections.ProxyPasswordProtection.Unprotect(JsonText.ExtractString(connections, "password"), New), "proxy secret survives master password transaction");
                 string otp = File.ReadAllText(Path.Combine(root, "otp-entries.json"));
                 Assert.Equal("JBSWY3DPEHPK3PXP", PasswordCipher.Decrypt(JsonText.ExtractString(otp, "Secret").Substring(5), New, false), "OTP secret rewrapped with new password");
                 string ai = File.ReadAllText(Path.Combine(root, "config/ai-models.json"));
@@ -202,7 +204,7 @@ namespace Gdterm.Tests.ApplicationServices
                     var config = security.GetPasswordConfig();
                     File.WriteAllText(Path.Combine(root, "master-password.json"), "{\"passwordHash\":\"" + config.PasswordHash + "\",\"salt\":\"" + config.Salt + "\",\"algorithm\":\"pbkdf2\",\"iterations\":100000}");
                     vault.CreateEntry(new KeePassEntry { Title = "kept", Password = "credential-test" });
-                    File.WriteAllText(Path.Combine(root, "connections.json"), "{\"unknown\":9007199254740993,\"host\":\"gdh2:" + PasswordCipher.Encrypt("host.test", initialPassword, false) + "\"}");
+                    File.WriteAllText(Path.Combine(root, "connections.json"), "{\"unknown\":9007199254740993,\"host\":\"gdh2:" + PasswordCipher.Encrypt("host.test", initialPassword, false) + "\",\"proxy\":{\"password\":\"" + Gdterm.Connections.ProxyPasswordProtection.Protect("proxy-test-value", initialPassword) + "\"}}");
                     File.WriteAllText(Path.Combine(root, "otp-entries.json"), "{\"entries\":[{\"Secret\":\"gdo1:" + PasswordCipher.Encrypt("JBSWY3DPEHPK3PXP", initialPassword, false) + "\"}]}");
                     File.WriteAllText(Path.Combine(root, "config/ai-models.json"), "[{\"ApiKey\":\"gdk2:" + PasswordCipher.Encrypt("api-test-value", initialPassword, false) + "\"},{\"ApiKey\":\"gdk3:" + PasswordCipher.Encrypt("api-test-value", initialPassword) + "\"}]");
                     check(root, security, vault);

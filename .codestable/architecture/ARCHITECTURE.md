@@ -399,6 +399,12 @@ TerminalView 从具体 TerminalSession 收敛到既有 ITerminalSession。第二
 
 `MasterPasswordFileTransaction` 保存原始字节、存在标志和摘要，排他锁防止并行恢复；准备标记之后才重加密KDBX，重包连接gdh2、OTP gdo1、AI gdk2/gdk3及更新INI，移除旧JSON哈希回退。异常精确恢复原文件；两宿主读取配置前恢复未提交事务，已提交事务仅清理快照，备份损坏则保留证据并拒绝继续。日志与快照不新增密码明文，恢复针对进程中断，不承诺介质损坏或断电缓存的物理原子性。
 
-`Core.PasswordCipher` 是既有AES-CBC载荷与gdk3 HMAC的同源编解码；保留格式与KDF兼容。JsonText.TransformStringProperties验证完整JSON并只变更指定字符串值，保留未知字段和数值原文。经典ChangeMasterPasswordForm等待Task，三只密码框实际挂载；现代CredentialsWindow的修改入口调用同一流程，敏感窗口随锁定关闭。代理密码旧混淆格式尚由独立后续包处理。
+`Core.PasswordCipher` 是既有AES-CBC载荷与gdk3 HMAC的同源编解码；保留格式与KDF兼容。JsonText.TransformStringProperties验证完整JSON并只变更指定字符串值，保留未知字段和数值原文。经典ChangeMasterPasswordForm等待Task，三只密码框实际挂载；现代CredentialsWindow的修改入口调用同一流程，敏感窗口随锁定关闭。
 
 AiModelStore在注入主密码提供者时重读配置，未解锁时保留已有密文；错误密码或损坏文件抛出错误，不能转为空密钥后覆盖。保存先序列化再临时文件替换，失败还原内存模型并向界面报告；外部只获得模型副本。数值使用InvariantCulture，LastUsedAt完整回读。该存储也编入现代共享工程供同源直接回归，现代AI完整工作区尚未迁移。
+
+### 代理密码字段（2026-12-01）
+
+ConnectionStoreJson实例接收动态主密码提供者，真正保存代理password调用共享ProxyPasswordProtection，使用gdp1认证密文；主机/用户名继续原混淆逻辑。gdh1/gdh2/明文旧密码读取兼容，下次保存升级；锁定读取保留gdp1，拒绝写新秘密，错误密码/损坏载荷抛出，保存失败不截断原文件。Native导入沿同一实例提供者，导出省略密码；SshConnectionInfoFactory拒绝未解锁密文用于认证。
+
+主密码事务重包gdp1，沿既有失败回滚/中断恢复。经典连接树在解锁后重读，打开已保存连接前获取最新配置，避免启动锁定态缓存密文；现代已有解锁Refresh。gdp1对旧客户端不向后可读，发行说明要求共享文件的客户端一起升级。

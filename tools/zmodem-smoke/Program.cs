@@ -13,6 +13,7 @@ internal static class Program
     {
         if (Gdterm.Tests.Tools.NetworkDiagnosticsExecutionTests.RunFixture(args)) return 0;
         if (Gdterm.Tests.ApplicationServices.MasterPasswordChangeTests.RunFixture(args)) return 0;
+        if (Gdterm.Tests.ApplicationServices.ProxyPasswordTests.RunFixture(args)) return 0;
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         if (args.Length > 0 && args[0] == "--vault-interop") return Gdterm.Tests.ApplicationServices.VaultInteropFixture.Run(args);
         if (args.Length > 0 && args[0] == "--tools-integration") return ToolSessionIntegration.Run(args);

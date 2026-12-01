@@ -55,8 +55,11 @@ def check(api, evidence, fixture, home):
         x.focus(w);x.key(w,'Escape');api.wait_gone('Credentials');x.focus(main);x.key(main,'ctrl+shift+f');x.type(main,'route-ssh')
         for _ in range(4):x.key(main,'Tab')
         x.key(main,'Home');editor,route=route_editor();x.key(route,'space');hop(route,'127.0.0.1');hop(route,'localhost')
-        x.key(route,'alt+Up');x.key(route,'Tab');x.key(route,'Home');x.key(route,'Down');x.key(route,'Tab');x.type(route,'proxy.invalid');x.key(route,'Tab');fill(route,8080);x.key(route,'Tab');x.type(route,'proxy-user');capture('route-editor.png');x.key(route,'ctrl+s');api.wait_gone('SSH routing');x.focus(editor);x.key(editor,'ctrl+s');api.wait_gone('Edit Connection')
+        x.key(route,'alt+Up');x.key(route,'Tab');x.key(route,'Home');x.key(route,'Down');x.key(route,'Tab');x.type(route,'proxy.invalid');x.key(route,'Tab');fill(route,8080);x.key(route,'Tab');x.type(route,'proxy-user');x.key(route,'Tab');x.type(route,'proxy-native-test-value');capture('route-editor.png');x.key(route,'ctrl+s');api.wait_gone('SSH routing');x.focus(editor);x.key(editor,'ctrl+s');api.wait_gone('Edit Connection')
         initial=saved();hops=initial['jumpChain']['hops']
+        if not initial['proxy']['password'].startswith('gdp1:') or 'proxy-native-test-value' in (data/'connections.json').read_text():raise AssertionError('Native proxy password did not use authenticated encryption')
+        runner=api.ROOT/'tools/zmodem-smoke/bin/Debug/net10.0/ZmodemSmoke.dll'
+        subprocess.run([api.DOTNET,str(runner),'--proxy-secret-fixture','check',str(data/'connections.json'),'DesktopSmoke!43859'],check=True,timeout=30,stdout=subprocess.PIPE)
         if len(hops)!=2 or not all(h['credentialRefId'] for h in hops):raise AssertionError('Jump credential references did not persist')
         # Hosts are protected on disk; ordering is checked through the real reopened editor.
         editor,route=route_editor()

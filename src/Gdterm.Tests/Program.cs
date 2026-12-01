@@ -70,6 +70,7 @@ namespace Gdterm.Tests
         public static int Main(string[] args)
         {
             if (Gdterm.Tests.ApplicationServices.MasterPasswordChangeTests.RunFixture(args)) return 0;
+            if (Gdterm.Tests.ApplicationServices.ProxyPasswordTests.RunFixture(args)) return 0;
             if (Tools.NetworkDiagnosticsExecutionTests.RunFixture(args)) return 0;
             if (args.Length > 0 && args[0] == "--vault-interop") return ApplicationServices.VaultInteropFixture.Run(args);
             // 全局 UI 初始化必须和 Gdterm.UI.Program.Main 一致——2026-11-07 发现宿主漏了这一步：

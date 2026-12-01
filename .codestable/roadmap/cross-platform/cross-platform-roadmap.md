@@ -51,4 +51,4 @@ related_architecture: [ARCHITECTURE]
 
 2026-12-01：平台适配按独立切片先接本地 PTY，不等待宏/日志全部迁移；业务规则继续共用。Gdterm.Platform 实现原 ITerminalSession，经典后端独立保留。
 
-主密码修复包 `2026-12-01-master-password-transaction` 正在完成两宿主共享修改、附属秘密重包及中断恢复验收，不将其完成等同于desktop-workspace全项完成。
+主密码修复包 `2026-12-01-master-password-transaction` 已通过121e09c五项CI：两宿主共享修改、附属秘密重包、中断恢复、AI密钥保留以及经典字体/DPI矩阵均验收；不将其完成等同于desktop-workspace全项完成。

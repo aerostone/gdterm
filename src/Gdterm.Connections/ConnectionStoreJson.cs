@@ -14,6 +14,7 @@ namespace Gdterm.Connections
     public class ConnectionStoreJson : IConnectionStore
     {
         private readonly string _filePath;
+        private readonly Func<string> _masterPasswordProvider;
         private static readonly object _fileLock = new object();
 
         /// <summary>
@@ -45,10 +46,13 @@ namespace Gdterm.Connections
         /// 创建连接存储实例
         /// </summary>
         /// <param name="filePath">connections.json 文件路径</param>
-        public ConnectionStoreJson(string filePath)
+        public ConnectionStoreJson(string filePath, Func<string> masterPasswordProvider = null)
         {
             _filePath = filePath ?? throw new ArgumentNullException(nameof(filePath));
+            _masterPasswordProvider = masterPasswordProvider;
         }
+
+        internal IList<ConnectionConfig> ReadFile(string path) => new ConnectionStoreJson(path, _masterPasswordProvider).LoadAll();
 
         /// <inheritdoc/>
         public IList<ConnectionConfig> LoadAll()
@@ -109,13 +113,22 @@ namespace Gdterm.Connections
         {
             lock (_fileLock)
             {
-                var json = SerializeConnections(connections, true, includeSecrets);
+                // Capture the unlocked password once for this serialization.
+                string master = _masterPasswordProvider?.Invoke();
+                var json = SerializeConnections(connections, true, includeSecrets, value => ProxyPasswordProtection.Protect(value, master));
                 var dir = Path.GetDirectoryName(_filePath);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                 {
                     Directory.CreateDirectory(dir);
                 }
-                File.WriteAllText(_filePath, json, Encoding.UTF8);
+                string temporary = _filePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                try
+                {
+                    File.WriteAllText(temporary, json, Encoding.UTF8);
+                    if (File.Exists(_filePath)) File.Replace(temporary, _filePath, null);
+                    else File.Move(temporary, _filePath);
+                }
+                finally { if (File.Exists(temporary)) File.Delete(temporary); }
             }
         }
 
@@ -211,7 +224,7 @@ namespace Gdterm.Connections
 
         // ---- JSON 序列化（手动实现，不依赖外部库） ----
 
-        internal static string SerializeConnections(IList<ConnectionConfig> connections, bool includeIdentity = true, bool includeSecrets = true)
+        internal static string SerializeConnections(IList<ConnectionConfig> connections, bool includeIdentity = true, bool includeSecrets = true, Func<string, string> protectSecret = null)
         {
             var sb = new StringBuilder();
             sb.AppendLine("{");
@@ -247,7 +260,7 @@ namespace Gdterm.Connections
                 if (c.Proxy != null && c.Proxy.Kind != Gdterm.Core.Models.ProxyKind.None)
                 {
                     sb.Append(", \"proxy\": ");
-                    SerializeProxy(sb, c.Proxy, includeSecrets);
+                    SerializeProxy(sb, c.Proxy, includeSecrets, protectSecret);
                 }
 
                 if (c.Serial != null)
@@ -293,14 +306,14 @@ namespace Gdterm.Connections
             sb.Append("]}");
         }
 
-        private static void SerializeProxy(StringBuilder sb, Gdterm.Core.Models.ProxyConfig proxy, bool includeSecrets)
+        private static void SerializeProxy(StringBuilder sb, Gdterm.Core.Models.ProxyConfig proxy, bool includeSecrets, Func<string, string> protectSecret)
         {
             sb.Append("{");
             sb.Append("\"kind\": \"" + proxy.Kind + "\", ");
             sb.Append("\"host\": \"" + Escape(ProtectField(proxy.Host)) + "\", ");
             sb.Append("\"port\": " + proxy.Port + ", ");
             sb.Append("\"username\": \"" + Escape(ProtectField(proxy.Username)) + "\"");
-            if (includeSecrets) sb.Append(", \"password\": \"" + Escape(ProtectField(proxy.Password)) + "\"");
+            if (includeSecrets) sb.Append(", \"password\": \"" + Escape(protectSecret == null ? proxy.Password : protectSecret(proxy.Password)) + "\"");
             sb.Append("}");
         }
 
@@ -404,7 +417,7 @@ namespace Gdterm.Connections
                         Host = UnprotectField(ExtractString(proxyStr, "host")),
                         Port = ExtractInt(proxyStr, "port"),
                         Username = UnprotectField(ExtractString(proxyStr, "username")),
-                        Password = UnprotectField(ExtractString(proxyStr, "password"))
+                        Password = ProxyPasswordProtection.Unprotect(ExtractString(proxyStr, "password"), _masterPasswordProvider?.Invoke())
                     };
                     if (conn.Proxy.Kind == Gdterm.Core.Models.ProxyKind.None) conn.Proxy = null;
                     else if (conn.Proxy.Port <= 0)

@@ -32,6 +32,9 @@ namespace Gdterm.Tunnel
             // 且「密码认证 + 代理认证」没有公开构造重载，只能退回 ConnectionInfo + AuthenticationMethod。
             ProxyTypes proxyType;
             bool useProxy = TryMapProxy(proxy, out proxyType);
+            if (useProxy && proxy?.Password != null && (proxy.Password.StartsWith("gdp1:", StringComparison.Ordinal) ||
+                proxy.Password.StartsWith("gdh1:", StringComparison.Ordinal) || proxy.Password.StartsWith("gdh2:", StringComparison.Ordinal)))
+                throw new InvalidOperationException(Gdterm.Core.L10n.T("应用已锁定，请先解锁"));
             // proxy 为 null 是**正常**状态（ConnectionConfig.Proxy 文档：「null 或 Kind=None 表示直连」，
             // 且 ConnectionDialog 在未启用代理时就把 Proxy 置 null）——绝不能在 useProxy 检查之外解引用。
             // 2026-11-11 实证：裸 `proxy.Password ?? ""` 让每一台「没配代理」的 SSH 连接在

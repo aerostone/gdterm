@@ -251,7 +251,7 @@ namespace Gdterm.UI
             // nyaterm 对比 B1：OTP 密钥为真机密，设主密码时 AES（gdo1:），无主密码明文兼容
             WireOtpSecretProtection(securityManager);
             var otpStore = new OtpStoreJson(Path.Combine(dataDir, "otp-entries.json"));
-            var connectionStore = new ConnectionStoreJson(connectionsPath);
+            var connectionStore = new ConnectionStoreJson(connectionsPath, securityManager.GetMasterPassword);
             var tunnelManager = new TunnelManager();
             var terminalFactory = new TerminalSessionFactory();
             var rdpFactory = new RdpClientFactory();

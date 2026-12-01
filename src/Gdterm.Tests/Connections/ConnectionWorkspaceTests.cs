@@ -14,7 +14,7 @@ namespace Gdterm.Tests.Connections
             Directory.CreateDirectory(root);
             try
             {
-                var store = new ConnectionStoreJson(Path.Combine(root, "connections.json"));
+                var store = new ConnectionStoreJson(Path.Combine(root, "connections.json"), () => "ConnectionTests!43859");
                 var workspace = new ConnectionWorkspace(store);
                 var saved = workspace.SaveSsh(new ConnectionConfig { Name = "test", Host = "example.test", Port = 22,
                     Username = "root", GroupPath = "team/lab" });

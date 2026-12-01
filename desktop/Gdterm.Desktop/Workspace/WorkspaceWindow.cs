@@ -48,7 +48,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
         });
         Title = "gdterm"; Width = 1150; Height = 720; MinWidth = 780; MinHeight = 460;
         ConnectionStoreJson.SetHostProtector(ConnectionHostProtection.Protect, s => ConnectionHostProtection.Unprotect(s, security.MasterPassword));
-        workspace = new ConnectionWorkspace(new ConnectionStoreJson(Path.Combine(root, "connections.json")));
+        workspace = new ConnectionWorkspace(new ConnectionStoreJson(Path.Combine(root, "connections.json"), () => security.MasterPassword));
         ScrollViewer.SetHorizontalScrollBarVisibility(tree, Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled);
         var toolbar = new WrapPanel { Margin = new Thickness(5) };
         Add(toolbar, L10n.T("新建连接"), NewConnection);

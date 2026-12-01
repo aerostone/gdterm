@@ -2,7 +2,7 @@
 doc_type: change
 kind: issue
 slug: 2026-12-01-master-password-transaction
-status: in-progress
+status: accepted
 phase: analyzed
 mode: standard
 summary: 修复两宿主主密码修改的异步完成、数据一致性与既有秘密重加密
@@ -61,7 +61,7 @@ contract:
 
 - [x] S1：共享载荷编解码与JSON字段保真变换、事务及SecurityManager提交边界。
 - [x] S2：两宿主接入同源修改流程、启动恢复与异步表单生命周期。
-- [ ] S3：真实KDBX/配置/AI/OTP往返、弱密码/错误旧密码/保存失败/中断恢复/锁定回归，经典编译和现代原生窗口与CI。
+- [x] S3：真实KDBX/配置/AI/OTP往返、弱密码/错误旧密码/保存失败/中断恢复/锁定回归，经典编译和现代原生窗口与CI。
 
 ## 验收契约
 
@@ -83,3 +83,13 @@ contract:
 ## 遗留事项
 
 Win7及Windows/macOS桌面真机仍未具备，不以编译和CI代替。代理密码旧混淆及未迁移协议等由后续独立包持续处理。
+
+## 验收结果
+
+最终`121e09c` / [CI run 46548696911](https://github.com/aerostone/gdterm/actions/runs/46548696911)五项全部success：经典verify、ssh-jump及Windows/Linux/macOS现代矩阵。经典界面操作、控件树、127页像素指纹及DPI/字号/主题矩阵均通过，14pt标签重叠已经修复。`bb05fff`失败记录保留，未以其余任务成功代替整体成功。
+
+两个运行时共享各987断言、14经典工程编译、Linux完整原生all与最终CI共同覆盖成功、失败、取消、锁定和中断恢复。原生证据记录最终产品/共享/平台程序集摘要；121e09c只改经典标签列与其基线，不改变现代程序集。
+
+命中项：两宿主共享安全应用流程、异步界面完成边界、持久化失败及进程中断的数据一致性。
+留痕位置：本包及native-ui-result.json、架构现状、跨平台使用说明和路线图。
+判定：非平凡修复已留痕；代理秘密保护、剩余现代工作区和平台真机仍继续独立推进，不据本包宣称全产品迁移完成。

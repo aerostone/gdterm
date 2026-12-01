@@ -762,6 +762,9 @@ namespace Gdterm.UI.Forms
             // Restore only after the shared workflow has actually unlocked the vault.
             _lockCoord.Unlocked += () =>
             {
+                if (!_securityManager.IsLocked)
+                    try { _connectionTree?.LoadConnections(); }
+                    catch (Exception ex) { DiagLog.Swallowed("MainForm.ReloadAfterUnlock", ex); }
                 if (_sessionRestored || _securityManager.IsLocked) return;
                 try { _sessionState?.Restore(); _sessionRestored = true; }
                 catch (Exception ex) { DiagLog.Swallowed("MainForm.RestoreAfterUnlock", ex); }

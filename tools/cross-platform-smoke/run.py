@@ -808,6 +808,8 @@ def main():
                 recovery_result = recovery.check(sys.modules[__name__], evidence, home) if options.suite in ("all", "recovery") else None
                 import routes
                 route_result = routes.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "routes") else None
+                import proxy
+                proxy_result = proxy.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "routes") else None
                 workflows_result = workflows.check(sys.modules[__name__], evidence, fixture, home) if options.suite in ("all", "workflows") else None
                 import local
                 local_result = local.check(sys.modules[__name__], evidence, home) if options.suite in ("all", "local") else None
@@ -833,7 +835,7 @@ def main():
             result = {"passed": True, "suite": options.suite, "build_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),
                       "build_artifacts_sha256": {name: hashlib.sha256((dll.parent / name).read_bytes()).hexdigest()
                                                  for name in ("Gdterm.Desktop.dll", "Gdterm.Shared.dll", "Gdterm.Platform.dll")},
-                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "route_transfer": route_result, "legacy_recovery": recovery_result, "local_pty": local_result, "picker_lock": lock_result, "password_change": password_result, "data_root_isolated": True,
+                      "renderer": render, "workspace": workspace, "ssh_window": ssh, "logon_script": logon, "secure_workspace": secure_result, "session_workflows": workflows_result, "route_transfer": route_result, "proxy_authentication": proxy_result, "legacy_recovery": recovery_result, "local_pty": local_result, "picker_lock": lock_result, "password_change": password_result, "data_root_isolated": True,
                       "operating_system_ui_input": "X11 keyboard events through libxdo"}
             (evidence / "result.json").write_text(json.dumps(result, indent=2) + "\n")
             print(json.dumps(result, ensure_ascii=False, indent=2), flush=True)
