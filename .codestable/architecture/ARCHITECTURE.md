@@ -447,3 +447,11 @@ ConnectionStoreJson实例接收动态主密码提供者，真正保存代理pass
 `TerminalCanvas` 消费与经典 `CellGdiRenderer` 相同的 `VtTerminalEngine.ImageReceived/ImageDeleted`；Sixel/Kitty 的解析、RGBA 像素和放置位置仍归共享 VT，Avalonia 宿主只负责 PNG/像素到位图的转换和绘制。图像在文字之上，按 `AbsoluteRow - ViewportTopRow`、列、格数和像素偏移定位；当前沿用经典的接收顺序与既有删除事件语义，不扩大协议支持子集。
 
 位图表仅在 UI 线程操作，RGBA 使用 Avalonia 的复制型构造，不保留传输缓冲或 GDI 对象。PNG 在平台解码前校验签名、IHDR 和最大 4096×4096 尺寸；无效数据记录诊断并跳过。缓存保留最多 24 项且最多 64 MiB 解码像素；同一非零图像/放置被替换或被删除、淘汰、关闭时释放。回放 seek 清空画布并推进事件代次，旧队列不能把上次播放的图像放回新舞台；切换和关闭录制也释放画布。SSH、本地PTY、Telnet和串口使用同一个现代画布。
+
+### 现代平台分发（2026-12-02）
+
+`dotnet publish`继续通过`PackageDistributionLicenses`收集实际依赖许可及构建源码，`tools/desktop-distribution/package.py`仅将完整自包含目录包装为Windows ZIP、Linux tar.gz与macOS app tar.gz。发布包内`DISTRIBUTION.json`是版本/RID/文件/权限清单，归档附SHA-256；归档在目标文件系统临时构造后以不覆盖已有文件的方式发布。Unix权限保存在tar内，不能依赖CI散文件artifact保留它们。
+
+平台容器不持有连接、凭据或安全规则。Linux启动器只定位apphost并透传参数，显式菜单脚本只操作当前用户applications/gdterm.desktop，现存不同内容拒绝覆盖；Exec用/bin/sh接脚本路径而不使用-c，按桌面规范转义引号、反斜线和百分号。卸载仅删除本目录生成的菜单项；应用数据继续由现有StartupOptions/LocalApplicationData决定，macOS包体也不保存用户数据。macOS容器含Info.plist和同源ICNS，Windows使用已有ICO。签名、公证、安装器与更新仍未实现。
+
+CI对对应平台归档进行解压、许可/源码/哈希/权限检查，启动实际apphost验证无全局DOTNET_ROOT时的既有CLI契约；Linux另以原有X11驱动验证打包后的真实终端和gtk-launch菜单启动/卸载往返。容器验证与目标机完整UI验收分别记录。

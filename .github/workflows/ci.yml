@@ -56,12 +56,23 @@ jobs:
         run: dotnet run --project tools/platform-smoke/PlatformSmoke.csproj
       - name: License packaging regression
         run: python tools/test-package-licenses.py
+      - name: Desktop distribution contracts
+        run: python tools/desktop-distribution/test_distribution.py
       - name: Publish with licenses and corresponding source
-        run: dotnet publish desktop/Gdterm.Desktop/Gdterm.Desktop.csproj -c Release -r ${{ matrix.rid }} --self-contained true -o dist/desktop
+        run: dotnet publish desktop/Gdterm.Desktop/Gdterm.Desktop.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:Version=0.1.${{ github.run_number }} -o dist/desktop
+      - name: Package native desktop distribution
+        run: python tools/desktop-distribution/package.py --publish dist/desktop --rid ${{ matrix.rid }} --version 0.1.${{ github.run_number }} --output dist/packages
+      - name: Verify extracted self-contained apphost
+        run: python tools/desktop-distribution/smoke.py --packages dist/packages --rid ${{ matrix.rid }} --evidence-dir dist/distribution-evidence
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-${{ matrix.rid }}
-          path: dist/desktop/
+          path: dist/packages/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: desktop-distribution-evidence-${{ matrix.rid }}
+          path: dist/distribution-evidence/
 
   ssh-jump:
     runs-on: ubuntu-latest
@@ -78,7 +89,7 @@ jobs:
       - name: Install isolated SSH test prerequisites
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y openssh-server lrzsz tmux screen xvfb openbox fonts-noto-cjk fonts-dejavu-core imagemagick libxdo3 python3-pil x11-utils xsel dbus-x11 xdg-desktop-portal-gtk
+          sudo apt-get install -y openssh-server lrzsz tmux screen xvfb openbox fonts-noto-cjk fonts-dejavu-core imagemagick libxdo3 python3-pil x11-utils xsel dbus-x11 xdg-desktop-portal-gtk desktop-file-utils libgtk-3-bin
           sudo mkdir -p /run/sshd
       - name: Build cross-platform desktop on Linux
         run: dotnet build desktop/Gdterm.Desktop/Gdterm.Desktop.csproj --nologo -v:minimal
@@ -90,6 +101,12 @@ jobs:
         run: |
           set -o pipefail
           xvfb-run -a -e cross-platform-xvfb.log dbus-run-session -- python3 tools/cross-platform-smoke/run.py --evidence-dir cross-platform-smoke-evidence 2>&1 | tee cross-platform-smoke.log
+      - name: Packaged Linux launcher and desktop menu regression
+        run: |
+          set -o pipefail
+          dotnet publish desktop/Gdterm.Desktop/Gdterm.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:Version=0.1.${{ github.run_number }} -o dist/desktop
+          python3 tools/desktop-distribution/package.py --publish dist/desktop --rid linux-x64 --version 0.1.${{ github.run_number }} --output dist/packages
+          xvfb-run -a dbus-run-session -- python3 tools/desktop-distribution/smoke.py --packages dist/packages --rid linux-x64 --native --evidence-dir desktop-distribution-evidence 2>&1 | tee desktop-distribution.log
       - name: Remote tool workflow integration regression
         run: |
           set -o pipefail
@@ -130,6 +147,8 @@ jobs:
             cross-platform-smoke.log
             cross-platform-xvfb.log
             cross-platform-smoke-evidence/
+            desktop-distribution.log
+            desktop-distribution-evidence/
   verify:
     runs-on: windows-latest   # VS2022（msbuild 17）+ Python 3 + NuGet CLI，均有
     timeout-minutes: 60

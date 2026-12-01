@@ -1,0 +1,116 @@
+---
+doc_type: change
+kind: feature
+slug: 2026-12-02-desktop-distribution
+status: in-progress
+mode: standard
+summary: 现代自包含客户端的三平台发布包与原生启动入口
+tags: [cross-platform, distribution, desktop]
+risk:
+  level: medium
+  reasons: [发布产物完整性, Unix执行权限, 用户应用菜单写入]
+model_route:
+  strategy: retain-high
+  reason: 发布完整性和跨平台启动需要结合实际构建与原生证据在当前会话实现验收
+contract:
+  include: [tools/desktop-distribution/**, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, .github/workflows/ci.yml, docs/CROSS-PLATFORM.md, .codestable/architecture/ARCHITECTURE.md, .codestable/roadmap/cross-platform/**, .codestable/changes/2026-12-02-desktop-distribution/**]
+  exclude: [src/**, desktop/Gdterm.Shared/**, desktop/Gdterm.Platform/**]
+  preexisting_changes: [.codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md, .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md]
+  architecture_impact: update
+  architecture_reason: 三平台发布流程增加平台容器与用户级Linux菜单入口，不复制业务逻辑
+  architecture_refs: [ARCHITECTURE.md]
+  requirement_impact: unchanged
+  requirement_reason: 落实现有跨平台分发目标，不改变连接或安全业务规则
+  requirement_refs: []
+  context_refs:
+    design: [.github/workflows/ci.yml, desktop/Gdterm.Desktop/Gdterm.Desktop.csproj]
+    impl: [desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, .github/workflows/ci.yml]
+    accept: [desktop/Gdterm.Desktop/Gdterm.Desktop.csproj, docs/CROSS-PLATFORM.md]
+  artifacts: []
+  evidence_ledger: false
+  baseline:
+    git_head: fd408eaa3f1d46654209aa708fb46fd71240a0d8
+    dirty_hashes:
+      .codestable/changes/2026-11-30-ui-business-boundaries-audit/change.md: 18d29903f8022a659e539e5409e3976e3c410aafe0c70d978f17d7700e0a8c42
+      .codestable/compound/2026-11-29-explore-multihop-upload-gaps.md: d5c9fc90fe329fec2292201b19b7c3fc867f120d3b43d871b19cfe2896fe9ef2
+---
+
+# 现代桌面三平台分发
+
+## 目标与边界
+
+现有CI已自包含发布Windows/Linux/macOS，用户无需另装.NET，但上传的散文件夹缺少原生启动容器，Unix执行权限也不能依赖artifact ZIP保留。本切片将现有发布目录包装为Windows便携ZIP、Linux tar.gz及macOS app tar.gz，并在对应系统验证解压后启动。
+
+不实现安装器、签名/公证、自动升级、RDP或新连接协议；不改变默认数据路径或共享数据格式。现代入口继续使用现有用户数据根，显式`--data-dir`仍可指定便携数据。Win7产品和打包脚本保持原状。
+
+## 0. 术语约定
+
+- 发布目录：现有dotnet publish及PackageDistributionLicenses生成的自包含目录，含许可证、源码和运行时。
+- 发布包：包装该目录的独立归档，不等于GitHub Release公开发行。
+- Linux菜单安装：当前用户XDG数据目录中的gdterm.desktop，指向当前解压目录；卸载只移除本工具安装的菜单项，不删除程序或用户数据。
+
+## 行为增量
+
+- ADDED：Windows ZIP、Linux tar.gz和macOS `.app` tar.gz，附版本/RID/文件哈希清单及归档SHA-256；Unix包显式保留启动权限，macOS包含Info.plist及现有品牌图标。
+- ADDED：Linux可从任意工作目录运行`gdterm`，可显式安装/卸载当前用户菜单项；空格、引号和百分号路径可用，不需要root或Python运行时。
+- MODIFIED：CI对每个平台发布包运行解压/内容/实际启动验证，上传归档及证据；本地Linux以X11虚拟显示打开已打包的真实界面。
+
+## 设计与契约
+
+### 1. 决策与约束
+
+沿用现有dotnet publish、许可与对应源码归档，再用Python标准库处理平台容器。不新增NuGet、打包框架或系统安装依赖。输入必须是完整自包含目录；缺少apphost、托管程序集、runtime或许可/源码证据时拒绝。包内拒绝符号链接和用户数据目录，不将开发机data/logs混入分发。输出不能覆盖源发布目录或现有用户文件。
+
+Linux启动器只定位自身app目录并透传参数；菜单脚本只写当前用户applications目录，不复制程序、不用sudo、不注册URL协议、不隐式改PATH。已存在其他内容的菜单项拒绝覆盖；重复安装幂等，卸载仅删除与当前包路径匹配的菜单项。
+
+macOS使用标准Contents/MacOS与Resources容器，apphost及其依赖留在同目录；从现有256px PNG生成ICNS，保留同源商标素材。Windows为现有apphost设置已有ICO资源。包版本来自明确的构建版本参数，不以本机时间推测。仅接受明确支持的六种RID（win/linux/osx的x64/arm64），CI当前仍验证win-x64/linux-x64/osx-arm64。
+
+### 2. 名词与编排
+
+现状：CI发布目录 → 上传散文件；没有包级校验与解压启动门。
+变化：现有发布及许可门 → 校验输入 → 构造平台目录/清单 → 临时文件写归档后原子发布 → 解压并验证清单与权限 → 启动同一apphost验证既有CLI退出码 → 上传包/证据。Linux另验证真实窗口和菜单安装往返。
+
+名词与接口：`package.py --publish DIR --rid RID --version VERSION --output DIR`返回归档路径；输入错误非零且不产出看似有效的包。`smoke.py --packages DIR --rid RID --evidence-dir DIR [--native]`验证完整包和CLI拒绝未知参数的既有退出2；仅Linux `--native`在可用X11环境中打开真实`--ui-smoke`并关闭，缺显示不伪造成功。打包/测试留在tools/desktop-distribution，不向业务层新增类型。
+
+挂载点：CI现代矩阵的Publish后增加打包与解压冒烟；现代csproj增加Windows apphost图标；Linux包的显式菜单脚本；macOS Info.plist的CFBundleExecutable。
+
+### 3. 结构健康度与微重构
+
+##### 评估
+
+- 文件级：现代csproj约30行，仅发布属性与许可target；新增图标属性不混入业务。
+- 文件级：ci.yml已有多个独立job，本次仅修改现代矩阵的发布/上传步骤，复用现有构建和环境。
+- 目录级：tools按专项目录组织；新增desktop-distribution独立归属，不继续摊平根目录。模板与测试随本工具，不引入全局helper。
+- convention搜索未发现相关目录/命名约定。
+
+##### 结论：不做
+
+### 4. 验收契约
+
+- scenario-01：三平台真实自包含发布经打包后，解压清单哈希、运行时、原许可及源码内容均完整；Unix apphost/启动器有执行位；未知参数实际返回2而非缺运行时失败。
+- scenario-02：Linux从包含空格/中文/引号/百分号的路径及不同工作目录启动，并保留显式参数；真实窗口含原生VT绘制，正常关闭退出0。
+- scenario-03：隔离XDG用户目录安装菜单，再通过桌面文件执行程序；重复安装不重复，卸载只删除自己的菜单项，其他包路径/用户文件及数据保留；不合法XDG或冲突内容明确失败。
+- scenario-04：缺运行时、许可证、源码或含symlink/data的输入不生成有效包；坏包/篡改清单验证失败；失败不覆盖已有包或现有目录。
+- 反向核对：无新增业务副本、安装时无root/网络/密码输入、未把Win7迁到net10；macOS打包和apphost契约不声称Finder/Gatekeeper或签名/真机已验收。
+
+### 5. 与架构文档的关系
+
+回写现代发布链、平台容器及菜单与用户数据分离原则；路线图新增分发切片。platform-adapters整体保留in-progress，release-parity仍planned。
+
+## 执行计划
+
+- [x] S1：发布容器及失败边界（退出：包结构/输入/哈希/权限/原子发布回归通过）。
+- [x] S2：Linux启动与菜单生命周期（退出：特殊路径、实际桌面文件启动、安装卸载冲突和数据保留验证通过）。
+- [ ] S3：三平台CI挂载和当前构建验证（退出：真实自包含包启动、Linux原生窗口、CI三平台包验证通过）。
+- [ ] S4：按证据更新架构/路线图并验收（退出：门禁通过且未覆盖项明确）。
+
+## 执行证据
+
+- S1 RED：`python3 tools/desktop-distribution/test_distribution.py`退出1，缺少打包模块；随后S1/S2纯契约回归10项退出0，包含六RID容器、缺失/篡改、路径穿越、无覆盖和Linux特殊路径启动/安装卸载。
+- 本地现代linux-arm64自包含publish退出0，许可55组件147文件及当前源码归档校验通过；现有共享源码4条发布告警，未新增业务代码。真实linux-arm64发布包的原生专项在`/data/tmp/gdterm-distribution/evidence-04`退出0，401文件清单/权限、未知参数退出2、171参考像素、主窗口关闭退出0、特殊路径应用菜单启动、默认用户库初始化及菜单卸载保留数据通过。最终源码快照重打包后的专项在evidence-final继续核对。
+- 原生失败及修正：首轮desktop-file-validate发现特殊路径引号转义多一层，按系统校验修正并用`/bin/sh`接脚本路径避免GLib对首个含百分号命令的发现问题。夹具Alt+F4偶发被送给客户端而未关闭；替换为真实WM_DELETE_WINDOW请求并等待进程结束，使用旧libxdo的close_window曾触发X_DestroyWindow错误，已移除。冷启动portal采用既有专项同样的就绪等待。未把任何失败运行记为通过。
+- 契约补充：12项回归全部退出0，增加tar路径穿越/symlink和丢失Unix执行位反例。分层及反例、编码、安全门、i18n、UI静态门、token、feature-map、许可14项、Python语法和差异检查均通过。
+
+用户已授权按推荐值继续全部实现、无需逐项询问；本设计沿已批准跨平台路线落实分发切片，范围和常规实现选择按现有授权推进。
+
+- 最终本地：publish-final源码校验退出0；packages-final归档重建后，evidence-final原生专项退出0并确认菜单应用进程在关闭后结束。401文件完整性、执行位、系统菜单实际启动和数据保留通过，详见local-validation.json。

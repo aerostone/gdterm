@@ -1,0 +1,74 @@
+{
+  "platform": "Linux ARM64 / X11 under Xvfb and Openbox",
+  "commands": [
+    {
+      "command": "dotnet publish desktop/Gdterm.Desktop/Gdterm.Desktop.csproj -c Release -r linux-arm64 --self-contained true -p:Version=0.1.635",
+      "exit_code": 0,
+      "licenses_components": 55,
+      "license_files": 147
+    },
+    {
+      "command": "python3 tools/desktop-distribution/test_distribution.py",
+      "exit_code": 0,
+      "tests": 12
+    },
+    {
+      "command": "python3 tools/test-package-licenses.py",
+      "exit_code": 0,
+      "tests": 14
+    },
+    {
+      "command": "python3 tools/desktop-distribution/package.py --publish /data/tmp/gdterm-distribution/publish-final --rid linux-arm64 --version 0.1.635 --output /data/tmp/gdterm-distribution/packages-final",
+      "exit_code": 0
+    },
+    {
+      "command": "xvfb-run -a dbus-run-session -- python3 tools/desktop-distribution/smoke.py --packages /data/tmp/gdterm-distribution/packages-final --rid linux-arm64 --native --evidence-dir /data/tmp/gdterm-distribution/evidence-final",
+      "exit_code": 0
+    },
+    {
+      "command": "python3 tools/pack-source.py --output /data/tmp/gdterm-distribution/publish-final --check",
+      "exit_code": 0
+    }
+  ],
+  "static_gates": {
+    "layer_boundaries_and_self_test": 0,
+    "encoding": 0,
+    "ui_ux_lint": 0,
+    "tokens": 0,
+    "feature_map": 0,
+    "security_gate": 0,
+    "i18n": 0,
+    "python_syntax": 0,
+    "git_diff_check": 0
+  },
+  "source_snapshot_sha256": "1c6e52b1815817caaa1696780d846072c4e37750dd07ce23f19cc5bbea342222",
+  "distribution": {
+    "passed": true,
+    "rid": "linux-arm64",
+    "version": "0.1.635",
+    "archive": "gdterm-0.1.635-linux-arm64.tar.gz",
+    "archive_sha256": "c58a423e444b4bbeb3c205b786c7ea8f90766b8de819d665d4a5570c27428538",
+    "files_verified": 401,
+    "self_contained": true,
+    "special_path_extraction": true,
+    "inventory_and_permissions": true,
+    "apphost_exit_code": 2,
+    "global_dotnet_root_absent": true,
+    "native": {
+      "direct_window_painted": true,
+      "marker_pixels": 171,
+      "direct_exit_code": 0,
+      "installed_desktop_entry_launched": true,
+      "menu_process_exited": true,
+      "default_user_data_created": true,
+      "uninstall_preserved_data": true,
+      "backend": "Linux X11 / Xvfb + Openbox; actual OS input and screenshots"
+    }
+  },
+  "unverified": [
+    "Windows and macOS actual desktop interaction",
+    "macOS Finder/Gatekeeper/signing/notarization",
+    "Wayland",
+    "ARM64 Windows and x64 macOS actual apphost (container unit contracts only)"
+  ]
+}

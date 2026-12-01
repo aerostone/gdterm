@@ -88,3 +88,10 @@ items:
     status: done
     feature: 2026-12-02-desktop-terminal-images
     minimal_loop: false
+
+  - slug: desktop-distribution
+    description: 三平台自包含原生容器、Linux用户菜单和解压启动验证
+    depends_on: [desktop-local-pty]
+    status: in-progress
+    feature: 2026-12-02-desktop-distribution
+    minimal_loop: false

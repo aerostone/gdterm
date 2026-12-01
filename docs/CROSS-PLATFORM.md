@@ -35,6 +35,28 @@ Win7 继续使用 net462；Avalonia/net10 不进入经典解决方案。
 构建机需 Python 3.9+。自包含发布也会收集实际 .NET runtime 的第三方声明。
 详细分发约定见 [LICENSING.md](LICENSING.md)；这不代表完整工作区已迁移或三平台已真机验收。
 
+### 现代平台发布包
+
+现代CI产物`desktop-<RID>`包含归档及SHA-256校验文件：Windows为便携ZIP，Linux为tar.gz，macOS为含`gdterm.app`的tar.gz。自包含包内已有.NET运行时，使用者不需要另装SDK或.NET；仍需要操作系统的图形/字体等原生依赖。
+
+- Windows：解压后启动`Gdterm.Desktop.exe`；Win7继续使用经典net462发行包。
+- Linux：`tar -xzf gdterm-<版本>-linux-<架构>.tar.gz`，运行解压目录中的`./gdterm`。可执行`./install-desktop.sh --install`安装当前用户应用菜单，`--uninstall`移除；菜单指向当前目录，移动/删除程序前先卸载。脚本不需要sudo或Python，也不删除密码库或程序。已有其他来源的gdterm菜单项会拒绝覆盖。
+- macOS：解压tar.gz后将`gdterm.app`放到应用程序目录，再打开。包内含Info.plist和图标；目前是未签名开发产物，Finder/Gatekeeper、签名和公证仍待专门验收，不代表正式发行已完成。
+
+程序仍使用用户数据目录；需要便携存储时显式传`--data-dir`。不要在只读安装目录或macOS app包内保存密码库。升级时保留原数据目录，菜单卸载不影响该目录。
+
+构建机可使用Python3.11+标准库将现有自包含发布目录包装为平台包（支持win/linux/osx的x64/arm64；CI当前实际启动win-x64/linux-x64/osx-arm64）：
+
+```sh
+dotnet publish desktop/Gdterm.Desktop/Gdterm.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:Version=0.1.635 -o dist/desktop
+python3 tools/desktop-distribution/package.py --publish dist/desktop --rid linux-x64 --version 0.1.635 --output dist/packages
+python3 tools/desktop-distribution/smoke.py --packages dist/packages --rid linux-x64 --evidence-dir dist/distribution-evidence
+# Linux界面与应用菜单专项，需前述原生UI依赖及desktop-file-utils/libgtk-3-bin：
+xvfb-run -a dbus-run-session -- python3 tools/desktop-distribution/smoke.py --packages dist/packages --rid linux-x64 --native --evidence-dir dist/distribution-native
+```
+
+发布前校验许可证、对应源码和自包含运行时；包内`DISTRIBUTION.json`记录版本、RID、文件哈希及执行权限。CI实际解压并启动apphost，在不存在的DOTNET_ROOT下验证CLI退出码；Linux原生专项额外打开真实界面、通过系统应用菜单启动及验证卸载后数据保留。归档与manifest用于完整性检查，不替代数字签名；不把apphost契约等同于Windows/macOS桌面真机验收。
+
 ```sh
 dotnet build desktop/Gdterm.Desktop/Gdterm.Desktop.csproj
 dotnet run --project desktop/Gdterm.Desktop -- --language zh --data-dir /path/to/gdterm-data
