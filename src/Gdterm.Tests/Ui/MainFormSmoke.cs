@@ -240,7 +240,9 @@ namespace Gdterm.Tests.Ui
                 coordinator.ToggleRecording();
                 check(!terminal.IsSessionRecording && Directory.GetFiles(directory).Length == 1,
                     "session-recording-lock-during-consent-does-not-start");
-                File.WriteAllText(Path.Combine(outDir, "recording-workflow.json"),
+                string workflowEvidence = Path.Combine(outDir, "workflows");
+                Directory.CreateDirectory(workflowEvidence);
+                File.WriteAllText(Path.Combine(workflowEvidence, "recording-workflow.json"),
                     "{\"passed\":true,\"consentDecisionInjected\":true,\"cases\":7}");
             }
         }
