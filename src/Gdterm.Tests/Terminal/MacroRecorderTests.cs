@@ -25,18 +25,20 @@ namespace Gdterm.Tests.Terminal
             public bool Connected = true;
             public bool Receiving;
             public Action Sent;
+            public bool FailSend;
             public bool IsConnected { get { return Connected; } }
             public void Connect(ConnectionConfig c, CredentialPayload p, int rows, int cols) { }
             public void ConnectViaTunnel(ConnectionConfig c, CredentialPayload p, TunnelEndpoint t, int rows, int cols) { }
             public IList<string> GetRecentOutput(int n) { return new List<string>(); }
             public string GetSelection() { return ""; }
-            public void SendInput(string text) { Inputs.Add(text); Sent?.Invoke(); }
+            public void SendInput(string text) { if (FailSend) throw new IOException("send failed"); Inputs.Add(text); Sent?.Invoke(); }
             public void SendBytes(byte[] data) { Inputs.Add(System.Text.Encoding.UTF8.GetString(data)); }
             public void Resize(int cols, int rows) { }
             public bool IsZmodemReceiving { get { return Receiving; } }
             public void StartZmodemReceive(string d) { throw new NotSupportedException(); }
             public event EventHandler<TerminalOutputEventArgs> OutputReceived { add { } remove { } }
-            public event EventHandler Disconnected { add { } remove { } }
+            public event EventHandler Disconnected;
+            public void Disconnect() { Connected = false; Disconnected?.Invoke(this, EventArgs.Empty); }
             public object TryGetSshClient() { return null; }
             public void Dispose() { }
         }
@@ -51,6 +53,87 @@ namespace Gdterm.Tests.Terminal
             RejectMalformedSteps();
             ReplaySnapshotAndCancellation().GetAwaiter().GetResult();
             SaveReplacementAndFailureCleanup();
+            MacroSessionLifecycle().GetAwaiter().GetResult();
+        }
+
+        private static async Task MacroSessionLifecycle()
+        {
+            var target = new FakeSession();
+            var observed = new List<string>();
+            bool access = true;
+            using (var controller = new TerminalMacroSession(target, (text, source) => {
+                Assert.Equal(InputSource.Macro, source, "macro-session-confirm-source");
+                return Task.FromResult(true);
+            }, () => access, observed.Add))
+            {
+                controller.StartRecording(); controller.RecordInput("first\r");
+                using (var macro = controller.StopRecording())
+                {
+                    Assert.Equal("first\r", macro.GetReplayText(), "macro-session-recorded-success-input");
+                    Assert.Equal(false, controller.IsRecording, "macro-session-stop-recording");
+                    Assert.Equal(true, await controller.ReplayAsync(macro, 4, CancellationToken.None), "macro-session-replay");
+                    Assert.Equal("first\r", string.Join("", target.Inputs), "macro-session-fixed-target");
+                    Assert.Equal("first\r", string.Join("", observed), "macro-session-success-observer");
+                    Assert.Equal(false, controller.IsReplaying, "macro-session-replay-finished");
+                    target.FailSend = true;
+                    bool failed = false;
+                    try { await controller.ReplayAsync(macro, 1, CancellationToken.None); } catch (IOException) { failed = true; }
+                    Assert.Equal(true, failed, "macro-session-send-failure-visible");
+                    Assert.Equal(1, observed.Count, "macro-session-failed-send-not-observed");
+                    target.FailSend = false;
+                }
+                controller.StartRecording(); controller.RecordInput("discard");
+                controller.Suspend(); controller.Resume();
+                Assert.Equal(false, controller.IsRecording, "macro-session-lock-does-not-resume-recording");
+                Assert.Equal(0, controller.StepCount, "macro-session-lock-clears-secret-input");
+                access = false;
+                bool denied = false;
+                try { controller.StartRecording(); } catch (InvalidOperationException) { denied = true; }
+                Assert.Equal(true, denied, "macro-session-locked-record-denied");
+                access = true; controller.StartRecording(); target.Disconnect();
+                Assert.Equal(false, controller.IsRecording, "macro-session-disconnect-stops-recording");
+                Assert.Equal(0, controller.StepCount, "macro-session-disconnect-discards");
+            }
+            target = new FakeSession();
+            var prompt = new TaskCompletionSource<bool>();
+            using (var macro = new MacroRecorder())
+            using (var controller = new TerminalMacroSession(target, (_, source) => prompt.Task, () => true, null))
+            {
+                macro.StartRecording(); macro.RecordInput("must-not-send\r"); macro.StopRecording();
+                var running = controller.ReplayAsync(macro, 1, CancellationToken.None);
+                Assert.Equal(true, controller.IsReplaying, "macro-session-pending-confirmation-busy");
+                Assert.Equal(false, await controller.ReplayAsync(macro, 1, CancellationToken.None), "macro-session-concurrent-replay-denied");
+                controller.Suspend(); controller.Resume(); prompt.SetResult(true);
+                bool canceled = false;
+                try { await running; } catch (OperationCanceledException) { canceled = true; }
+                Assert.Equal(true, canceled, "macro-session-fast-unlock-cannot-revive-replay");
+                Assert.Equal(0, target.Inputs.Count, "macro-session-stale-confirmation-zero-send");
+            }
+            foreach (var reason in new[] { "cancel", "lock", "disconnect", "dispose", "transfer" })
+            {
+                string path = Path.GetTempFileName();
+                try
+                {
+                    File.WriteAllText(path, "{\"version\":1,\"steps\":[{\"delay\":0,\"type\":0,\"input\":\"first\"},{\"delay\":800,\"type\":0,\"input\":\"forbidden\"}]}");
+                    target = new FakeSession();
+                    using (var cancel = new CancellationTokenSource())
+                    using (var macro = MacroRecorder.FromFile(path))
+                    using (var controller = new TerminalMacroSession(target, (_, source) => Task.FromResult(true), () => true, null))
+                    {
+                        target.Sent = () => {
+                            if (reason == "cancel") cancel.Cancel();
+                            else if (reason == "lock") { controller.Suspend(); controller.Resume(); }
+                            else if (reason == "disconnect") target.Disconnect();
+                            else if (reason == "dispose") controller.Dispose();
+                            else target.Receiving = true;
+                        };
+                        try { await controller.ReplayAsync(macro, 1, cancel.Token); } catch (OperationCanceledException) { }
+                        Assert.Equal("first", string.Join("", target.Inputs), "macro-session-no-delayed-input-" + reason);
+                        Assert.Equal(false, controller.IsReplaying, "macro-session-no-stale-busy-" + reason);
+                    }
+                }
+                finally { File.Delete(path); }
+            }
         }
 
         private static void RecordSteps()

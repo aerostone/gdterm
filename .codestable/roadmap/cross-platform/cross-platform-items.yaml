@@ -20,10 +20,10 @@ items:
     feature: 2026-11-30-desktop-secure-workspace
     minimal_loop: false
   - slug: platform-adapters
-    description: 本地 PTY、RDP、系统集成和平台打包
+    description: 本地 PTY、RDP、系统集成和平台打包（feature为已交付PTY切片，整项仍未完成）
     depends_on: [desktop-workspace]
     status: in-progress
-    feature: null
+    feature: 2026-12-01-desktop-local-pty
     minimal_loop: false
   - slug: release-parity
     description: 各 OS 真机行为一致性及发布验收
@@ -73,4 +73,11 @@ items:
     depends_on: [desktop-macro-workspace]
     status: done
     feature: 2026-12-01-desktop-session-recording
+    minimal_loop: false
+
+  - slug: desktop-terminal-macro-parity
+    description: SSH、本地PTY、Telnet和串口共用输入宏生命周期
+    depends_on: [desktop-macro-workspace, desktop-device-terminals]
+    status: in-progress
+    feature: 2026-12-01-desktop-terminal-macro-parity
     minimal_loop: false

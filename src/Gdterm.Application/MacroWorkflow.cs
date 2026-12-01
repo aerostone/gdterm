@@ -13,9 +13,16 @@ namespace Gdterm.ApplicationServices
     /// </summary>
     public sealed class MacroWorkflow
     {
-        public async Task<bool> ReplayAsync(MacroRecorder macro, ITerminalSession session,
+        public Task<bool> ReplayAsync(MacroRecorder macro, ITerminalSession session,
             Func<string, InputSource, Task<bool>> confirm,
             Func<bool> canSend, double speed, CancellationToken cancellationToken)
+        {
+            return ReplayAsync(macro, session, confirm, canSend, speed, cancellationToken, null);
+        }
+
+        public async Task<bool> ReplayAsync(MacroRecorder macro, ITerminalSession session,
+            Func<string, InputSource, Task<bool>> confirm,
+            Func<bool> canSend, double speed, CancellationToken cancellationToken, Action<string> inputSent)
         {
             if (macro == null) throw new ArgumentNullException("macro");
             if (session == null) throw new ArgumentNullException("session");
@@ -43,6 +50,7 @@ namespace Gdterm.ApplicationServices
                 if (step.StepType == MacroStepType.Input)
                 {
                     session.SendInput(step.Input);
+                    inputSent?.Invoke(step.Input);
                 }
             }
             return true;

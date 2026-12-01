@@ -30,22 +30,21 @@ internal sealed class MacroWindow : Window
 
     private readonly string directory;
     private readonly WorkspaceSecurity security;
-    private readonly Func<SshPane> activePane;
+    private readonly Func<TerminalView> activePane;
     private readonly ListBox list = new() { MinHeight = 180, Focusable = true };
     private readonly TextBox name = new() { Watermark = L10n.T("宏名称（存于 data/macros/）：") };
     private readonly ComboBox speed = new() { ItemsSource = new[] { "1x", "2x", "4x" }, SelectedIndex = 0, Width = 90 };
     private readonly TextBlock status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 8) };
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(400) };
     private MacroRecorder pending;
-    private SshPane recordSource;
-    private SshPane pendingSource;
-    private object recordIdentity;
+    private TerminalView recordSource;
+    private TerminalView pendingSource;
     private CancellationTokenSource replay;
     private bool closed, busy;
     private readonly List<(Button Button, Func<bool> Enabled)> actions = new();
     private bool Allowed => !closed && !security.IsLocked;
 
-    public MacroWindow(string directory, WorkspaceSecurity security, Func<SshPane> activePane)
+    public MacroWindow(string directory, WorkspaceSecurity security, Func<TerminalView> activePane)
     {
         this.directory = directory ?? throw new ArgumentNullException(nameof(directory));
         this.security = security ?? throw new ArgumentNullException(nameof(security));
@@ -57,9 +56,9 @@ internal sealed class MacroWindow : Window
         var warning = new TextBlock { Text = L10n.T("宏会记录实际发送到终端的输入，可能包含密码；宏文件未加密并保存在本机。"),
             TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 2, 4, 10) };
         var toolbar = new WrapPanel();
-        Add(toolbar, L10n.T("● 录制"), StartRecording, () => !busy && recordSource == null && activePane()?.IsConnected == true);
+        Add(toolbar, L10n.T("● 录制"), StartRecording, () => !busy && recordSource == null && activePane()?.Macros.IsConnected == true);
         Add(toolbar, L10n.T("■ 停止"), StopRecording, () => recordSource != null);
-        Add(toolbar, L10n.T("▶ 回放"), ReplaySelected, () => !busy && recordSource == null && list.SelectedItem != null && activePane()?.IsConnected == true);
+        Add(toolbar, L10n.T("▶ 回放"), ReplaySelected, () => !busy && recordSource == null && list.SelectedItem != null && activePane()?.Macros.IsConnected == true);
         Add(toolbar, L10n.T("取消回放"), () => { replay?.Cancel(); return Task.CompletedTask; }, () => busy);
         Add(toolbar, L10n.T("导入"), Import);
         Add(toolbar, L10n.T("导出"), Export, () => list.SelectedItem != null);
@@ -104,7 +103,7 @@ internal sealed class MacroWindow : Window
         Closed += (_, _) =>
         {
             closed = true; timer.Stop(); replay?.Cancel();
-            recordSource?.StopMacroRecording()?.Dispose(); recordSource = null;
+            recordSource?.Macros.StopRecording()?.Dispose(); recordSource = null;
             pending?.Dispose(); pending = null;
         };
         Refresh();
@@ -146,37 +145,37 @@ internal sealed class MacroWindow : Window
     private void UpdateRecordingStatus()
     {
         if (!Allowed) return;
-        if ((recordSource != null && (!recordSource.IsConnected || recordSource.MacroSessionIdentity != recordIdentity)) ||
-            (pendingSource != null && (!pendingSource.IsConnected || pendingSource.MacroSessionIdentity != recordIdentity)))
+        if ((recordSource != null && !recordSource.Macros.IsConnected) ||
+            (pendingSource != null && !pendingSource.Macros.IsConnected))
         {
-            recordSource?.StopMacroRecording()?.Dispose(); recordSource = null;
+            recordSource?.Macros.StopRecording()?.Dispose(); recordSource = null;
             pending?.Dispose(); pending = null; pendingSource = null;
             status.Text = L10n.T("录制源已断开或录制已结束。"); return;
         }
-        if (recordSource?.IsMacroRecording == true)
-            status.Text = L10n.T("正在录制… ") + recordSource.MacroStepCount + L10n.T(" 步");
+        if (recordSource?.Macros.IsRecording == true)
+            status.Text = L10n.T("正在录制… ") + recordSource.Macros.StepCount + L10n.T(" 步");
     }
 
     private async Task StartRecording()
     {
         var pane = activePane();
-        if (!Allowed || busy || recordSource?.IsMacroRecording == true) return;
-        if (pane?.IsConnected != true) { status.Text = L10n.T("当前终端未连接。"); return; }
+        if (!Allowed || busy || recordSource?.Macros.IsRecording == true) return;
+        if (pane?.Macros.IsConnected != true) { status.Text = L10n.T("当前终端未连接。"); return; }
         if (await Dialogs.Choose(this, L10n.T("开始录制"), L10n.T("宏会记录实际发送到终端的输入，可能包含密码；宏文件未加密并保存在本机。") +
             (pending != null ? "\n" + L10n.T("未保存的宏将被丢弃。是否继续？") : ""), L10n.T("开始录制")) != 1) return;
-        if (!Allowed || activePane() != pane || !pane.IsConnected) return;
+        if (!Allowed || activePane() != pane || !pane.Macros.IsConnected) return;
         pending?.Dispose(); pending = null;
-        pane.StartMacroRecording();
-        recordSource = pane; recordIdentity = pane.MacroSessionIdentity; pendingSource = null;
+        pane.Macros.StartRecording();
+        recordSource = pane; pendingSource = null;
         Owner?.Activate();
-        pane.FocusInput();
+        pane.Focus();
         status.Text = L10n.T("正在录制… 录制源锁定为当前标签页；切换标签不影响录制。");
     }
 
     private Task StopRecording()
     {
         if (!Allowed) return Task.CompletedTask;
-        var completed = recordSource?.StopMacroRecording();
+        var completed = recordSource?.Macros.StopRecording();
         pendingSource = recordSource;
         recordSource = null;
         if (completed == null) { status.Text = L10n.T("录制源已断开或录制已结束。"); return Task.CompletedTask; }
@@ -244,15 +243,15 @@ internal sealed class MacroWindow : Window
         var selected = list.SelectedItem as MacroItem;
         var pane = activePane();
         if (!Allowed || selected == null) { status.Text = L10n.T("请先选择宏。"); return; }
-        if (pane?.IsConnected != true) { status.Text = L10n.T("当前终端未连接。"); return; }
-        if (busy || recordSource?.IsMacroRecording == true) return;
+        if (pane?.Macros.IsConnected != true) { status.Text = L10n.T("当前终端未连接。"); return; }
+        if (busy || recordSource?.Macros.IsRecording == true) return;
         var current = new CancellationTokenSource(); replay = current; busy = true;
         UpdateButtons();
         try
         {
             using (var macro = MacroRecorder.FromFile(selected.Path))
             {
-                bool completed = await pane.ReplayMacroAsync(macro, SelectedSpeed(), current.Token);
+                bool completed = await pane.Macros.ReplayAsync(macro, SelectedSpeed(), current.Token);
                 if (Allowed) status.Text = completed ? L10n.T("回放完成。") : L10n.T("回放已取消或目标会话已变化。");
             }
         }

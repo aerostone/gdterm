@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "suite": "terminal-macros",
+  "build_sha256": "671b7994c490f4638e25a0cd0a27652d3cf001996e2a4f1b4ee0b8872412ea9c",
+  "build_artifacts_sha256": {
+    "Gdterm.Desktop.dll": "671b7994c490f4638e25a0cd0a27652d3cf001996e2a4f1b4ee0b8872412ea9c",
+    "Gdterm.Shared.dll": "b89867903d506ba479be0f63b386030fa38980635b63afd287eeb9a4d9402d35",
+    "Gdterm.Platform.dll": "1911200e14fd3ce82f7f61328a9161661e9f0948b40ee6b0ba02ad5f2a9b4039"
+  },
+  "renderer": null,
+  "workspace": null,
+  "ssh_window": null,
+  "logon_script": null,
+  "secure_workspace": null,
+  "session_workflows": null,
+  "route_transfer": null,
+  "proxy_authentication": null,
+  "legacy_recovery": null,
+  "local_pty": null,
+  "device_terminals": null,
+  "picker_lock": null,
+  "password_change": null,
+  "otp_management": null,
+  "macro_workspace": null,
+  "session_recordings": null,
+  "data_root_isolated": true,
+  "terminal_macro_parity": {
+    "local": {
+      "real_record_save_reopen": true,
+      "real_replay_effect_or_bytes": true,
+      "dangerous_macro_denied": true,
+      "manual_input_blocked_during_replay": true,
+      "cancel_and_lock_stop_delayed_input": true
+    },
+    "telnet": {
+      "real_record_save_reopen": true,
+      "real_replay_effect_or_bytes": true,
+      "dangerous_macro_denied": true,
+      "manual_input_blocked_during_replay": true,
+      "cancel_and_lock_stop_delayed_input": true
+    },
+    "serial": {
+      "real_record_save_reopen": true,
+      "real_replay_effect_or_bytes": true,
+      "dangerous_macro_denied": true,
+      "manual_input_blocked_during_replay": true,
+      "cancel_and_lock_stop_delayed_input": true
+    },
+    "disconnect_reconnect_does_not_retarget": true,
+    "protocol_replies_excluded_from_macro_and_live_during_replay": true,
+    "native_macro_replay_captured_as_session_input": true,
+    "serial_coverage": "Unix PTY; no physical serial hardware claim",
+    "exit_code": 0
+  },
+  "operating_system_ui_input": "X11 keyboard events through libxdo"
+}

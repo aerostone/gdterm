@@ -220,9 +220,9 @@ xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suit
 
 现代工作区「宏管理」（Ctrl+Shift+M）支持录制、停止、保存、重开、导入/导出、删除和 1x/2x/4x 回放。在宏窗口中，Ctrl+Shift+R 启停录制、Ctrl+Shift+F 填写名称、Ctrl+S 保存、Enter 回放选中项、Ctrl+Shift+X 取消回放、Ctrl+Shift+I/E 导入/导出、Delete 删除。
 
-录制源固定为开始时的 SSH 标签；回放目标固定为开始回放时的 SSH 标签，切换标签不会改变目标。键盘、控制键和粘贴只在发送成功后记录。宏文件沿用 `<data-root>/macros/*.json` v1，两个宿主直接编译同一 MacroRecorder 和 MacroWorkflow；损坏文件不会执行，导入先校验并原子保存，覆盖和删除需要确认。
+录制源固定为开始时的终端实例（SSH、本地PTY、Telnet或串口）；回放目标固定为开始回放时的终端实例，切换标签不会改变目标。键盘、控制键和粘贴只在发送成功后记录。宏文件沿用 `<data-root>/macros/*.json` v1，两个宿主直接编译同一 MacroRecorder 和 MacroWorkflow；损坏文件不会执行，导入先校验并原子保存，覆盖和删除需要确认。
 
-宏记录终端输入，可能包含密码，并以明文保存在本机；开始录制前会提示。回放先将完整输入交给既有危险命令确认，拒绝不发送。确认后和每个延迟后重新检查锁定、连接及原会话身份，取消/锁定/断开会停止后续输入；已发送的输入不能撤销。锁定或录制源断开会清除未保存录制，解锁不自动恢复。此入口当前针对 SSH，Telnet/串口宏入口仍待后续迁移；终端输出录制现由独立录制中心提供。
+宏记录终端输入，可能包含密码，并以明文保存在本机；开始录制前会提示。回放先将完整输入交给既有危险命令确认，拒绝不发送。确认后和每个延迟后重新检查锁定、连接及原会话身份，取消/锁定/断开会停止后续输入；已发送的输入不能撤销。锁定或录制源断开会清除未保存录制，解锁不自动恢复。四类终端沿同一入口操作；设备锁定仍会释放连接，重新连接不会继承旧宏。本地和SSH解锁保留原会话，但旧宏不会继续。宏回放的成功输入会进入已开启的会话录制审计；自动协议回复保持可用且不会进入用户宏，回放期间手工输入不会交错。终端输出录制由独立录制中心提供。
 
 原生专项验证：
 
@@ -230,7 +230,7 @@ xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suit
 xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suite macros --evidence-dir /tmp/gdterm-macros
 ```
 
-该套件使用操作系统键盘、剪贴板、文件选择器和隔离 SSH 服务；验证远端实际副作用、录制源/回放目标固定、危险命令拒绝，以及取消/锁定/断线后不发送后续命令。也纳入 `--suite all`。
+该套件使用操作系统键盘、剪贴板、文件选择器和隔离 SSH 服务；验证远端实际副作用、录制源/回放目标固定、危险命令拒绝，以及取消/锁定/断线后不发送后续命令。也纳入 `--suite all`。`--suite macros`同时运行SSH和本地/设备专项；只跑新增部分可用`--suite terminal-macros`，其中Telnet使用真实TCP，串口使用Unix PTY。
 
 
 ## 会话录制与文本日志

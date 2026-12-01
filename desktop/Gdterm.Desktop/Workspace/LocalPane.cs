@@ -108,7 +108,7 @@ internal sealed class LocalPane : UserControl, ISessionPane
         old?.Dispose();
         if (!closed) status.Text = L10n.T("已断开");
     }
-    public void SetLocked(bool locked) { IsEnabled = !locked; if (locked) terminal?.Capture.Stop(); }
+    public void SetLocked(bool locked) { IsEnabled = !locked; terminal?.SetLocked(locked); }
     public void FocusInput() => terminal?.Focus();
     public void Dispose() { if (closed) return; closed = true; Disconnect(); }
 }

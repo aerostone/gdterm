@@ -427,7 +427,7 @@ ConnectionStoreJson实例接收动态主密码提供者，真正保存代理pass
 
 `src/Gdterm.Application/MacroWorkflow.cs` 是两个界面的回放入口：快照一次 → 拼接所有输入并以 `InputSource.Macro` 调用既有确认 → 确认后重验 → 每步延时/取消/会话及传输状态重验 → 发送。检查与执行使用同一份快照，未提供非空宏确认回调则拒绝；速度必须有限且大于零。取消或失效只能停止后续发送，无法撤销已发送输入。
 
-经典 `MacroPanel` 与现代 `Workspace/Macros/MacroWindow` 只适配列表、对话框、文件选择和状态反馈；现代 `SshPane`/`TerminalView`、经典 `TerminalControl` 在成功发送后记录。录制源和回放目标分别在开始时固定，不跟随活动标签。锁定/断开取消回放并清除未保存录制，重连不复用旧会话；窗口关闭清理订阅和录制。宏明文格式沿用既有契约，开始前明示可能记录密码；本切片不包含输出录屏、宏加密和现代设备终端宏入口。
+经典 `MacroPanel` 与现代 `Workspace/Macros/MacroWindow` 只适配列表、对话框、文件选择和状态反馈；现代四类终端通过公共 `TerminalView`、经典通过 `TerminalControl` 在成功发送后记录。共享 `TerminalMacroSession` 固定一个 `ITerminalSession`，持有录制和回放取消状态；宏窗口不依赖SSH页面。录制源和回放目标分别在开始时固定，不跟随活动标签。锁定/断开取消回放并清除未保存录制，重连不复用旧会话；窗口关闭清理订阅和录制。宏明文格式沿用既有契约，开始前明示可能记录密码；本切片不包含输出录像和宏加密。现代SSH/本地PTY/Telnet/串口均有同一宏入口；锁定使用Suspend取消令牌并清空录制，Resume只允许新操作，不能复活旧确认或延迟回放。MacroWorkflow的成功发送观察回调接到TerminalCapture；失败发送不触发观察，自动协议回复只写会话审计，不写用户宏。
 
 可复用结论：宏的安全预检不能读取一份内容后再对可变录制器另取执行内容；预检及执行必须共享不可变快照，宿主确认返回后仍要重验会话。共享断言在两个运行时执行，原生 `tools/cross-platform-smoke/macros.py` 用真实 SSH 副作用验证界面挂载。
 

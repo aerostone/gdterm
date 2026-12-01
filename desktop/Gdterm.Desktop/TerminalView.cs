@@ -14,6 +14,7 @@ using Gdterm.Core;
 using Gdterm.Security;
 using Gdterm.Terminal;
 using Gdterm.Terminal.Rendering.Vt;
+using Gdterm.ApplicationServices;
 
 namespace Gdterm.Desktop;
 
@@ -22,7 +23,6 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private readonly ITerminalSession session;
     private readonly Func<string, InputSource, Task<bool>> confirm;
     private readonly Action<string> status, recordCommand;
-    private readonly Action<string> recordInput;
     private readonly StringBuilder line = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private readonly MouseWheelDeltaAccumulator wheel = new();
@@ -35,6 +35,12 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     public event Action FindRequested;
     public bool CanCapture => Available;
     public TerminalCapture Capture { get; } = new();
+    public TerminalMacroSession Macros { get; }
+    public void SetLocked(bool locked)
+    {
+        if (locked) { Macros.Suspend(); Capture.Stop(); line.Clear(); }
+        else Macros.Resume();
+    }
     private ConnectionConfig captureConfig;
     private string captureRoot;
     private bool capturePrompt;
@@ -78,13 +84,13 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
     private void CaptureDisconnected(object sender, EventArgs args) => Capture.Stop();
 
     public TerminalView(ITerminalSession session, Func<string, InputSource, Task<bool>> confirm,
-        Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null,
-        Action<string> recordInput = null) : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines), profile)
+        Action<string> status, Action<string> recordCommand, TerminalProfile profile, Func<bool> canInteract = null)
+        : base(new VtTerminalEngine(80, 24, profile.ScrollbackLines), profile)
     {
         this.session = session; this.confirm = confirm; this.status = status; this.recordCommand = recordCommand;
-        this.recordInput = recordInput;
         this.profile = profile;
         this.canInteract = canInteract ?? (() => true);
+        Macros = new TerminalMacroSession(session, confirm, () => !disposed && this.canInteract(), text => Capture.Input(text));
         ime = new TerminalImeClient(this);
         AddHandler(TextInputMethodClientRequestedEvent, (_, e) => e.Client = ime);
         Engine.TerminalName = profile.TerminalType;
@@ -92,7 +98,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         Focusable = true;
         Engine.SendToHost += (_, bytes) => {
             if (disposed || !this.canInteract() || !session.IsConnected) return;
-            try { session.SendBytes(bytes); RecordSent(Encoding.UTF8.GetString(bytes), bytes); }
+            try { session.SendBytes(bytes); Capture.Input(bytes); }
             catch (Exception ex) { status(ex.Message); }
         };
         Capture.Failed += ex => Dispatcher.UIThread.Post(() => { if (!disposed) status(L10n.T("终端记录已停止：") + ex.Message); });
@@ -119,11 +125,11 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         PointerMoved += (_, e) => {
             Cursor = new Cursor(StandardCursorType.Ibeam);
             var p = Cell(e.GetPosition(this));
-            if (reporting) Engine.MouseMove(p.X, p.Y, reportButton, Ctrl(e), Shift(e));
+            if (reporting && Available) Engine.MouseMove(p.X, p.Y, reportButton, Ctrl(e), Shift(e));
             if (selecting) { SelectionEnd = p; InvalidateVisual(); }
         };
         PointerReleased += (_, e) => {
-            if (reporting) { var p = Cell(e.GetPosition(this)); Engine.MouseRelease(p.X, p.Y, Ctrl(e), Shift(e)); }
+            if (reporting && Available) { var p = Cell(e.GetPosition(this)); Engine.MouseRelease(p.X, p.Y, Ctrl(e), Shift(e)); }
             bool copy = selecting && profile.CopyOnSelect;
             reporting = selecting = false; e.Pointer.Capture(null);
             if (copy) _ = CopySafely();
@@ -132,7 +138,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         PointerWheelChanged += (_, e) => {
             int steps = wheel.Add((int)Math.Round(e.Delta.Y * 120));
             var p = Cell(e.GetPosition(this));
-            if (Engine.IsMouseTrackingEnabled && !Shift(e))
+            if (Available && Engine.IsMouseTrackingEnabled && !Shift(e))
                 for (int i = 0; i < Math.Abs(steps); i++) Engine.MouseWheel(p.X, p.Y, steps > 0 ? 0 : 1, Ctrl(e), false);
             else { Engine.ScrollViewport(-steps * 3); SelectionStart = null; }
             InvalidateVisual(); e.Handled = true;
@@ -153,17 +159,17 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         }
         Dispatcher.UIThread.Post(() => { if (!disposed) InvalidateVisual(); });
     }
-    private bool Available => !disposed && canInteract() && !waiting && session.IsConnected && !session.IsZmodemReceiving;
+    private bool Available => !disposed && canInteract() && !waiting && !Macros.IsReplaying && session.IsConnected && !session.IsZmodemReceiving;
     private bool Send(string text)
     {
         if (!Available) return false;
         try { session.SendInput(text); RecordSent(text); return true; }
         catch (Exception ex) { status(ex.Message); return false; }
     }
-    private void RecordSent(string text, byte[] original = null)
+    private void RecordSent(string text)
     {
-        if (original == null) Capture.Input(text); else Capture.Input(original);
-        try { recordInput?.Invoke(text); }
+        Capture.Input(text);
+        try { Macros.RecordInput(text); }
         catch (Exception ex) { status(L10n.T("宏输入记录失败：") + ex.Message); }
     }
     private async Task<bool> Inspect(string text, InputSource source)
@@ -254,7 +260,7 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         Focus(); var p = Cell(e.GetPosition(this)); var props = e.GetCurrentPoint(this).Properties;
         if (props.IsRightButtonPressed && profile.ShouldPasteOnRightClick(Shift(e), Available)) { await Paste(); }
         else if (props.IsRightButtonPressed ? profile.ShouldForwardRightClick(Shift(e), Engine.IsMouseTrackingEnabled, Available)
-                : Engine.IsMouseTrackingEnabled && !Shift(e)) {
+                : Available && Engine.IsMouseTrackingEnabled && !Shift(e)) {
             reportButton = props.IsRightButtonPressed ? 2 : props.IsMiddleButtonPressed ? 1 : 0;
             Engine.MousePress(p.X, p.Y, reportButton, Ctrl(e), false); reporting = true; e.Pointer.Capture(this);
         }
@@ -272,5 +278,5 @@ internal sealed class TerminalView : TerminalCanvas, IDisposable
         e.Handled = true; InvalidateVisual(); await Task.CompletedTask;
     }
     private void HidePointer() { if (profile.HideMousePointerWhileTyping) Cursor = new Cursor(StandardCursorType.None); }
-    public void Dispose() { disposed = true; timer.Stop(); session.OutputReceived -= Output; session.Disconnected -= CaptureDisconnected; Capture.Dispose(); Engine.Dispose(); }
+    public void Dispose() { disposed = true; Macros.Dispose(); timer.Stop(); session.OutputReceived -= Output; session.Disconnected -= CaptureDisconnected; Capture.Dispose(); Engine.Dispose(); }
 }

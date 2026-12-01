@@ -43,8 +43,6 @@ internal sealed class SshPane : UserControl, ISessionPane
     private SessionFileTransfer transfer;
     private SessionTransferOperation transferOperation;
     private TunnelManager tunnel;
-    private MacroRecorder macroRecorder = new();
-    private CancellationTokenSource macroReplay;
     private bool closed, connecting, choosingZmodem;
 
     private readonly LogonScriptStore logonScripts;
@@ -56,9 +54,6 @@ internal sealed class SshPane : UserControl, ISessionPane
     public TerminalView CaptureTerminal => terminal;
     public bool HasSession => session != null || connecting;
     public bool IsConnected => Allowed && session?.IsConnected == true;
-    public bool IsMacroRecording => macroRecorder?.IsRecording == true;
-    public int MacroStepCount => macroRecorder?.StepCount ?? 0;
-    public object MacroSessionIdentity => session;
     public string TargetLabel => session?.Hostname;
     public Func<CancellationToken, ISshRemoteSession> CaptureToolTarget()
     {
@@ -170,8 +165,7 @@ internal sealed class SshPane : UserControl, ISessionPane
         {
             ssh = SshSessionFactory.Create(new TerminalEndpoint { Host = config.Host, Port = n });
             var view = new TerminalView(ssh, Confirm, msg => status.Text = msg,
-                command => audit.LogCommand(config.Id, command), TerminalProfile.FromMetadata(config.Metadata), () => Allowed && macroReplay == null,
-                input => { if (Allowed && session == ssh) macroRecorder?.RecordInput(input); });
+                command => audit.LogCommand(config.Id, command), TerminalProfile.FromMetadata(config.Metadata), () => Allowed && session == ssh);
             view.ConfigureCapture(config, security.DataRoot);
             view.FindRequested += async () => { try { await ShowBuffer(); } catch (Exception ex) { status.Text = ex.Message; } };
             session = ssh; terminal = view; connecting = true; login.IsEnabled = false;
@@ -213,64 +207,13 @@ internal sealed class SshPane : UserControl, ISessionPane
     public void SetLocked(bool locked)
     {
         IsEnabled = !locked;
+        terminal?.SetLocked(locked);
         if (!locked) return;
-        terminal?.Capture.Stop();
-        CancelMacroReplay();
-        DiscardMacroRecording();
         password.Text = ""; key.Text = "";
         transfer?.Cancel(false);
         session?.CancelZmodemReceive();
     }
 
-    public void StartMacroRecording()
-    {
-        if (!IsConnected || macroReplay != null) throw new InvalidOperationException(L10n.T("当前终端未连接或正在回放。"));
-        DiscardMacroRecording();
-        macroRecorder = new MacroRecorder();
-        macroRecorder.StartRecording();
-    }
-
-    public MacroRecorder StopMacroRecording()
-    {
-        if (!IsMacroRecording) return null;
-        macroRecorder.StopRecording();
-        var completed = macroRecorder;
-        macroRecorder = new MacroRecorder();
-        return completed;
-    }
-
-    public async Task<bool> ReplayMacroAsync(MacroRecorder macro, double speed, CancellationToken cancellationToken)
-    {
-        var target = session;
-        if (!Allowed || target?.IsConnected != true || macroReplay != null || IsMacroRecording) return false;
-        var current = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        macroReplay = current;
-        try
-        {
-            return await new MacroWorkflow().ReplayAsync(macro, target,
-                (text, source) => Confirm(text, source),
-                () => Allowed && session == target && target.IsConnected,
-                speed, current.Token);
-        }
-        finally
-        {
-            if (macroReplay == current) macroReplay = null;
-            current.Dispose();
-        }
-    }
-
-    private void CancelMacroReplay()
-    {
-        try { macroReplay?.Cancel(); } catch (ObjectDisposedException) { }
-    }
-
-    private void DiscardMacroRecording()
-    {
-        if (macroRecorder == null) return;
-        try { if (macroRecorder.IsRecording) macroRecorder.StopRecording(); } catch { }
-        macroRecorder.Dispose();
-        macroRecorder = new MacroRecorder();
-    }
     public void FocusInput() { if (session == null) host.Focus(); else terminal?.Focus(); }
     private async Task ShowBuffer()
     {
@@ -283,8 +226,6 @@ internal sealed class SshPane : UserControl, ISessionPane
     private void Disconnect(bool restoreFormFocus = false)
     {
         bool restoreFocus = restoreFormFocus || (Owner?.IsActive == true && terminal?.IsKeyboardFocusWithin == true);
-        CancelMacroReplay();
-        DiscardMacroRecording();
         var old = session; session = null;
         transfer?.Disconnect(); transfer = null;
         terminal?.Dispose(); terminal = null;

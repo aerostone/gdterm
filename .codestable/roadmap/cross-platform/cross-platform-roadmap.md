@@ -60,3 +60,5 @@ related_architecture: [ARCHITECTURE]
 2026-12-01：宏工作区通过daab353的GitHub 46619983172与AppVeyor 55200089，两运行时各1254断言、完整原生all、Windows像素/矩阵及三平台发布通过。desktop-macro-workspace标done；日志/输出录制、RDP、系统集成与目标真机验收仍待后续。
 
 2026-12-01：同源会话录制、文本日志和现代本地回放中心通过76d2a01的GitHub 46642345918与AppVeyor 55200856；三平台共享契约/真实PTY/自包含发布、Windows 1815条单测及显示矩阵、Linux完整原生all通过。desktop-session-recording标done；desktop-workspace、platform-adapters仍in-progress，release-parity仍planned，RDP/系统集成与目标真机继续单列。
+
+2026-12-01：补齐四类终端输入宏，公共TerminalView接共享TerminalMacroSession，移除SSH页专有宏生命周期。net8/net10共享各1365断言、14工程经典编译和本地/Telnet/串口PTY原生专项通过；完整all和同提交CI继续验证。platform-adapters补齐最先交付的本地PTY切片引用以满足YAML契约，整项保持in-progress；该链接不表示RDP/系统集成已验收。

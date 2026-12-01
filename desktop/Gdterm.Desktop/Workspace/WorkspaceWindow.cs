@@ -269,7 +269,7 @@ internal sealed class WorkspaceWindow : Window, IHostKeyPrompt
     {
         if (macroWindow?.IsVisible == true) { macroWindow.Activate(); return Task.CompletedTask; }
         macroWindow = new MacroWindow(Path.Combine(root, "macros"), security, () =>
-            tabs.SelectedItem is TabItem tab && pages.TryGetValue(tab, out var pane) ? pane as SshPane : null);
+            tabs.SelectedItem is TabItem tab && pages.TryGetValue(tab, out var pane) ? pane.CaptureTerminal : null);
         macroWindow.Closed += (_, _) => macroWindow = null;
         macroWindow.Show(this);
         return Task.CompletedTask;
