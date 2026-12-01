@@ -127,6 +127,7 @@ namespace Gdterm.Tests.ApplicationServices
                         "--password-change-interrupt " + Quote(root) + " " + stage;
                     using (var child = Process.Start(start))
                     {
+                        Console.WriteLine("[password-interrupt] waiting at " + stage);
                         if (!child.WaitForExit(60000))
                         {
                             child.Kill();
@@ -137,9 +138,11 @@ namespace Gdterm.Tests.ApplicationServices
                             throw new TimeoutException("Interrupted transaction child timed out at " + stage + ".");
                         }
                         Assert.Equal(37, child.ExitCode, "real child stopped at transaction boundary " + stage);
+                        Console.WriteLine("[password-interrupt] child exited at " + stage + ": " + child.ExitCode);
                     }
                     Assert.True(Directory.Exists(Path.Combine(root, ".master-password-change")), "interrupted transaction retained journal " + stage);
                     MasterPasswordChange.RecoverInterrupted(root); MasterPasswordChange.RecoverInterrupted(root);
+                    Console.WriteLine("[password-interrupt] recovered at " + stage);
                     if (stage != "committed") Unchanged(root, original, "startup recovery at " + stage);
                     using (var reloaded = new SecurityManager(passwordConfig: MasterPasswordStore.Load(root)))
                         Assert.True(reloaded.Unlock(stage == "committed" ? New : Old), "startup hash agrees with commit boundary " + stage);
@@ -205,6 +208,7 @@ namespace Gdterm.Tests.ApplicationServices
         {
             string root = Path.Combine(Path.GetTempPath(), "gdterm-password-change-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(Path.Combine(root, "config"));
+            bool completed = false;
             try
             {
                 using (var security = new SecurityManager(passwordConfig: SecurityManager.CreatePasswordConfig(initialPassword)))
@@ -229,8 +233,25 @@ namespace Gdterm.Tests.ApplicationServices
                     File.WriteAllText(Path.Combine(root, "config/ai-models.json"), "[{\"ApiKey\":\"gdk2:" + PasswordCipher.Encrypt("api-test-value", initialPassword, false) + "\"},{\"ApiKey\":\"gdk3:" + PasswordCipher.Encrypt("api-test-value", initialPassword) + "\"}]");
                     check(root, security, vault);
                 }
+                completed = true;
             }
-            finally { Directory.Delete(root, true); }
+            finally
+            {
+                var cleanup = Stopwatch.StartNew();
+                while (true)
+                {
+                    try { Directory.Delete(root, true); break; }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                    {
+                        // Windows scanners can briefly retain a handle after process
+                        // exit. Cleanup must also preserve any original test failure.
+                        if (cleanup.ElapsedMilliseconds < 5000) { Thread.Sleep(100); continue; }
+                        if (completed) throw;
+                        Console.WriteLine("[password-interrupt] cleanup after failure: " + ex.Message);
+                        break;
+                    }
+                }
+            }
         }
     }
 }

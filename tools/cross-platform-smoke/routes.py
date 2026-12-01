@@ -80,7 +80,10 @@ def check(api, evidence, fixture, home):
         for _ in range(6):x.key(main,'Tab')
         x.key(main,'Return')
         for _ in range(2):
-            p,_=api.wait_window('Verify host key',25);x.focus(p);x.key(p,'Tab');x.key(p,'Tab');x.key(p,'Return');api.wait_gone('Verify host key')
+            p,_=api.wait_window('Verify host key',25);x.focus(p);x.key(p,'Tab');x.key(p,'Tab');x.key(p,'Return')
+            # The next hop may open an identically titled prompt immediately.
+            # Wait for this window, not for every host-key prompt to disappear.
+            api.wait_gone('Verify host key',window_id=p)
         marker=home/'route-authenticated';time.sleep(1);x.focus(main);x.type(main,'printf routed > '+str(marker));x.key(main,'Return');wait(marker.exists,'Saved automatic two-hop route did not authenticate')
         x.key(main,'ctrl+alt+u');w,_=api.wait_window('Upload to current SSH host');x.focus(w);fill(w,remote);picker(w,source)
         capture('route-upload.png');x.key(w,'ctrl+s');api.wait_gone('Upload to current SSH host');confirm()

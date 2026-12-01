@@ -114,10 +114,10 @@ def wait_window(title_part, timeout=12):
     raise TimeoutError("X11 window did not appear: " + title_part + "; found " + repr(windows()))
 
 
-def wait_gone(title_part, timeout=12):
+def wait_gone(title_part, timeout=12, window_id=None):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if not any(title_part in title and "IsViewable" in subprocess.run(
+        if not any((window_id is None or window == window_id) and title_part in title and "IsViewable" in subprocess.run(
                 ["xwininfo", "-id", hex(window)], text=True, capture_output=True).stdout
                 for window, title in windows()):
             return
