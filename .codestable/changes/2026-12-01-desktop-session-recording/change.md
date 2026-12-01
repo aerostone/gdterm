@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-01-desktop-session-recording
-status: in-progress
+status: accepted
 mode: standard
 summary: 两个桌面宿主共用会话录制、文本日志和本地输出回放规则
 tags: [desktop, recording, logging, cross-platform]
@@ -123,7 +123,7 @@ contract:
 - [x] S2：同源输出时间轴（退出：暂停/变速/seek/输入隔离断言通过）。
 - [x] S3：双宿主捕获和回放适配（退出：双构建与生命周期测试通过）。
 - [x] S4：现代录制/日志中心与真实操作（退出：原生SSH及本地终端往返通过）。
-- [ ] S5：完整回归、发布、CI及事实回写（退出：本次产物证据完备）。
+- [x] S5：完整回归、发布、CI及事实回写（退出：本次产物证据完备）。
 
 ## 执行证据
 
@@ -147,5 +147,41 @@ contract:
 
 - 完整原生all最终第3轮退出0，包含新增recordings与既有宏、密码、OTP、锁定、设备、本地PTY、脚本、恢复、路由、SFTP/SSH和renderer；证据同步native-validation.json。损坏帧可恢复提示和0.5/8x实际选项也有截图。
 
-- df2f07e远端三平台共享构建/契约均通过（各net8/net10 1336条）；verify在经典MainForm录制冒烟失败，ssh-jump随后取消。旧夹具在刻意锁定的布局场景中直接ToggleRecording，未提供新敏感确认决策。改为独立已连接会话场景，仅通过internal测试入口注入确认决策，保留生产MessageBox与前后两次访问/连接检查；新增锁定、断线、取消无落盘、启停重开实际输出、确认期间锁定七项断言。现代真实确认对话框操作证据仍由原生专项覆盖；经典原生MessageBox点击未在该夹具中执行。
+- df2f07e远端三平台共享构建/契约均通过（Linux net8/net10各1336条，其他平台按各自专属测试计数）；verify在经典MainForm录制冒烟失败，ssh-jump随后取消。旧夹具在刻意锁定的布局场景中直接ToggleRecording，未提供新敏感确认决策。改为独立已连接会话场景，仅通过internal测试入口注入确认决策，保留生产MessageBox与前后两次访问/连接检查；新增锁定、断线、取消无落盘、启停重开实际输出、确认期间锁定七项断言。现代真实确认对话框操作证据仍由原生专项覆盖；经典原生MessageBox点击未在该夹具中执行。
 - 本次补丁经典14工程独立编译退出0（`/tmp/gdterm-recording-ci-fix-compile.log`）；i18n、encoding、UI lint与diff检查通过。补丁推送后以最终SHA重新核验全部CI，不以df2f07e失败批次收尾。
+
+- 推送前追加检查发现ui-tree-check将根目录所有JSON视作布局树，录制工作流结果需放入workflows子目录。提交76d2a01仅修正证据路径，未改变产品行为；最终经典14工程再次编译退出0，日志`/tmp/gdterm-recording-final-classic-compile.log`。最终GitHub 46642345918和AppVeyor 55200856验证中。
+
+- 最终76d2a01的GitHub 46642345918全部五项success；三平台两个运行时分别Linux 1336、Windows 1320、macOS 1334条断言，真实PTY、自包含发布与55组件/147许可及对应源码均通过。平台计数差异来自Linux串口PTY、Unix符号链接和权限等专属场景，按原始日志分别记账。
+- 已下载并核验最终远端产物：原生suite=all、passed=true，session_recordings 15项行为为true/退出0及14张截图；Windows单测1815/0、UI冒烟10/0、录制工作流7项和双日志根列表断言通过、128张像素、6格×78页矩阵且字号/DPI各156/156点、主题各78/78页生效。结果同步ci-native-validation.json、ci-build-validation.json、ci-windows-validation.json；人工查看远端窄窗与文本日志、经典回放截图。AppVeyor仍待最终结果，不提前accepted。
+
+
+## 验收结果
+
+- accepted：提交`76d2a01`的GitHub Actions `46642345918`全部5项success；AppVeyor `55200856`（0.1.629）success。最终提交未借用先前失败/取消批次的结果，完整状态保存于`ci-validation.json`。
+- 接口与行为：两宿主共用GTR1读写、捕获收尾和本地输出时间轴；录制默认关闭、明确敏感提示、文件唯一不覆盖。输入审计帧只保存而不回放到主机；锁定、自然断线和关闭收尾，解锁不续录。v1仍为起始网格，未宣称动态尺寸或像素录像。
+- 构建与验证：经典14工程独立编译通过；三平台net8/net10共享断言分别为Linux 1336/1336、Windows 1320/1320、macOS 1334/1334，平台专属测试造成计数差异。实际PTY、三平台自包含发布、55组件/147许可及对应源码核验通过。独立df2f07e工作树重新构建与82条录制专项通过，最终补丁未改变现代/共享录制源码；最终SHA的完整CI再次验证它们。
+- 界面与文件：本机专项及完整all、最终CI的原生all均通过；15项录制行为与14张远端截图已复核，包含实际文件选择器、导入导出取消/确认、坏文件、VT暂停/重播/seek/0.5–8x、切签固定、锁定/断线、本地PTY与autoLog保存/取消。Windows最终1815条单测/0失败、UI冒烟10/0、7项录制流程及双日志根列表通过；128张像素、6格×78页显示矩阵通过，字号/DPI各156/156点和两个主题各78/78页实际生效。详见`ci-native-validation.json`、`ci-windows-validation.json`、`ci-build-validation.json`及本机三个validation文件。
+- 场景结论：scenario-01至scenario-05均pass；范围守护通过。架构回写共用捕获/回放职责、明文与发送边界；需求愿景未改变，baseline_mode=off无需入队。路线图仅将desktop-session-recording标done，整体desktop-workspace/platform-adapters仍in-progress、release-parity仍planned。
+- 命中项：跨宿主业务、敏感输入/输出持久化、文件兼容和异步生命周期，为非平凡变更。
+- 留痕位置：本Change Package与`.codestable/architecture/ARCHITECTURE.md`“同源会话录制与本地回放”；分块日志、唯一文件、确认后重验原会话和本地播放隔离是可复用约束。
+- 纯机械，无留痕：不适用，已保留必要的架构和验证事实。
+
+## 遗留事项
+
+- 无本切片阻断项。Windows经典录制工作流只注入确认决策，未在该夹具中点击原生MessageBox；现代真实确认操作已由原生专项覆盖。
+- GTR1仍为明文，保留起始网格；动态窗口尺寸帧、加密格式、RDP录制不在本切片范围。
+- RDP、系统发布集成、现代Telnet/串口宏入口等后续迁移及Win7 VM、Windows实桌、Wayland、macOS硬件、物理串口验收仍未完成；CI和Linux X11不能替代目标真机。
+
+- 最终验收门：accept --converge退出0；最终文档/证据编码检查与diff检查退出0。
+
+
+| 设计场景 | 结果 | 可复核证据 |
+| --- | --- | --- |
+| scenario-01 默认关闭与录制往返 | pass | ci-native-validation.json：default_off_and_consent_cancel、real_ssh_ansi_utf8_recording、stop_finalizes_and_reopens；共享覆盖/唯一文件断言 |
+| scenario-02 输出隔离与播放时间轴 | pass | 同文件local_vt_pixels_pause_restart_seek、recorded_input_never_executes、native_speed_half_and_eight；82条录制专项 |
+| scenario-03 文件管理及窄窗 | pass | 同文件native_import_export_delete_roundtrip、export_cancel_no_write、invalid_header_rejected、text_log_chunks_ansi_preview_export、560×480截图 |
+| scenario-04 生命周期及自动日志 | pass | 同文件record_source_fixed_across_tabs、lock_disconnect_finalize_no_resume、local_pty_capture、persisted_auto_log_and_explicit_stop、auto_log_setting_save_cancel_roundtrip；经典7项流程 |
+| scenario-05 跨运行时与集成 | pass | ci-validation.json五项GitHub与AppVeyor成功；ci-build-validation.json、ci-windows-validation.json和本机独立编译/构建证据 |
+
+- accept --archive退出0且ready=true；架构合并目标已在产品提交中更新。AppVeyor最终日志以Build success结束，便携包gdterm-portable.zip（22,990,428字节）上传完成。

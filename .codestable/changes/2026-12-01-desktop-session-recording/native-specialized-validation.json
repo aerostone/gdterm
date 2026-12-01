@@ -1,0 +1,49 @@
+{
+  "passed": true,
+  "suite": "recordings",
+  "build_sha256": "163887bea8ab2c97eac059a596d83185490b2fd81c0074f597d6bf156253c9c1",
+  "build_artifacts_sha256": {
+    "Gdterm.Desktop.dll": "163887bea8ab2c97eac059a596d83185490b2fd81c0074f597d6bf156253c9c1",
+    "Gdterm.Shared.dll": "1b8dc7300baa5f244ef7e7012c7ec84b4581070e142eab44287fbbb192d77ff0",
+    "Gdterm.Platform.dll": "8a8ef6a32c31dfb154b3357ebad3b3c41a859f526a782c4a6dc0b34434b48af9"
+  },
+  "renderer": null,
+  "workspace": null,
+  "ssh_window": null,
+  "logon_script": null,
+  "secure_workspace": null,
+  "session_workflows": null,
+  "route_transfer": null,
+  "proxy_authentication": null,
+  "legacy_recovery": null,
+  "local_pty": null,
+  "device_terminals": null,
+  "picker_lock": null,
+  "password_change": null,
+  "otp_management": null,
+  "macro_workspace": null,
+  "session_recordings": {
+    "default_off_and_consent_cancel": true,
+    "real_ssh_ansi_utf8_recording": true,
+    "stop_finalizes_and_reopens": true,
+    "native_import_export_delete_roundtrip": true,
+    "invalid_header_rejected": true,
+    "local_vt_pixels_pause_restart_seek": true,
+    "recorded_input_never_executes": true,
+    "record_source_fixed_across_tabs": true,
+    "native_speed_half_and_eight": true,
+    "export_cancel_no_write": true,
+    "text_log_chunks_ansi_preview_export": true,
+    "lock_disconnect_finalize_no_resume": true,
+    "local_pty_capture": true,
+    "persisted_auto_log_and_explicit_stop": true,
+    "auto_log_setting_save_cancel_roundtrip": true,
+    "narrow_window": [
+      560,
+      480
+    ],
+    "exit_code": 0
+  },
+  "data_root_isolated": true,
+  "operating_system_ui_input": "X11 keyboard events through libxdo"
+}

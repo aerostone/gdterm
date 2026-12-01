@@ -99,7 +99,7 @@ Linux 任务另跑原生窗口和多跳传输。提交 8b63868 的五个 CI 任�
 | macOS | CI 构建、核心契约与发布已通过；未做真机界面验收 |
 | Wayland、真实中文输入法、不同 DPI/字体、opencode 全流程 | 尚未完成专项验收；IME 已接组合文本接口，不能用合成键盘测试代替真实输入法 |
 
-现代端已接入连接树、多标签、凭据管理、SFTP 和锁屏；终端设置、登录脚本及工具已接入；宏管理已接入；日志和终端输出录制等工作区仍在迁移。
+现代端已接入连接树、多标签、凭据管理、SFTP 和锁屏；终端设置、登录脚本、工具、宏管理、文本日志与终端输出录制也已接入。日志录制批次已通过76d2a01的三平台CI、Windows界面矩阵及Linux完整原生回归。
 Unix/Windows 现代本地 PTY 已接入并通过 Linux 原生测试；RDP、其余系统集成、安装/签名/升级继续由平台适配里程碑处理。
 高级路由及目录/sudo/命令输出传输表单已接入；Sixel/Kitty 图像绘制等尚未接入现代界面；
 共享核心已支持的能力不等于界面入口已经齐全。
@@ -244,3 +244,5 @@ xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suit
 录制固定于启录时的终端实例，切签不会迁移；锁定、自然断线和关闭终端都会收尾，解锁不自动续录。录制文件名唯一且用CreateNew创建；活跃文件停止后才能在现代录制中心播放、导出或删除。损坏帧恢复时显示跳过数，非法文件头或超过64MiB/20万帧/500×200网格上限的文件拒绝加载。达到写入上限会停止并提示，可新开一段录制。
 
 验证命令：`xvfb-run -a dbus-run-session -- python3 tools/cross-platform-smoke/run.py --suite recordings --evidence-dir /tmp/gdterm-recordings`。专项使用真实键盘、剪贴板、原生文件选择器及SSH/本地PTY，并通过红/绿文字像素变化验证本地回放、暂停、重播和跳转；完整all包含此专项。平台能力仍按目标真机范围验收，Linux X11和CI结果不替代Win7、Wayland及macOS硬件。
+
+本批验证提交`76d2a01`：GitHub Actions `46642345918`五项任务与AppVeyor `55200856`全部成功。三平台的net8/net10共享断言分别为Linux 1336、Windows 1320、macOS 1334；Windows经典1815条单测、10组UI冒烟、128张像素及6格×78页矩阵通过。原生完整all包含录制的15项行为；证据见`.codestable/changes/2026-12-01-desktop-session-recording/`。

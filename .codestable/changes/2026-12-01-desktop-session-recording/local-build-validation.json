@@ -1,0 +1,24 @@
+{
+  "commit": "df2f07eaec32e1f60ee65078e6421b92fd45a89c",
+  "recording_assertions": {
+    "net8": 82,
+    "net10": 82,
+    "exit_code": 0
+  },
+  "independent_worktree": "/tmp/gdterm-recording-accept-df2f07e",
+  "independent_build_and_recording_contracts_exit_code": 0,
+  "classic_projects": 14,
+  "classic_compile_exit_code": 0,
+  "linux_x64_publish_exit_code": 0,
+  "license_components": 55,
+  "license_files": 147,
+  "source_snapshot_verified": true,
+  "final_product_commit": "76d2a01dc2ba52153655bbfaa9afb70bb877ba5d",
+  "final_classic_compile": {
+    "command": "python3 /tmp/gdterm-project-compile.py",
+    "projects": 14,
+    "exit_code": 0,
+    "log": "/tmp/gdterm-recording-final-classic-compile.log"
+  },
+  "native_and_shared_sources_unchanged_after_initial_product_commit": true
+}
