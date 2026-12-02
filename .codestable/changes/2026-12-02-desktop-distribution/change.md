@@ -2,7 +2,7 @@
 doc_type: change
 kind: feature
 slug: 2026-12-02-desktop-distribution
-status: in-progress
+status: accepted
 mode: standard
 summary: 现代自包含客户端的三平台发布包与原生启动入口
 tags: [cross-platform, distribution, desktop]
@@ -103,8 +103,8 @@ macOS使用标准Contents/MacOS与Resources容器，apphost及其依赖留在同
 
 - [x] S1：发布容器及失败边界（退出：包结构/输入/哈希/权限/原子发布回归通过）。
 - [x] S2：Linux启动与菜单生命周期（退出：特殊路径、实际桌面文件启动、安装卸载冲突和数据保留验证通过）。
-- [ ] S3：三平台CI挂载和当前构建验证（退出：真实自包含包启动、Linux原生窗口、CI三平台包验证通过）。
-- [ ] S4：按证据更新架构/路线图并验收（退出：门禁通过且未覆盖项明确）。
+- [x] S3：三平台CI挂载和当前构建验证（退出：真实自包含包启动、Linux原生窗口、CI三平台包验证通过）。
+- [x] S4：按证据更新架构/路线图并验收（退出：门禁通过且未覆盖项明确）。
 
 ## 执行证据
 
@@ -120,3 +120,23 @@ macOS使用标准Contents/MacOS与Resources容器，apphost及其依赖留在同
 - 首轮远端9d006d8：GitHub 46770333721的经典Windows和三平台现代任务均成功；ssh-jump的完整原生all成功，但新增菜单专项gtk-launch退出2（no such application）。Ubuntu24.04/GLib2.80容器复现原文件Exec无法读取；全量双层转义后2.64/2.80均能实际启动特殊路径中的脚本。契约测试据此增加系统GLib解析/实际子进程及参数数量断言，保留原安装/冲突/卸载验证；静态工具对Exec和实际GLib解析不一致，不再将它用作该项的验收事实源。规范参考：https://specifications.freedesktop.org/desktop-entry/1.5/exec-variables.html 。容器默认seccomp因宿主close_range返回EPERM阻止子进程，独立验证容器使用seccomp=unconfined、无网络和只读仓库挂载后12项退出0；本机12项也退出0。修复后完整原生与远端重跑待确认，首轮失败不记作完成。
 
 - 修复后本地：重发linux-arm64包并校验当前源码，evidence-glib-fixed-02原生专项退出0；GLib加载原文件、gtk-launch真实启动、401文件权限/哈希、171参考像素、正常关闭、进程结束及卸载保留密码库均通过。此前一次Xvfb被根分区满阻断，已将本任务旧验证缓存移动到/data并保留，释放空间后完整重跑成功；不把环境失败算通过。当前local-validation.json为修复后的包及结果，远端完整重跑待确认。
+
+## 验收结果
+
+- 构建与远端：实现9d006d8、菜单兼容修复d6a4021已推送；最终提交d6a4021的GitHub Actions 46774606283五项任务和AppVeyor 55205278（0.1.636）全部success。三平台真实Release自包含发布、许可55组件147文件及对应源码校验均通过；GitHub包版本0.1.194来自该workflow的run_number，与AppVeyor自身编号分别记录。
+- 接口契约：六RID容器测试通过，实际启动范围win-x64/linux-x64/osx-arm64及本机linux-arm64。Windows归档400、Linux401、macOS400文件清单完整；缺少运行时/许可/源码、RID错配、篡改、路径穿越、symlink、执行权限丢失和覆盖现有文件均有拒绝回归。包与校验文件的上传目录也已通过HTTP范围读取核对，校验值吻合目标主机证据；未把该项说成再次下载全包校验。
+- 行为与决策：Win7仍为net462/WinForms，现代端使用自包含net10/Avalonia；没有引入第二套业务实现或更改默认用户数据根。菜单只有显式安装/卸载；冲突拒绝、重复操作幂等、无root/网络/Python运行依赖；两层Exec转义由GLib实际加载和启动验证。
+- 场景01通过：三平台解压后apphost在不存在的DOTNET_ROOT下实际执行既有CLI契约，均退出2并输出预期错误；macOS另以plutil验证Info.plist。证据distribution-validation.json。
+- 场景02通过：Linux ARM64本机及x64 CI从包含中文、空格、百分号、引号、美元、反引号、反斜线的目录启动；终端171参考像素、正常关闭退出0。参数透传契约及GLib2.64/2.80真实脚本启动通过。
+- 场景03通过：最终CI在Ubuntu26.04真实gtk-launch打开工作区、初始化默认用户密码库，正常关闭并确认进程结束；卸载菜单后密码库保留。冲突/重复/非法XDG/其他文件保留的契约通过。Windows共12项中的10项通过、2项Unix专属跳过，Linux/macOS各12项通过，未将跳过写作执行。
+- 场景04通过：打包输入、解压路径、哈希、无覆盖和Unix权限反例均由最终代码回归。失败首轮保留记录并经修复重跑，最终没有未处理失败。
+- 整体回归：net8/net10共享断言分别Linux各1365、macOS各1363、Windows各1349；经典Windows1844条单测零失败、10组UI冒烟、6组×78页=468份显示矩阵零失败。Linux完整原生all、三跳、SFTP、转发、多会话、tmux/screen及命令传输均通过。证据ci-log-validation.json和ci-native-all-result.json。
+- 术语与结构：打包/验证工具归tools/desktop-distribution，平台容器与业务生命周期分离。architecture已更新分发链及GLib转义事实，roadmap仅desktop-distribution标done；requirement不改现有能力愿景。baseline_mode=off，无基线入队；telemetry未启用，不新增目录。用户已有全部实现、验证及提交推送授权，本切片按该授权验收。
+
+命中项：跨平台发布容器、Linux菜单生命周期及桌面文件双层解析兼容。
+留痕位置：architecture/ARCHITECTURE.md“现代平台分发（2026-12-02）”。
+判定：非纯机械；结论已落架构文档，过程和失败重跑证据留在本包，不重复创建compound。
+
+## 遗留事项
+
+本切片没有失败遗留。Windows/macOS完整桌面交互、Win7 VM、Wayland及真实输入法/不同设备DPI尚未验收；macOS Finder/Gatekeeper、签名/公证、安装器、升级和剩余架构组合的真实启动仍单列。RDP适配未实现，platform-adapters与desktop-workspace保留in-progress，release-parity保留planned；不把三平台包交付等同于整个跨平台产品完成。

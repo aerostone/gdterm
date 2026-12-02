@@ -1,0 +1,35 @@
+[
+  {
+    "artifact": "desktop-osx-arm64",
+    "id": 15555096360,
+    "artifact_digest": "sha256:18d0245df45fe8d68dd4a898a6076525d69cd7601f827372c798a675b5b02c38",
+    "archive": "gdterm-0.1.194-osx-arm64.tar.gz",
+    "archive_bytes": 59871202,
+    "uploaded_checksum_matches_target_host_evidence": true,
+    "directory_and_checksum_verified": true,
+    "bytes_read": 358,
+    "scope": "HTTP ranges inspect uploaded ZIP directory/checksum; full package hashes and startup verified in matching target-host CI before upload"
+  },
+  {
+    "artifact": "desktop-linux-x64",
+    "id": 15554731537,
+    "artifact_digest": "sha256:961d1c9389807dcb5e37a41a1ebc3e15c397cbf652fc6d5e43a612c21e428f40",
+    "archive": "gdterm-0.1.194-linux-x64.tar.gz",
+    "archive_bytes": 59632304,
+    "uploaded_checksum_matches_target_host_evidence": true,
+    "directory_and_checksum_verified": true,
+    "bytes_read": 359,
+    "scope": "HTTP ranges inspect uploaded ZIP directory/checksum; full package hashes and startup verified in matching target-host CI before upload"
+  },
+  {
+    "artifact": "desktop-win-x64",
+    "id": 15552759012,
+    "artifact_digest": "sha256:ee3dfc5b19754a26c8da9d326889afe702220fab3e7ac3d4e27d1c0cf82d1a0d",
+    "archive": "gdterm-0.1.194-win-x64.zip",
+    "archive_bytes": 63247006,
+    "uploaded_checksum_matches_target_host_evidence": true,
+    "directory_and_checksum_verified": true,
+    "bytes_read": 341,
+    "scope": "HTTP ranges inspect uploaded ZIP directory/checksum; full package hashes and startup verified in matching target-host CI before upload"
+  }
+]

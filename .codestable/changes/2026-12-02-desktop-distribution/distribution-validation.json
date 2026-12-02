@@ -1,0 +1,69 @@
+{
+  "commit": "d6a40212c4ba96877c17b5589a51d29d1887757b",
+  "run_url": "https://github.com/aerostone/gdterm/actions/runs/46774606283",
+  "platforms": {
+    "win-x64": {
+      "passed": true,
+      "rid": "win-x64",
+      "version": "0.1.194",
+      "archive": "gdterm-0.1.194-win-x64.zip",
+      "archive_sha256": "e54e4fa3b9bdb0c69a811f45191c3dc76d6d5fc24bb9a92ad82b8662800a3eb1",
+      "files_verified": 400,
+      "self_contained": true,
+      "special_path_extraction": true,
+      "inventory_and_permissions": true,
+      "apphost_exit_code": 2,
+      "global_dotnet_root_absent": true
+    },
+    "linux-x64": {
+      "passed": true,
+      "rid": "linux-x64",
+      "version": "0.1.194",
+      "archive": "gdterm-0.1.194-linux-x64.tar.gz",
+      "archive_sha256": "63860f3c51a37168cf4d154dce71d468a882f03ec2dbce254f0022de31f52fc6",
+      "files_verified": 401,
+      "self_contained": true,
+      "special_path_extraction": true,
+      "inventory_and_permissions": true,
+      "apphost_exit_code": 2,
+      "global_dotnet_root_absent": true
+    },
+    "osx-arm64": {
+      "passed": true,
+      "rid": "osx-arm64",
+      "version": "0.1.194",
+      "archive": "gdterm-0.1.194-osx-arm64.tar.gz",
+      "archive_sha256": "c4c1a344d991d5fb7197fdc8ebc5efe42ef6167a693580fa0227fdabcf98e050",
+      "files_verified": 400,
+      "self_contained": true,
+      "special_path_extraction": true,
+      "inventory_and_permissions": true,
+      "apphost_exit_code": 2,
+      "global_dotnet_root_absent": true,
+      "native_plist_validation": true
+    }
+  },
+  "linux_native": {
+    "passed": true,
+    "rid": "linux-x64",
+    "version": "0.1.194",
+    "archive": "gdterm-0.1.194-linux-x64.tar.gz",
+    "archive_sha256": "1c4b7b4a9adc1ecb1260a02bea564dbeafaa55530270704361fe96793f667a7b",
+    "files_verified": 401,
+    "self_contained": true,
+    "special_path_extraction": true,
+    "inventory_and_permissions": true,
+    "apphost_exit_code": 2,
+    "global_dotnet_root_absent": true,
+    "native": {
+      "direct_window_painted": true,
+      "marker_pixels": 171,
+      "direct_exit_code": 0,
+      "installed_desktop_entry_launched": true,
+      "menu_process_exited": true,
+      "default_user_data_created": true,
+      "uninstall_preserved_data": true,
+      "backend": "Linux X11 / Xvfb + Openbox; actual OS input and screenshots"
+    }
+  }
+}

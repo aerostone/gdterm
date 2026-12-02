@@ -1,0 +1,575 @@
+{
+  "sha": "d6a40212c4ba96877c17b5589a51d29d1887757b",
+  "github": [
+    {
+      "name": "verify",
+      "id": 143096697694,
+      "conclusion": "success",
+      "completed_validation_steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Fetch net462 reference assemblies",
+          "conclusion": "success"
+        },
+        {
+          "name": "Ensure msbuild on PATH",
+          "conclusion": "success"
+        },
+        {
+          "name": "Restore",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build",
+          "conclusion": "success"
+        },
+        {
+          "name": "Unit tests",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Classic and modern vault bidirectional interoperability",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify classic distribution licenses and source",
+          "conclusion": "success"
+        },
+        {
+          "name": "UI smoke",
+          "conclusion": "success"
+        },
+        {
+          "name": "ui-tree-check gate",
+          "conclusion": "success"
+        },
+        {
+          "name": "L3 pixel fingerprint gate",
+          "conclusion": "success"
+        },
+        {
+          "name": "UI matrix gate (DPI x font x theme)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Render perf bench",
+          "conclusion": "success"
+        },
+        {
+          "name": "Static gates (encoding / ui-ux-lint / gen-tokens / feature-map / sec-gate)",
+          "conclusion": "success"
+        },
+        {
+          "name": "Upload evidence",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "shared_assertions": [],
+      "validation_lines": [
+        "2026-12-01T23:58:38.8297776Z \u001b[36;1mif ($LASTEXITCODE -ne 0) { throw \"Tests failed exit=$LASTEXITCODE (test-run.log in evidence)\" }\u001b[0m",
+        "2026-12-02T00:03:00.0004439Z Passed: 1844  Failed: 0",
+        "2026-12-02T00:05:59.6946106Z UI smoke Passed: 10  Failed: 0",
+        "2026-12-02T00:06:15.0022803Z \u001b[36;1mif ($LASTEXITCODE -ne 0) { throw \"ui-matrix smoke failed exit=$LASTEXITCODE (ui-matrix-run.log)\" }\u001b[0m"
+      ],
+      "classic_unit_tests": {
+        "passed": 1844,
+        "failed": 0
+      },
+      "ui_matrix": {
+        "combinations": 6,
+        "targets": 78,
+        "dumps": 468,
+        "failed": 0
+      }
+    },
+    {
+      "name": "cross-platform-contracts (ubuntu-latest, linux-x64)",
+      "id": 143096697967,
+      "conclusion": "success",
+      "completed_validation_steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Shared business layer boundaries",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build shared SSH desktop",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run existing test host contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run modern desktop runtime contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Real platform PTY regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "License packaging regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Desktop distribution contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Publish with licenses and corresponding source",
+          "conclusion": "success"
+        },
+        {
+          "name": "Package native desktop distribution",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify extracted self-contained apphost",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "shared_assertions": [
+        1365,
+        1365
+      ],
+      "validation_lines": [
+        "2026-12-01T23:59:39.2386847Z PASS shared terminal assertions: 1365",
+        "2026-12-02T00:00:46.6021307Z PASS shared terminal assertions: 1365",
+        "2026-12-02T00:00:52.0638445Z Ran 14 tests in 1.943s",
+        "2026-12-02T00:00:52.5848804Z Ran 12 tests in 0.413s",
+        "2026-12-02T00:01:17.3576309Z {\"passed\": true, \"rid\": \"linux-x64\", \"version\": \"0.1.194\", \"archive\": \"gdterm-0.1.194-linux-x64.tar.gz\", \"archive_sha256\": \"63860f3c51a37168cf4d154dce71d468a882f03ec2dbce254f0022de31f52fc6\", \"files_verified\": 401, \"self_contained\": true, \"special_path_extraction\": true, \"inventory_and_permissions\": true, \"apphost_exit_code\": 2, \"global_dotnet_root_absent\": true}"
+      ],
+      "distribution_contracts": {
+        "total": 12,
+        "skipped": 0,
+        "passed": 12
+      },
+      "license_packaging_tests": 14
+    },
+    {
+      "name": "cross-platform-contracts (macos-latest, osx-arm64)",
+      "id": 143096698092,
+      "conclusion": "success",
+      "completed_validation_steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Shared business layer boundaries",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build shared SSH desktop",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run existing test host contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run modern desktop runtime contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Real platform PTY regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "License packaging regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Desktop distribution contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Publish with licenses and corresponding source",
+          "conclusion": "success"
+        },
+        {
+          "name": "Package native desktop distribution",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify extracted self-contained apphost",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "shared_assertions": [
+        1363,
+        1363
+      ],
+      "validation_lines": [
+        "2026-12-02T00:00:26.9155640Z PASS shared terminal assertions: 1363",
+        "2026-12-02T00:02:18.9038700Z PASS shared terminal assertions: 1363",
+        "2026-12-02T00:02:29.4493990Z Ran 14 tests in 2.711s",
+        "2026-12-02T00:02:30.3422030Z Ran 12 tests in 0.653s",
+        "2026-12-02T00:02:59.0590990Z {\"passed\": true, \"rid\": \"osx-arm64\", \"version\": \"0.1.194\", \"archive\": \"gdterm-0.1.194-osx-arm64.tar.gz\", \"archive_sha256\": \"c4c1a344d991d5fb7197fdc8ebc5efe42ef6167a693580fa0227fdabcf98e050\", \"files_verified\": 400, \"self_contained\": true, \"special_path_extraction\": true, \"inventory_and_permissions\": true, \"apphost_exit_code\": 2, \"global_dotnet_root_absent\": true, \"native_plist_validation\": true}"
+      ],
+      "distribution_contracts": {
+        "total": 12,
+        "skipped": 0,
+        "passed": 12
+      },
+      "license_packaging_tests": 14
+    },
+    {
+      "name": "cross-platform-contracts (windows-latest, win-x64)",
+      "id": 143096698153,
+      "conclusion": "success",
+      "completed_validation_steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Shared business layer boundaries",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build shared SSH desktop",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run existing test host contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run modern desktop runtime contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Real platform PTY regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "License packaging regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Desktop distribution contracts",
+          "conclusion": "success"
+        },
+        {
+          "name": "Publish with licenses and corresponding source",
+          "conclusion": "success"
+        },
+        {
+          "name": "Package native desktop distribution",
+          "conclusion": "success"
+        },
+        {
+          "name": "Verify extracted self-contained apphost",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "shared_assertions": [
+        1349,
+        1349
+      ],
+      "validation_lines": [
+        "2026-12-01T23:59:48.6321818Z PASS shared terminal assertions: 1349",
+        "2026-12-02T00:00:45.7087859Z PASS shared terminal assertions: 1349",
+        "2026-12-02T00:00:54.6893939Z Ran 14 tests in 4.958s",
+        "2026-12-02T00:00:55.8268355Z Ran 12 tests in 0.605s",
+        "2026-12-02T00:01:29.6996299Z {\"passed\": true, \"rid\": \"win-x64\", \"version\": \"0.1.194\", \"archive\": \"gdterm-0.1.194-win-x64.zip\", \"archive_sha256\": \"e54e4fa3b9bdb0c69a811f45191c3dc76d6d5fc24bb9a92ad82b8662800a3eb1\", \"files_verified\": 400, \"self_contained\": true, \"special_path_extraction\": true, \"inventory_and_permissions\": true, \"apphost_exit_code\": 2, \"global_dotnet_root_absent\": true}"
+      ],
+      "distribution_contracts": {
+        "total": 12,
+        "skipped": 2,
+        "passed": 10
+      },
+      "license_packaging_tests": 14
+    },
+    {
+      "name": "ssh-jump",
+      "id": 143096698182,
+      "conclusion": "success",
+      "completed_validation_steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Install isolated SSH test prerequisites",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build cross-platform desktop on Linux",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build native test vault fixture",
+          "conclusion": "success"
+        },
+        {
+          "name": "Build desktop lock regression host",
+          "conclusion": "success"
+        },
+        {
+          "name": "Native terminal renderer and SSH window smoke",
+          "conclusion": "success"
+        },
+        {
+          "name": "Packaged Linux launcher and desktop menu regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Remote tool workflow integration regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "SSH jump integration regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "SFTP integration regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Port forwarding integration regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Multi-session command integration regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "ZMODEM multi-hop command download regression",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-dotnet@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ],
+      "shared_assertions": [],
+      "validation_lines": [
+        "2026-12-02T00:10:49.1243048Z PASS cross-platform native SSH and terminal smoke",
+        "2026-12-02T00:11:16.6361129Z {\"passed\": true, \"rid\": \"linux-x64\", \"version\": \"0.1.194\", \"archive\": \"gdterm-0.1.194-linux-x64.tar.gz\", \"archive_sha256\": \"1c4b7b4a9adc1ecb1260a02bea564dbeafaa55530270704361fe96793f667a7b\", \"files_verified\": 401, \"self_contained\": true, \"special_path_extraction\": true, \"inventory_and_permissions\": true, \"apphost_exit_code\": 2, \"global_dotnet_root_absent\": true, \"native\": {\"direct_window_painted\": true, \"marker_pixels\": 171, \"direct_exit_code\": 0, \"installed_desktop_entry_launched\": true, \"menu_process_exited\": true, \"default_user_data_created\": true, \"uninstall_preserved_data\": true, \"backend\": \"Linux X11 / Xvfb + Openbox; actual OS input and screenshots\"}}",
+        "2026-12-02T00:11:36.4653020Z SFTP integration: 75 passed; pure assertions: 37"
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15555392749,
+      "name": "ssh-jump-evidence",
+      "size_in_bytes": 4535324,
+      "expired": false,
+      "digest": "sha256:4e92deddb0458c9a1762c8f96493297ed697a4a14e125c082d8e07ffabff3fdf"
+    },
+    {
+      "id": 15555096360,
+      "name": "desktop-osx-arm64",
+      "size_in_bytes": 59620826,
+      "expired": false,
+      "digest": "sha256:18d0245df45fe8d68dd4a898a6076525d69cd7601f827372c798a675b5b02c38"
+    },
+    {
+      "id": 15554731537,
+      "name": "desktop-linux-x64",
+      "size_in_bytes": 59409712,
+      "expired": false,
+      "digest": "sha256:961d1c9389807dcb5e37a41a1ebc3e15c397cbf652fc6d5e43a612c21e428f40"
+    },
+    {
+      "id": 15554698910,
+      "name": "ci-evidence",
+      "size_in_bytes": 6979629,
+      "expired": false,
+      "digest": "sha256:171358e740d66d4bd6f4e1f7beb4b4ee16311885287fffa78a068e361689746e"
+    },
+    {
+      "id": 15554667092,
+      "name": "desktop-distribution-evidence-osx-arm64",
+      "size_in_bytes": 611,
+      "expired": false,
+      "digest": "sha256:379de097ad7ddd083f209784f4336d3a178c4835f82ec4f25c765e395c69d480"
+    },
+    {
+      "id": 15554651708,
+      "name": "desktop-distribution-evidence-linux-x64",
+      "size_in_bytes": 600,
+      "expired": false,
+      "digest": "sha256:4ef432e23e452d448e02aa56fa03f788c2b5466f1ff747a1d747f8dfa1b02db0"
+    },
+    {
+      "id": 15552759012,
+      "name": "desktop-win-x64",
+      "size_in_bytes": 62813690,
+      "expired": false,
+      "digest": "sha256:ee3dfc5b19754a26c8da9d326889afe702220fab3e7ac3d4e27d1c0cf82d1a0d"
+    },
+    {
+      "id": 15552669207,
+      "name": "desktop-distribution-evidence-win-x64",
+      "size_in_bytes": 604,
+      "expired": false,
+      "digest": "sha256:4d1caea49f0188a22d3ef54709cfb633f4ef7c4938ef58155a22cb168009df1f"
+    }
+  ],
+  "run_url": "https://github.com/aerostone/gdterm/actions/runs/46774606283",
+  "appveyor": {
+    "buildId": 55205278,
+    "version": "0.1.636",
+    "commitId": "d6a40212c4ba96877c17b5589a51d29d1887757b",
+    "status": "success"
+  }
+}

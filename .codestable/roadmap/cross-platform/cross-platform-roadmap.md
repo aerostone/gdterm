@@ -19,7 +19,7 @@ related_architecture: [ARCHITECTURE]
 1. **shared-ssh-desktop**：已完成首个验证闭环；net10 桌面、net8/net10 共用核心断言、Linux 原生 SSH/像素与三跳传输通过。不是全部界面迁移。
 2. **shared-application-boundaries**：共享凭据/锁定/登录脚本流程，工具执行与面板分离，Windows 凭据/输入适配隔离。本切片已完成，本地编译/共享契约/原生 SSH 回归通过。
 3. **desktop-workspace**：连接树、配置导入/回读、KeePass、锁定、完整 SSH/SFTP 工作流。进行中；连接管理、多标签、凭据、锁屏与 SFTP 已接入并通过 Linux 原生回归，新旧密码库互读已通过 Windows CI；现代终端设置、脚本编辑、六工具与缓冲界面已通过完整原生回归及远端 CI。高级连接/完整传输表单和旧库恢复已通过本机回归与 e430f16 的全部五个 CI 任务；宏工作区通过daab353全部五项GitHub CI与AppVeyor验收，日志/输出录制切片通过76d2a01全部五项GitHub CI、AppVeyor及完整原生回归，整体迁移仍进行中。
-4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。本地 PTY 已通过 dc50267 的三平台真实PTY和全部五项CI；RDP 和发布系统集成尚未完成。
+4. **platform-adapters**：Unix PTY、系统集成、RDP 后端、安装/便携包。本地 PTY 已通过 dc50267 的三平台真实PTY和全部五项CI；三平台自包含包及Linux用户菜单已通过d6a4021的全部CI。RDP、签名/安装器/升级与剩余系统集成尚未完成，整项仍in-progress。
 5. **release-parity**：Win7 VM、Win10/11、Linux X11/Wayland、macOS 硬件验收、支持范围与现代 .NET LTS 发布。尚未开始。
 
 首项是研究路线中的最小闭环，不能用其完成替代整个产品支持状态。现代桌面当前为开发验证工程，不替换 Windows 成品。
@@ -64,3 +64,5 @@ related_architecture: [ARCHITECTURE]
 2026-12-01：四类终端输入宏切片通过673828e的GitHub 46666185754全部五项与AppVeyor 55201612。公共TerminalView接共享TerminalMacroSession，移除SSH页专有宏生命周期；三平台net8/net10分别Linux 1365、Windows 1349、macOS 1363断言，经典1844/0及界面矩阵、本地和CI完整原生all、三跳传输与自包含发布均通过。desktop-terminal-macro-parity标done。platform-adapters的feature引用仅为已交付PTY切片，整项仍in-progress；RDP、现代图像显示、发布系统集成和目标真机验收继续单列。
 
 2026-12-02：现代终端图像绘制通过b6b73b9的GitHub 46701676288全部五项与AppVeyor 55202925（0.1.634）。两宿主消费同一Sixel/Kitty事件，现代画布补齐RGBA/PNG、透明度、滚动/回看、替换/删除及位图生命周期。本地与Linux CI完整原生all均退出0；三平台net8/net10分别Linux 1365、Windows 1349、macOS 1363断言，经典1844/0、显示矩阵468份dump零失败、三跳和tmux/screen传输均通过。desktop-terminal-images标done；desktop-workspace和platform-adapters仍in-progress，release-parity仍planned。RDP、发布系统集成和Win7/现代Windows/Wayland/macOS目标真机验收尚未完成。
+
+2026-12-02：三平台分发实现9d006d8、菜单兼容修复d6a4021通过GitHub 46774606283全部五项及AppVeyor 55205278（0.1.636）。Windows ZIP、Linux tar.gz、macOS app tar.gz均保留自包含运行时、许可及对应源码，实际解压后启动成功；Linux ARM64本机与x64 CI真实终端/gtk-launch菜单、默认密码库初始化、正常关闭及卸载保留数据通过。首轮Ubuntu26.04发现Exec两层转义缺失，经GLib2.64/2.80实际脚本回归修复；Windows10项/2项Unix跳过、Linux/macOS各12项分发契约，经典1844/0和468份矩阵、完整原生all及三跳传输均通过。desktop-distribution标done；platform-adapters和desktop-workspace仍in-progress，release-parity仍planned，RDP、签名/安装器/升级及目标真机验收继续单列。
